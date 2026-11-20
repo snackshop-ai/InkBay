@@ -6,10 +6,13 @@ var grid: GridContainer
 var search: LineEdit
 var empty_hint: Label
 var count_label: Label
+var genre_row: HFlowContainer
+var sort_row: HFlowContainer
 var active_genre := ""
+var sort_mode := "fresh"
 
 
-func build(p_app: Control) -> void:
+func build(p_app: Control, initial_query: String = "") -> void:
 	app = p_app
 	var scroll := ScrollContainer.new()
 	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -19,22 +22,31 @@ func build(p_app: Control) -> void:
 
 	var margin := MarginContainer.new()
 	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	margin.add_theme_constant_override("margin_left", 18)
-	margin.add_theme_constant_override("margin_right", 18)
-	margin.add_theme_constant_override("margin_top", 16)
-	margin.add_theme_constant_override("margin_bottom", 26)
+	margin.add_theme_constant_override("margin_left", 16)
+	margin.add_theme_constant_override("margin_right", 16)
+	margin.add_theme_constant_override("margin_top", 8)
+	margin.add_theme_constant_override("margin_bottom", 40)
 	scroll.add_child(margin)
 
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 14)
 	margin.add_child(col)
 
-	col.add_child(UiKit.label("Khám phá", 24, UiKit.INK, true))
+	var back := UiKit.ghost_button("<  Quay lại", 12)
+	back.text = "‹  Quay lại"
+	back.add_theme_font_size_override("font_size", 11)
+	back.custom_minimum_size = Vector2(0, 36)
+	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	back.pressed.connect(func() -> void: app.back_to_tab())
+	col.add_child(back)
+
+	col.add_child(UiKit.label("Tìm kiếm & khám phá", 27, UiKit.INK, true))
 	count_label = UiKit.label("", 11, UiKit.MUTED)
 	col.add_child(count_label)
 
 	search = LineEdit.new()
-	search.placeholder_text = "Tìm truyện, tác giả, thể loại…"
+	search.text = initial_query
+	search.placeholder_text = "Tên truyện, tác giả hoặc tag…"
 	search.custom_minimum_size = Vector2(0, 42)
 	search.add_theme_font_override("font", UiKit.ui_font())
 	search.add_theme_font_size_override("font_size", 13)
@@ -45,17 +57,16 @@ func build(p_app: Control) -> void:
 	search.text_changed.connect(func(_text: String) -> void: _refresh())
 	col.add_child(search)
 
-	var chips := HFlowContainer.new()
-	chips.add_theme_constant_override("h_separation", 8)
-	chips.add_theme_constant_override("v_separation", 8)
-	col.add_child(chips)
-	_add_chip(chips, "Tất cả", "")
-	var genres := []
-	for story in app.store.stories:
-		var genre := str(story.get("genre", ""))
-		if not genres.has(genre):
-			genres.append(genre)
-			_add_chip(chips, genre, genre)
+	genre_row = HFlowContainer.new()
+	genre_row.add_theme_constant_override("h_separation", 8)
+	genre_row.add_theme_constant_override("v_separation", 8)
+	col.add_child(genre_row)
+
+	sort_row = HFlowContainer.new()
+	sort_row.add_theme_constant_override("h_separation", 8)
+	sort_row.add_theme_constant_override("v_separation", 8)
+	col.add_child(sort_row)
+	_rebuild_chips()
 
 	grid = GridContainer.new()
 	grid.columns = 3
@@ -70,19 +81,46 @@ func build(p_app: Control) -> void:
 	resized.connect(_on_resized)
 	_on_resized.call_deferred()
 	_refresh()
+	if initial_query.is_empty():
+		search.grab_focus.call_deferred()
 
 
-func _add_chip(parent: Control, text: String, genre: String) -> void:
-	var chip := UiKit.ghost_button(text, 11)
-	chip.add_theme_stylebox_override("normal", UiKit.box(UiKit.SURFACE, 999, UiKit.LINE, 1, Vector4(12, 6, 12, 6)))
-	chip.add_theme_stylebox_override("hover", UiKit.box(UiKit.PAPER_2, 999, UiKit.LINE_STRONG, 1, Vector4(12, 6, 12, 6)))
-	chip.pressed.connect(func() -> void:
-		active_genre = genre
-		if search:
-			search.text = ""
+func _rebuild_chips() -> void:
+	for child in genre_row.get_children():
+		child.queue_free()
+	for child in sort_row.get_children():
+		child.queue_free()
+	var genres: Array = []
+	for story in app.store.stories:
+		var genre := str(story.get("genre", ""))
+		if not genre.is_empty() and not genres.has(genre):
+			genres.append(genre)
+	genre_row.add_child(_chip("Tất cả", active_genre == "", func() -> void:
+		active_genre = ""
+		_rebuild_chips()
 		_refresh()
-	)
-	parent.add_child(chip)
+	))
+	for genre in genres:
+		var value: String = genre
+		genre_row.add_child(_chip(genre, active_genre == value, func() -> void:
+			active_genre = value
+			_rebuild_chips()
+			_refresh()
+		))
+	var sorts := [["fresh", "Mới nhất"], ["reads", "Đọc nhiều"], ["rating", "Đánh giá cao"]]
+	for pair in sorts:
+		var key: String = pair[0]
+		sort_row.add_child(_chip(str(pair[1]), sort_mode == key, func() -> void:
+			sort_mode = key
+			_rebuild_chips()
+			_refresh()
+		))
+
+
+func _chip(text: String, active: bool, callback: Callable) -> Button:
+	var chip := UiKit.chip(text, active, 11)
+	chip.pressed.connect(callback)
+	return chip
 
 
 func _refresh() -> void:
@@ -92,7 +130,7 @@ func _refresh() -> void:
 		child.queue_free()
 	var query := search.text.strip_edges().to_lower() if search else ""
 	var shown := 0
-	for story in app.store.stories:
+	for story in _sorted():
 		var hay := (str(story.get("title", "")) + " " + str(story.get("author", "")) + " " + str(story.get("genre", "")) + " " + " ".join(story.get("tags", []))).to_lower()
 		if not query.is_empty() and not hay.contains(query):
 			continue
@@ -104,20 +142,45 @@ func _refresh() -> void:
 	count_label.text = "%d truyện%s" % [shown, "" if active_genre.is_empty() else " · " + active_genre]
 
 
+func _sorted() -> Array:
+	var list: Array = app.store.stories.duplicate()
+	if sort_mode == "reads":
+		list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			return int(a.get("reads", 0)) > int(b.get("reads", 0)))
+	elif sort_mode == "rating":
+		list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			return float(a.get("rating", 0.0)) > float(b.get("rating", 0.0)))
+	else:
+		list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			return _freshness(a) > _freshness(b))
+	return list
+
+
+func _freshness(story: Dictionary) -> int:
+	var parts := str(story.get("updated", "0/0")).split("/")
+	if parts.size() != 2:
+		return 0
+	return int(parts[1]) * 100 + int(parts[0])
+
+
 func _story_card(story: Dictionary) -> Control:
 	var card := VBoxContainer.new()
-	card.custom_minimum_size = Vector2(140, 0)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	card.add_theme_constant_override("separation", 6)
 	var cover := Cover.new()
-	cover.custom_minimum_size = Vector2(0, 200)
+	cover.custom_minimum_size = Vector2(0, 232)
 	cover.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	cover.setup(story, 40, 13, true)
+	cover.setup(story, 34, 13, true)
 	card.add_child(cover)
 	var title := UiKit.label(str(story.get("title", "")), 12, UiKit.INK, true)
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	card.add_child(title)
-	card.add_child(UiKit.label(str(story.get("author", "")), 10, UiKit.MUTED))
+	var meta := HBoxContainer.new()
+	meta.add_theme_constant_override("separation", 6)
+	meta.add_child(UiKit.label(str(story.get("author", "")), 10, UiKit.MUTED))
+	if app.store.is_saved(str(story.get("id", ""))):
+		meta.add_child(UiKit.label("Đã lưu", 9, UiKit.ACCENT_LIGHT))
+	card.add_child(meta)
 	var slug := str(story.get("slug", ""))
 	_clickable(card, func() -> void: app.show_story(slug))
 	return card
@@ -143,4 +206,4 @@ func _ignore_mouse(node: Node) -> void:
 func _on_resized() -> void:
 	if grid == null:
 		return
-	grid.columns = 2 if size.x < 520.0 else 3
+	grid.columns = 2 if size.x < 560.0 else 3

@@ -1,128 +1,249 @@
 extends Control
 
-const HEADER_H := 54.0
-const TAB_H := 64.0
+const DESIGN := Vector2(390.0, 844.0)
+const BEZEL := 12.0
+const STATUS_H := 52.0
+const NAV_H := 62.0
+const NAV_BOTTOM := 18.0
+const NAV_SIDE := 14.0
+const NAV_TOP := DESIGN.y - NAV_BOTTOM - NAV_H
+
+const TAB_TITLES := {
+	"explore": "Khám phá",
+	"library": "Tủ sách & Pass",
+	"studio": "Sáng tác",
+	"wallet": "Ví & Thưởng"
+}
+
+const TAB_NUMBERS := {"explore": "01", "library": "02", "studio": "03", "wallet": "04"}
 
 var store := NetStore.new()
 
-var header: Control
-var tabbar: Control
+var phone: Control
+var screen: Control
 var content: Control
+var nav: Control
+var toast_layer: Control
+var sheet_layer: Control
+var side_left: Control
+var side_right: Control
+var side_number: Label
+var side_name: Label
+var status_time: Label
+
 var current_view: Control
-var wallet_label: Label
+var active_tab := "explore"
+var library_segment := "reading"
+var studio_section := "dashboard"
+var current_mode := "tab"
 var tab_items := {}
-var active_tab := "home"
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var bg := ColorRect.new()
-	bg.color = UiKit.PAPER
-	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(bg)
+	_build_backdrop()
+	_build_phone()
+	_build_status_bar()
+	_build_content()
+	_build_nav()
+	_build_overlays()
+	show_explore()
+	resized.connect(_layout)
+	_layout.call_deferred()
 
-	header = Control.new()
-	header.anchor_right = 1.0
-	header.offset_bottom = HEADER_H
-	add_child(header)
-	_build_header()
+	var clock := Timer.new()
+	clock.wait_time = 15.0
+	clock.autostart = true
+	clock.timeout.connect(_refresh_clock)
+	add_child(clock)
+	_refresh_clock()
 
+
+func _build_backdrop() -> void:
+	var base := ColorRect.new()
+	base.color = Color("#171310")
+	base.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	base.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(base)
+
+	var wash := TextureRect.new()
+	wash.texture = MobileUi.gradient(Color("#211a14"), Color("#100d0b"))
+	wash.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	wash.stretch_mode = TextureRect.STRETCH_SCALE
+	wash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	wash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(wash)
+
+	var glow := TextureRect.new()
+	glow.texture = UiKit.radial_glow(Color(0.65, 0.22, 0.16, 0.16))
+	glow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	glow.stretch_mode = TextureRect.STRETCH_SCALE
+	glow.anchor_right = 0.0
+	glow.anchor_bottom = 0.0
+	glow.offset_left = -220
+	glow.offset_top = -260
+	glow.offset_right = 520
+	glow.offset_bottom = 480
+	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(glow)
+
+	var glow_gold := TextureRect.new()
+	glow_gold.texture = UiKit.radial_glow(Color(0.86, 0.65, 0.35, 0.11))
+	glow_gold.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	glow_gold.stretch_mode = TextureRect.STRETCH_SCALE
+	glow_gold.anchor_left = 1.0
+	glow_gold.anchor_right = 1.0
+	glow_gold.anchor_top = 1.0
+	glow_gold.anchor_bottom = 1.0
+	glow_gold.offset_left = -560
+	glow_gold.offset_top = -520
+	glow_gold.offset_right = 80
+	glow_gold.offset_bottom = 120
+	glow_gold.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(glow_gold)
+
+	side_left = VBoxContainer.new()
+	side_left.anchor_left = 0.0
+	side_left.anchor_top = 0.5
+	side_left.anchor_bottom = 0.5
+	side_left.offset_left = 64
+	side_left.offset_top = -190
+	side_left.add_theme_constant_override("separation", 18)
+	add_child(side_left)
+
+	var seal := PanelContainer.new()
+	seal.custom_minimum_size = Vector2(38, 38)
+	seal.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	seal.add_theme_stylebox_override("panel", UiKit.box(UiKit.ACCENT, 11, Color(0, 0, 0, 0), 0, Vector4(0, 0, 0, 0)))
+	var seal_text := UiKit.label("N", 20, UiKit.CREAM, true)
+	seal_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	seal_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	seal.add_child(seal_text)
+	side_left.add_child(seal)
+	side_left.add_child(UiKit.tracked("NÉT CHỮ · WEB3", 9, UiKit.GOLD_BRIGHT, 3))
+
+	var headline := UiKit.label("Đọc chậm.\nViết thật.\nNhận đủ.", 42, UiKit.CREAM, true)
+	headline.add_theme_constant_override("line_spacing", 8)
+	side_left.add_child(headline)
+
+	var rule := ColorRect.new()
+	rule.color = UiKit.ACCENT
+	rule.custom_minimum_size = Vector2(46, 2)
+	rule.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	side_left.add_child(rule)
+
+	var sub := UiKit.wrap("Truyện chữ của tác giả Việt.\n88% doanh thu về tay người viết.", 12, Color(0.85, 0.8, 0.72, 0.72))
+	sub.custom_minimum_size = Vector2(280, 0)
+	side_left.add_child(sub)
+
+	side_right = VBoxContainer.new()
+	side_right.anchor_left = 1.0
+	side_right.anchor_right = 1.0
+	side_right.anchor_top = 0.5
+	side_right.anchor_bottom = 0.5
+	side_right.offset_left = -220
+	side_right.offset_right = -64
+	side_right.offset_top = -120
+	side_right.alignment = BoxContainer.ALIGNMENT_CENTER
+	side_right.add_theme_constant_override("separation", 2)
+	add_child(side_right)
+	side_number = UiKit.label("01", 84, Color(0.96, 0.91, 0.82, 0.1), true)
+	side_number.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	side_right.add_child(side_number)
+	side_name = UiKit.tracked("KHÁM PHÁ", 10, UiKit.GOLD_BRIGHT, 3)
+	side_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	side_right.add_child(side_name)
+	var side_meta := UiKit.tracked("MOBILE · 390 × 844", 8, Color(0.85, 0.8, 0.72, 0.4), 2)
+	side_meta.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	side_right.add_child(side_meta)
+
+
+func _build_phone() -> void:
+	phone = Control.new()
+	phone.size = DESIGN
+	phone.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(phone)
+
+	var bezel := Panel.new()
+	bezel.position = Vector2(-BEZEL, -BEZEL)
+	bezel.size = DESIGN + Vector2(BEZEL * 2.0, BEZEL * 2.0)
+	var bezel_style := UiKit.box(Color("#0e0c0a"), 54, Color("#2d2620"), 1, Vector4(0, 0, 0, 0))
+	bezel_style.shadow_color = Color(0.03, 0.02, 0.01, 0.55)
+	bezel_style.shadow_size = 42
+	bezel_style.shadow_offset = Vector2(0, 22)
+	bezel.add_theme_stylebox_override("panel", bezel_style)
+	bezel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	phone.add_child(bezel)
+
+	screen = Panel.new()
+	screen.size = DESIGN
+	screen.clip_contents = true
+	var screen_style := UiKit.box(UiKit.PAPER, 40, Color(0, 0, 0, 0), 0, Vector4(0, 0, 0, 0))
+	screen.add_theme_stylebox_override("panel", screen_style)
+	screen.mouse_filter = Control.MOUSE_FILTER_STOP
+	phone.add_child(screen)
+
+
+func _build_status_bar() -> void:
+	var island := Panel.new()
+	island.position = Vector2(141, 9)
+	island.size = Vector2(108, 28)
+	island.add_theme_stylebox_override("panel", UiKit.box(Color("#0b0908"), 14, Color(0, 0, 0, 0), 0, Vector4(0, 0, 0, 0)))
+	island.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	screen.add_child(island)
+
+	var lens := Panel.new()
+	lens.position = Vector2(84, 10)
+	lens.size = Vector2(8, 8)
+	lens.add_theme_stylebox_override("panel", UiKit.box(Color("#26221e"), 4, Color(0, 0, 0, 0), 0, Vector4(0, 0, 0, 0)))
+	lens.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	island.add_child(lens)
+
+	status_time = UiKit.label("9:41", 12, UiKit.INK)
+	status_time.position = Vector2(26, 16)
+	status_time.add_theme_font_override("font", UiKit.serif_font(700))
+	screen.add_child(status_time)
+
+	var icons := StatusIcons.new()
+	icons.position = Vector2(DESIGN.x - 82, 16)
+	icons.size = Vector2(58, 12)
+	icons.ink = UiKit.INK
+	icons.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	screen.add_child(icons)
+
+
+func _build_content() -> void:
 	content = Control.new()
-	content.anchor_right = 1.0
-	content.anchor_bottom = 1.0
-	add_child(content)
-
-	tabbar = Control.new()
-	tabbar.anchor_top = 1.0
-	tabbar.anchor_right = 1.0
-	tabbar.anchor_bottom = 1.0
-	tabbar.offset_top = -TAB_H
-	add_child(tabbar)
-	_build_tabbar()
-
-	show_home()
+	content.position = Vector2(0, STATUS_H)
+	content.size = Vector2(DESIGN.x, NAV_TOP - 8.0 - STATUS_H)
+	content.clip_contents = true
+	content.mouse_filter = Control.MOUSE_FILTER_PASS
+	screen.add_child(content)
 
 
-func _build_header() -> void:
-	var bg := Panel.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.957, 0.933, 0.89, 0.98)
-	sb.border_width_bottom = 1
-	sb.border_color = UiKit.LINE
-	bg.add_theme_stylebox_override("panel", sb)
-	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	header.add_child(bg)
+func _build_nav() -> void:
+	nav = Panel.new()
+	nav.position = Vector2(NAV_SIDE, NAV_TOP)
+	nav.size = Vector2(DESIGN.x - NAV_SIDE * 2.0, NAV_H)
+	var style := UiKit.box(Color(1, 0.99, 0.97, 0.97), 22, UiKit.LINE, 1, Vector4(0, 0, 0, 0))
+	style.shadow_color = Color(0.15, 0.1, 0.06, 0.14)
+	style.shadow_size = 18
+	style.shadow_offset = Vector2(0, 8)
+	nav.add_theme_stylebox_override("panel", style)
+	screen.add_child(nav)
 
 	var row := HBoxContainer.new()
 	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	row.offset_left = 18
-	row.offset_right = -18
-	row.add_theme_constant_override("separation", 10)
-	header.add_child(row)
-
-	var mark_panel := PanelContainer.new()
-	mark_panel.custom_minimum_size = Vector2(28, 28)
-	mark_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	mark_panel.add_theme_stylebox_override("panel", UiKit.box(UiKit.ACCENT, 8, Color(0, 0, 0, 0), 0, Vector4(0, 0, 0, 0)))
-	var mark := UiKit.label("N", 15, Color("#fdf6ec"), true)
-	mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	mark.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	mark_panel.add_child(mark)
-	row.add_child(mark_panel)
-
-	var brand := UiKit.label("Nét Chữ", 18, UiKit.INK, true)
-	brand.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(brand)
-
-	var fill := Control.new()
-	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(fill)
-
-	var wallet_chip := PanelContainer.new()
-	wallet_chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	wallet_chip.add_theme_stylebox_override("panel", UiKit.box(UiKit.SURFACE, 999, UiKit.LINE, 1, Vector4(12, 5, 12, 5)))
-	wallet_chip.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	wallet_chip.gui_input.connect(func(event: InputEvent) -> void:
-		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-			open_wallet()
-	)
-	wallet_label = UiKit.label(UiKit.money(store.wallet), 12, UiKit.INK)
-	wallet_chip.add_child(wallet_label)
-	row.add_child(wallet_chip)
-
-	var avatar := PanelContainer.new()
-	avatar.custom_minimum_size = Vector2(30, 30)
-	avatar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	avatar.add_theme_stylebox_override("panel", UiKit.box(Color("#5a6f63"), 15, Color(0, 0, 0, 0), 0, Vector4(0, 0, 0, 0)))
-	var initials := UiKit.label("MA", 10, Color("#f7f3ea"))
-	initials.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	initials.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	avatar.add_child(initials)
-	row.add_child(avatar)
-
-
-func _build_tabbar() -> void:
-	var bg := Panel.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.97, 0.95, 0.92, 0.99)
-	sb.border_width_top = 1
-	sb.border_color = UiKit.LINE
-	bg.add_theme_stylebox_override("panel", sb)
-	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tabbar.add_child(bg)
-
-	var row := HBoxContainer.new()
-	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	row.offset_left = 6
+	row.offset_right = -6
 	row.add_theme_constant_override("separation", 0)
-	tabbar.add_child(row)
+	nav.add_child(row)
 
-	row.add_child(_tab_item("home", "Trang chủ", "home"))
-	row.add_child(_tab_item("discover", "Khám phá", "compass"))
-	row.add_child(_tab_item("library", "Thư viện", "library"))
-	row.add_child(_tab_item("settings", "Cài đặt", "settings"))
+	row.add_child(_tab_item("explore", "Khám phá", "compass"))
+	row.add_child(_tab_item("library", "Tủ sách", "library"))
+	row.add_child(_tab_item("studio", "Sáng tác", "pen"))
+	row.add_child(_tab_item("wallet", "Ví & Thưởng", "wallet"))
+	_set_tab_active(active_tab)
 
 
 func _tab_item(key: String, label_text: String, icon_kind: String) -> Control:
@@ -137,41 +258,112 @@ func _tab_item(key: String, label_text: String, icon_kind: String) -> Control:
 			go_tab(key)
 	)
 
+	var holder := PanelContainer.new()
+	holder.custom_minimum_size = Vector2(42, 26)
+	holder.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_theme_stylebox_override("panel", UiKit.box(Color(0, 0, 0, 0), 13, Color(0, 0, 0, 0), 0, Vector4(0, 0, 0, 0)))
 	var icon := NavIcon.new().setup(icon_kind, UiKit.MUTED)
 	icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	item.add_child(icon)
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	holder.add_child(icon)
+	item.add_child(holder)
 
-	var lbl := UiKit.label(label_text, 10, UiKit.MUTED)
+	var lbl := UiKit.label(label_text, 9, UiKit.MUTED)
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	item.add_child(lbl)
 
-	tab_items[key] = {"icon": icon, "label": lbl}
+	tab_items[key] = {"icon": icon, "label": lbl, "holder": holder}
 	return item
 
 
 func _set_tab_active(key: String) -> void:
 	for tab_key in tab_items.keys():
 		var entry: Dictionary = tab_items[tab_key]
-		var color := UiKit.ACCENT if tab_key == key else UiKit.MUTED
-		entry["icon"].set_color(color)
-		entry["label"].add_theme_color_override("font_color", color)
+		var is_active: bool = tab_key == key
+		entry["icon"].set_color(UiKit.ACCENT if is_active else UiKit.MUTED)
+		entry["label"].add_theme_color_override("font_color", UiKit.ACCENT if is_active else UiKit.MUTED)
+		var holder: PanelContainer = entry["holder"]
+		if is_active:
+			holder.add_theme_stylebox_override("panel", UiKit.box(UiKit.ACCENT_SOFT, 13, Color(UiKit.ACCENT.r, UiKit.ACCENT.g, UiKit.ACCENT.b, 0.12), 1, Vector4(0, 0, 0, 0)))
+			holder.custom_minimum_size = Vector2(48, 26)
+		else:
+			holder.add_theme_stylebox_override("panel", UiKit.box(Color(0, 0, 0, 0), 13, Color(0, 0, 0, 0), 0, Vector4(0, 0, 0, 0)))
+			holder.custom_minimum_size = Vector2(42, 26)
+	if side_number:
+		side_number.text = str(TAB_NUMBERS.get(key, "01"))
+	if side_name:
+		side_name.text = str(TAB_TITLES.get(key, "KHÁM PHÁ")).to_upper()
+
+
+func _build_overlays() -> void:
+	sheet_layer = Control.new()
+	sheet_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	sheet_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	screen.add_child(sheet_layer)
+
+	toast_layer = Control.new()
+	toast_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	toast_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	screen.add_child(toast_layer)
+
+	var home := Panel.new()
+	home.anchor_left = 0.5
+	home.anchor_right = 0.5
+	home.anchor_top = 1.0
+	home.anchor_bottom = 1.0
+	home.offset_left = -60
+	home.offset_right = 60
+	home.offset_top = -13
+	home.offset_bottom = -8
+	home.add_theme_stylebox_override("panel", UiKit.box(Color(0.11, 0.09, 0.07, 0.32), 3, Color(0, 0, 0, 0), 0, Vector4(0, 0, 0, 0)))
+	home.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	screen.add_child(home)
+
+	var mask := CornerMask.new()
+	mask.size = DESIGN
+	mask.radius = 39.0
+	mask.color = Color("#0e0c0a")
+	mask.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	screen.add_child(mask)
+
+
+func _layout() -> void:
+	if phone == null:
+		return
+	var wide := size.x >= 1120.0
+	var avail_w := size.x - (300.0 if wide else 24.0)
+	var s := minf(avail_w / DESIGN.x, (size.y - 24.0) / DESIGN.y)
+	s = clampf(s, 0.5, 1.08)
+	phone.scale = Vector2(s, s)
+	phone.position = ((size - DESIGN * s) * 0.5).round()
+	if side_left:
+		side_left.visible = wide
+	if side_right:
+		side_right.visible = wide
+
+
+func _refresh_clock() -> void:
+	if status_time == null:
+		return
+	var t := Time.get_time_dict_from_system()
+	status_time.text = "%d:%02d" % [int(t.hour), int(t.minute)]
 
 
 func refresh_wallet() -> void:
-	if wallet_label:
-		wallet_label.text = UiKit.money(store.wallet)
+	pass
 
 
 func _swap(view: Control, mode: String, tab_key: String = "") -> void:
+	_close_sheets()
 	if current_view:
 		current_view.queue_free()
 	current_view = view
-	var show_header := mode == "tab"
-	var show_tabs := mode == "tab"
-	header.visible = show_header
-	tabbar.visible = show_tabs
-	content.offset_top = HEADER_H if show_header else 0.0
-	content.offset_bottom = -TAB_H if show_tabs else 0.0
+	current_mode = mode
+	var detail := mode == "detail"
+	nav.visible = not detail
+	content.size = Vector2(DESIGN.x, DESIGN.y - STATUS_H - (0.0 if detail else (DESIGN.y - NAV_TOP + 8.0)))
 	content.add_child(view)
 	view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	if mode == "tab":
@@ -179,130 +371,296 @@ func _swap(view: Control, mode: String, tab_key: String = "") -> void:
 		_set_tab_active(tab_key)
 	view.modulate.a = 0.0
 	var tw := view.create_tween()
-	tw.tween_property(view, "modulate:a", 1.0, 0.14)
-	refresh_wallet()
+	tw.tween_property(view, "modulate:a", 1.0, 0.16)
 
 
 func go_tab(key: String) -> void:
+	_close_sheets()
 	match key:
-		"discover": show_discover()
 		"library": show_library()
-		"settings": show_settings()
-		_: show_home()
+		"studio": show_studio()
+		"wallet": show_wallet_tab()
+		_: show_explore()
 
 
 func show_home() -> void:
-	var view := HomeView.new()
-	view.build(self)
-	_swap(view, "tab", "home")
+	show_explore()
 
 
-func show_discover() -> void:
-	var view := DiscoverView.new()
+func show_explore() -> void:
+	var view := MExploreView.new()
 	view.build(self)
-	_swap(view, "tab", "discover")
+	_swap(view, "tab", "explore")
 
 
 func show_library() -> void:
-	var view := LibraryView.new()
+	var view := MLibraryView.new()
 	view.build(self)
 	_swap(view, "tab", "library")
+
+
+func show_studio() -> void:
+	var view := MStudioView.new()
+	view.build(self)
+	_swap(view, "tab", "studio")
+
+
+func show_wallet_tab() -> void:
+	var view := MWalletView.new()
+	view.build(self)
+	_swap(view, "tab", "wallet")
 
 
 func show_settings() -> void:
 	var view := SettingsView.new()
 	view.build(self)
-	_swap(view, "tab", "settings")
+	_swap(view, "detail")
+
+
+func show_search(query: String = "") -> void:
+	var view := DiscoverView.new()
+	view.build(self, query)
+	_swap(view, "detail")
+
+
+func show_discover() -> void:
+	show_search("")
 
 
 func show_story(slug: String) -> void:
 	var view := StoryView.new()
 	view.build(self, slug)
 	_swap(view, "detail")
-	refresh_wallet()
 
 
-func show_reader(slug: String, chapter_index: int, settings_open: bool = false) -> void:
+func show_reader(slug: String, chapter_index: Variant, settings_open: bool = false) -> void:
 	var view := ReaderView.new()
-	view.build(self, slug, chapter_index, settings_open)
+	view.build(self, slug, int(chapter_index), settings_open)
 	_swap(view, "detail")
+
+
+func buy_pass_for(p_slug: String) -> String:
+	return store.buy_pass(store.story_by_slug(p_slug))
+
+
+func toggle_download_chapter(p_slug: String, p_index: Variant) -> String:
+	var story: Dictionary = store.story_by_slug(p_slug)
+	var chapter: Dictionary = store.get_chapter(str(story.get("id", "")), int(p_index))
+	if chapter.is_empty():
+		return "Không tìm thấy chương."
+	var chapter_id := str(chapter.get("id", ""))
+	if store.is_downloaded(chapter_id):
+		store.remove_download(chapter_id)
+		return "Đã xoá bản tải offline"
+	store.download_chapter(chapter)
+	return "Đã tải chương · đọc được khi không có mạng"
 
 
 func back_to_tab() -> void:
 	go_tab(active_tab)
 
 
-func open_wallet() -> void:
+func reset_demo() -> void:
+	store.reset_all()
+	library_segment = "reading"
+	studio_section = "dashboard"
+	show_explore()
+	toast("Đã đặt lại dữ liệu mẫu")
+
+
+func claim_rewards() -> void:
+	var result: Dictionary = store.claim_reward()
+	if not bool(result.get("ok", false)):
+		toast(str(result.get("message", "Chưa có thưởng để chốt.")))
+		return
+	refresh_wallet()
+	show_wallet_tab()
+	toast("Đã chốt +%s READ vào ví" % UiKit.token(float(result.get("read", 0.0))))
+
+
+func toast(text: String) -> void:
+	if toast_layer == null:
+		return
+	for child in toast_layer.get_children():
+		child.queue_free()
+	var panel := UiKit.panel(UiKit.PINE, 999, Color(0, 0, 0, 0), 0, Vector4(18, 10, 18, 10))
+	panel.anchor_left = 0.5
+	panel.anchor_right = 0.5
+	panel.anchor_top = 1.0
+	panel.anchor_bottom = 1.0
+	var bottom := 34.0
+	if nav.visible:
+		bottom = NAV_BOTTOM + NAV_H + 14.0
+	panel.offset_left = -150.0
+	panel.offset_right = 150.0
+	panel.offset_top = -bottom - 44.0
+	panel.offset_bottom = -bottom
+	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var label := UiKit.label(text, 11, UiKit.CREAM)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.max_lines_visible = 2
+	label.custom_minimum_size = Vector2(240, 24)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(label)
+	toast_layer.add_child(panel)
+	panel.modulate.a = 0.0
+	var tw := panel.create_tween()
+	tw.tween_property(panel, "modulate:a", 1.0, 0.14)
+	tw.tween_interval(2.0)
+	tw.tween_property(panel, "modulate:a", 0.0, 0.3)
+	tw.tween_callback(panel.queue_free)
+
+
+func open_sheet(title_text: String, height: float = 560.0) -> Dictionary:
+	_close_sheets()
 	var overlay := Control.new()
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(overlay)
+	sheet_layer.add_child(overlay)
 
 	var dim := ColorRect.new()
-	dim.color = Color(0.09, 0.07, 0.05, 0.5)
+	dim.color = Color(0.06, 0.045, 0.03, 0.0)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	overlay.add_child(dim)
+	dim.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			_close_sheets()
+	)
 
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	overlay.add_child(center)
+	var panel := UiKit.panel(UiKit.SURFACE, 26, UiKit.LINE, 1, Vector4(18, 12, 18, 16))
+	panel.anchor_left = 0.0
+	panel.anchor_right = 1.0
+	panel.anchor_top = 1.0
+	panel.anchor_bottom = 1.0
+	panel.offset_left = 10
+	panel.offset_right = -10
+	panel.offset_top = -height + 40.0
+	panel.offset_bottom = -10
+	overlay.add_child(panel)
 
-	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 22)
-	margin.add_theme_constant_override("margin_right", 22)
-	center.add_child(margin)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 10)
+	panel.add_child(col)
 
-	var card := UiKit.panel(UiKit.SURFACE, 18, UiKit.LINE, 1, Vector4(22, 20, 22, 20))
-	card.mouse_filter = Control.MOUSE_FILTER_STOP
-	margin.add_child(card)
+	var grabber_row := HBoxContainer.new()
+	grabber_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	var grabber := Panel.new()
+	grabber.custom_minimum_size = Vector2(42, 4)
+	grabber.add_theme_stylebox_override("panel", UiKit.box(UiKit.LINE_STRONG, 2, Color(0, 0, 0, 0), 0, Vector4(0, 0, 0, 0)))
+	grabber_row.add_child(grabber)
+	col.add_child(grabber_row)
 
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 12)
-	card.add_child(box)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 8)
+	var title := UiKit.label(title_text, 19, UiKit.INK, true)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(title)
+	var close := UiKit.ghost_button("Đóng", 11)
+	close.pressed.connect(_close_sheets)
+	head.add_child(close)
+	col.add_child(head)
+	col.add_child(UiKit.vline(1, UiKit.LINE))
 
-	box.add_child(UiKit.label("Ví của Minh Anh", 18, UiKit.INK, true))
-	box.add_child(UiKit.label("Bản demo — tiền và thanh toán được mô phỏng.", 11, UiKit.MUTED))
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.get_v_scroll_bar().modulate = Color(1, 1, 1, 0)
+	col.add_child(scroll)
+	var body := VBoxContainer.new()
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 10)
+	scroll.add_child(body)
 
-	var balance := UiKit.label(UiKit.money(store.wallet), 28, UiKit.INK, true)
-	box.add_child(balance)
+	panel.modulate.a = 0.0
+	var tw := panel.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(panel, "modulate:a", 1.0, 0.16)
+	tw.tween_property(panel, "offset_top", -height, 0.24).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	var dim_tw := dim.create_tween()
+	dim_tw.tween_property(dim, "color", Color(0.06, 0.045, 0.03, 0.56), 0.2)
+	return {"overlay": overlay, "box": body, "panel": panel}
 
+
+func _close_sheets() -> void:
+	if sheet_layer == null:
+		return
+	for child in sheet_layer.get_children():
+		child.queue_free()
+
+
+func open_wallet() -> void:
+	var sheet := open_sheet("Nạp tiền vào ví", 470.0)
+	var box: VBoxContainer = sheet["box"]
+	box.add_child(UiKit.wrap("Bản demo — giao dịch được mô phỏng trên máy này.", 11, UiKit.MUTED))
+	box.add_child(UiKit.label(UiKit.money(store.wallet), 30, UiKit.INK, true))
+	var tokens := HBoxContainer.new()
+	tokens.add_theme_constant_override("separation", 8)
+	tokens.add_child(UiKit.badge("◈ %s READ" % UiKit.token(float(store.tokens.get("READ", 0.0))), UiKit.GOLD, UiKit.WARN_BG))
+	tokens.add_child(UiKit.badge("%.2f USDC" % float(store.tokens.get("USDC", 0.0)), UiKit.OK, UiKit.OK_SOFT))
+	box.add_child(tokens)
+	box.add_child(UiKit.label("Chọn số tiền", 10, UiKit.MUTED))
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 8)
 	for amount in [50000, 100000, 200000]:
-		var b := UiKit.button("+" + UiKit.money(amount), false, 12)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var value: int = amount
+		var b := UiKit.button("+" + UiKit.money(value), false, 11)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(func() -> void:
 			store.topup(value)
 			refresh_wallet()
-			balance.text = UiKit.money(store.wallet)
+			_close_sheets()
+			show_wallet_tab()
+			toast("Đã nạp %s" % UiKit.money(value))
 		)
 		buttons.add_child(b)
 	box.add_child(buttons)
-
 	box.add_child(UiKit.vline(1, UiKit.LINE))
-	box.add_child(UiKit.label("Giao dịch gần đây", 10, UiKit.MUTED))
-	if store.ledger.is_empty():
-		box.add_child(UiKit.wrap("Chưa có giao dịch nào.", 12, UiKit.MUTED))
-	else:
-		var count := 0
-		for entry in store.ledger:
-			if count >= 3:
-				break
-			var row := HBoxContainer.new()
-			row.add_theme_constant_override("separation", 10)
-			var text := UiKit.wrap(str(entry.get("label", "")), 11, UiKit.INK_2)
-			text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			row.add_child(text)
-			var amount := int(entry.get("amount", 0))
-			row.add_child(UiKit.label(UiKit.money(amount), 11, UiKit.OK if amount > 0 else UiKit.ACCENT_DARK))
-			box.add_child(row)
-			count += 1
-
-	var close := UiKit.button("Đóng")
-	close.pressed.connect(overlay.queue_free)
-	box.add_child(close)
-
-	dim.gui_input.connect(func(event: InputEvent) -> void:
-		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-			overlay.queue_free()
+	var go := UiKit.button("Mở Ví & Thưởng", true, 12)
+	go.pressed.connect(func() -> void:
+		_close_sheets()
+		go_tab("wallet")
 	)
+	box.add_child(go)
+
+
+class StatusIcons:
+	extends Control
+	var ink := Color("#1d1915")
+
+	func _draw() -> void:
+		for i in 4:
+			var h := 3.0 + float(i) * 2.0
+			draw_rect(Rect2(Vector2(float(i) * 4.0, 11.0 - h), Vector2(2.6, h)), ink)
+		for i in 3:
+			var radius := 10.0 - float(i) * 3.2
+			draw_arc(Vector2(27, 10), radius, -2.42, -0.72, 14, ink, 1.3, true)
+		draw_circle(Vector2(27, 10), 1.4, ink)
+		var bat := Rect2(43, 2.5, 18, 10)
+		draw_rect(bat, ink, false, 1.2)
+		draw_rect(Rect2(58, 5.2, 2, 4.6), ink)
+		draw_rect(Rect2(45, 4.5, 11, 6), ink)
+
+
+class CornerMask:
+	extends Control
+	var radius := 39.0
+	var color := Color("#0e0c0a")
+
+	func _draw() -> void:
+		var r := radius
+		var w := size.x
+		var h := size.y
+		draw_colored_polygon(_corner(Vector2(r, r), PI * 1.5, PI, Vector2(0, 0)), color)
+		draw_colored_polygon(_corner(Vector2(w - r, r), 0.0, -PI * 0.5, Vector2(w, 0)), color)
+		draw_colored_polygon(_corner(Vector2(w - r, h - r), PI * 0.5, 0.0, Vector2(w, h)), color)
+		draw_colored_polygon(_corner(Vector2(r, h - r), PI, PI * 0.5, Vector2(0, h)), color)
+
+	func _corner(center: Vector2, from_angle: float, to_angle: float, corner: Vector2) -> PackedVector2Array:
+		var pts := PackedVector2Array([corner])
+		var steps := 14
+		for i in steps + 1:
+			var a := lerpf(from_angle, to_angle, float(i) / float(steps))
+			pts.append(center + Vector2(cos(a), sin(a)) * radius)
+		return pts

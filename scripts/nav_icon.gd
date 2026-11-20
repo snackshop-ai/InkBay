@@ -40,5 +40,20 @@ func _draw() -> void:
 				var angle := TAU * float(i) / 8.0
 				var dir := Vector2(cos(angle), sin(angle))
 				draw_line(c + dir * 7.0, c + dir * 9.0, color, w, true)
+		"pen":
+			draw_polyline(PackedVector2Array([
+				c + Vector2(-8, 8), c + Vector2(-6, 3), c + Vector2(5, -8),
+				c + Vector2(8, -5), c + Vector2(-3, 6), c + Vector2(-8, 8)
+			]), color, w, true)
+			draw_line(c + Vector2(-6, 3), c + Vector2(-3, 6), color, w, true)
+			draw_line(c + Vector2(5, -8), c + Vector2(2, -5), color, w, true)
+		"wallet":
+			draw_rect(Rect2(c + Vector2(-9, -6), Vector2(18, 12)), color, false, w)
+			draw_line(c + Vector2(-9, -2), c + Vector2(9, -2), color, w, true)
+			draw_circle(c + Vector2(4.2, 2), 1.7, color)
+			draw_line(c + Vector2(-9, -6), c + Vector2(-3, -9), color, w, true)
+		"search":
+			draw_arc(c + Vector2(-1.5, -1.5), 6.2, 0.0, TAU, 32, color, w, true)
+			draw_line(c + Vector2(3.4, 3.4), c + Vector2(8.5, 8.5), color, w, true)
 		_:
 			draw_arc(c, 8.0, 0.0, TAU, 32, color, w, true)

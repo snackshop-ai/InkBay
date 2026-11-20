@@ -23,9 +23,9 @@ func build(p_app: Control) -> void:
 
 	var margin := MarginContainer.new()
 	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	margin.add_theme_constant_override("margin_left", 18)
-	margin.add_theme_constant_override("margin_right", 18)
-	margin.add_theme_constant_override("margin_top", 16)
+	margin.add_theme_constant_override("margin_left", 16)
+	margin.add_theme_constant_override("margin_right", 16)
+	margin.add_theme_constant_override("margin_top", 8)
 	margin.add_theme_constant_override("margin_bottom", 26)
 	scroll.add_child(margin)
 
@@ -33,7 +33,14 @@ func build(p_app: Control) -> void:
 	col.add_theme_constant_override("separation", 16)
 	margin.add_child(col)
 
-	col.add_child(UiKit.label("Cài đặt", 24, UiKit.INK, true))
+	var back := UiKit.ghost_button("<  Quay lại", 12)
+	back.text = "‹  Quay lại"
+	back.add_theme_font_size_override("font_size", 11)
+	back.custom_minimum_size = Vector2(0, 36)
+	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	back.pressed.connect(func() -> void: app.back_to_tab())
+	col.add_child(back)
+	col.add_child(UiKit.label("Cài đặt", 28, UiKit.INK, true))
 	col.add_child(_reading_card())
 	col.add_child(_account_card())
 	col.add_child(_data_card())
@@ -65,7 +72,7 @@ func _reading_card() -> Control:
 		var swatch := Button.new()
 		swatch.custom_minimum_size = Vector2(38, 30)
 		swatch.focus_mode = Control.FOCUS_NONE
-		var is_active: bool = str(app.store.settings.get("theme", "light")) == key
+		var is_active: bool = str(app.store.settings.get("theme", "dark")) == key
 		var border_color := UiKit.ACCENT if is_active else Color.from_string(str(THEMES[key]["line"]), UiKit.LINE)
 		var style := UiKit.box(Color.from_string(str(THEMES[key]["bg"]), UiKit.PAPER), 7, border_color, 2 if is_active else 1, Vector4(0, 0, 0, 0))
 		swatch.add_theme_stylebox_override("normal", style)
@@ -187,8 +194,7 @@ func _data_card() -> Control:
 			reset_armed = true
 			reset_button.text = "Bấm lần nữa để xoá hết"
 			return
-		app.store.reset_all()
-		app.show_home()
+		app.reset_demo()
 	)
 	box.add_child(reset_button)
 	return parts[0]
@@ -197,6 +203,6 @@ func _data_card() -> Control:
 func _about_card() -> Control:
 	var parts := _card("Về Nét Chữ")
 	var box: VBoxContainer = parts[1]
-	box.add_child(UiKit.wrap("Nền tảng đọc truyện của tác giả Việt. Tác giả nhận 88% mỗi giao dịch, số dư đang giữ và khả dụng hiển thị minh bạch.", 11, UiKit.INK_2))
-	box.add_child(UiKit.label("Phiên bản 0.1 · bản dựng Godot", 10, UiKit.MUTED))
+	box.add_child(UiKit.wrap("Nền tảng đọc truyện Web3 của tác giả Việt. Tác giả nhận 88% mỗi giao dịch; XP, READ và số dư đang giữ hiển thị minh bạch.", 11, UiKit.INK_2))
+	box.add_child(UiKit.label("Phiên bản 0.2 · bản dựng Godot · 4 tab di động", 10, UiKit.MUTED))
 	return parts[0]

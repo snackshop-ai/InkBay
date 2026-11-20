@@ -1,23 +1,29 @@
 class_name UiKit
 extends RefCounted
 
-const PAPER := Color("#f4eee3")
-const PAPER_2 := Color("#ece3d4")
-const SURFACE := Color("#fffdf9")
-const INK := Color("#1a1613")
-const INK_2 := Color("#453d35")
-const MUTED := Color("#7b6f62")
-const LINE := Color("#e2d7c7")
-const LINE_STRONG := Color("#cdbfae")
+const PAPER := Color("#f5efe3")
+const PAPER_2 := Color("#fbf7ee")
+const PAPER_DEEP := Color("#ece2d1")
+const SURFACE := Color("#fffcf5")
+const INK := Color("#1d1915")
+const INK_2 := Color("#4d453c")
+const MUTED := Color("#8a7f71")
+const LINE := Color("#e7ddcb")
+const LINE_STRONG := Color("#d6c8b2")
 const ACCENT := Color("#a6382a")
-const ACCENT_DARK := Color("#82291d")
-const ACCENT_SOFT := Color("#f6e5df")
-const GOLD := Color("#a97c33")
-const OK := Color("#2c6b4c")
-const OK_SOFT := Color("#e4efe7")
-const WARN_BG := Color("#fff6e2")
-const WARN_LINE := Color("#ecd7ac")
-const WARN_INK := Color("#6f5116")
+const ACCENT_DARK := Color("#86291e")
+const ACCENT_SOFT := Color("#f3e0d9")
+const ACCENT_LIGHT := Color("#9e3527")
+const GOLD := Color("#9a6c24")
+const GOLD_BRIGHT := Color("#e7c184")
+const OK := Color("#2c6a52")
+const OK_SOFT := Color("#e2efe7")
+const WARN_BG := Color("#f7ecd8")
+const WARN_LINE := Color("#ead6b0")
+const WARN_INK := Color("#8a5a15")
+const PINE := Color("#1d2a24")
+const PINE_2 := Color("#263830")
+const CREAM := Color("#f8f1e4")
 
 static var _ui: SystemFont
 static var _serif_base: Font
@@ -56,6 +62,15 @@ static func label(text: String, size: int = 15, color: Color = INK, is_serif: bo
 		l.add_theme_font_override("font", ui_font())
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", color)
+	return l
+
+
+static func tracked(text: String, size: int = 9, color: Color = MUTED, tracking: int = 2) -> Label:
+	var l := label(text, size, color)
+	var variation := FontVariation.new()
+	variation.base_font = ui_font()
+	variation.spacing_glyph = tracking
+	l.add_theme_font_override("font", variation)
 	return l
 
 static func wrap(text: String, size: int = 15, color: Color = INK_2, is_serif: bool = false) -> Label:
@@ -107,6 +122,8 @@ static func button(text: String, primary: bool = false, font_size: int = 14) -> 
 		b.add_theme_color_override("font_color", INK)
 		b.add_theme_color_override("font_hover_color", INK)
 		b.add_theme_color_override("font_pressed_color", INK)
+	b.add_theme_stylebox_override("disabled", box(Color(1, 1, 1, 0.05), 10, LINE, 1, Vector4(18, 10, 18, 10)))
+	b.add_theme_color_override("font_disabled_color", MUTED)
 	return b
 
 static func ghost_button(text: String, font_size: int = 14) -> Button:
@@ -116,12 +133,44 @@ static func ghost_button(text: String, font_size: int = 14) -> Button:
 	b.add_theme_font_override("font", ui_font())
 	b.add_theme_font_size_override("font_size", font_size)
 	b.add_theme_stylebox_override("normal", box(Color(0, 0, 0, 0), 8))
-	b.add_theme_stylebox_override("hover", box(Color(0, 0, 0, 0.06), 8))
-	b.add_theme_stylebox_override("pressed", box(Color(0, 0, 0, 0.1), 8))
+	b.add_theme_stylebox_override("hover", box(Color(1, 1, 1, 0.07), 8))
+	b.add_theme_stylebox_override("pressed", box(Color(1, 1, 1, 0.12), 8))
 	b.add_theme_stylebox_override("focus", box(Color(0, 0, 0, 0), 8))
 	b.add_theme_color_override("font_color", INK_2)
-	b.add_theme_color_override("font_hover_color", ACCENT_DARK)
-	b.add_theme_color_override("font_pressed_color", ACCENT_DARK)
+	b.add_theme_color_override("font_hover_color", INK)
+	b.add_theme_color_override("font_pressed_color", INK)
+	return b
+
+
+static func cream_button(text: String, font_size: int = 13) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_override("font", ui_font())
+	b.add_theme_font_size_override("font_size", font_size)
+	b.add_theme_stylebox_override("normal", box(CREAM, 10, Color(0, 0, 0, 0), 0, Vector4(16, 9, 16, 9)))
+	b.add_theme_stylebox_override("hover", box(Color("#ffffff"), 10, Color(0, 0, 0, 0), 0, Vector4(16, 9, 16, 9)))
+	b.add_theme_stylebox_override("pressed", box(Color("#eee3d0"), 10, Color(0, 0, 0, 0), 0, Vector4(16, 9, 16, 9)))
+	b.add_theme_stylebox_override("focus", box(Color(0, 0, 0, 0), 10))
+	b.add_theme_color_override("font_color", PINE)
+	b.add_theme_color_override("font_hover_color", PINE)
+	b.add_theme_color_override("font_pressed_color", PINE)
+	return b
+
+
+static func ghost_light(text: String, font_size: int = 12) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_override("font", ui_font())
+	b.add_theme_font_size_override("font_size", font_size)
+	b.add_theme_stylebox_override("normal", box(Color(1, 1, 1, 0.04), 10, Color(1, 1, 1, 0.22), 1, Vector4(14, 8, 14, 8)))
+	b.add_theme_stylebox_override("hover", box(Color(1, 1, 1, 0.1), 10, Color(1, 1, 1, 0.35), 1, Vector4(14, 8, 14, 8)))
+	b.add_theme_stylebox_override("pressed", box(Color(1, 1, 1, 0.16), 10, Color(1, 1, 1, 0.35), 1, Vector4(14, 8, 14, 8)))
+	b.add_theme_stylebox_override("focus", box(Color(0, 0, 0, 0), 10))
+	b.add_theme_color_override("font_color", CREAM)
+	b.add_theme_color_override("font_hover_color", Color.WHITE)
+	b.add_theme_color_override("font_pressed_color", Color.WHITE)
 	return b
 
 static func panel(bg: Color = SURFACE, radius: int = 16, border: Color = LINE, border_w: int = 1, pad: Vector4 = Vector4(0, 0, 0, 0)) -> PanelContainer:
@@ -161,7 +210,7 @@ static func clickable(control: Control, callback: Callable) -> Control:
 			callback.call()
 	)
 	control.mouse_entered.connect(func() -> void:
-		control.modulate = Color(0.95, 0.92, 0.88)
+		control.modulate = Color(1.07, 1.05, 1.1)
 	)
 	control.mouse_exited.connect(func() -> void:
 		control.modulate = Color.WHITE
@@ -179,3 +228,98 @@ static func money(n: int) -> String:
 		if count % 3 == 0 and i > 0:
 			out = "." + out
 	return ("-" if neg else "") + out + "đ"
+
+
+static func group_int(n: int) -> String:
+	var neg := n < 0
+	var s := str(absi(n))
+	var out := ""
+	var count := 0
+	for i in range(s.length() - 1, -1, -1):
+		out = s[i] + out
+		count += 1
+		if count % 3 == 0 and i > 0:
+			out = "." + out
+	return ("-" if neg else "") + out
+
+
+static func token(v: float) -> String:
+	var rounded := snappedf(v, 0.01)
+	var whole := int(floor(absf(rounded)))
+	var cents := int(round((absf(rounded) - float(whole)) * 100.0))
+	if cents >= 100:
+		whole += 1
+		cents = 0
+	var text := group_int(whole)
+	if cents > 0:
+		var dec := "%02d" % cents
+		while dec.ends_with("0"):
+			dec = dec.substr(0, dec.length() - 1)
+		text += "," + dec
+	return ("-" if rounded < 0.0 else "") + text
+
+
+static func chip(text: String, active: bool = false, font_size: int = 12) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_override("font", ui_font())
+	b.add_theme_font_size_override("font_size", font_size)
+	set_chip_state(b, active)
+	return b
+
+
+static func set_chip_state(b: Button, active: bool) -> void:
+	b.add_theme_stylebox_override("normal", box(ACCENT if active else SURFACE, 999, ACCENT if active else LINE_STRONG, 1, Vector4(14, 6, 14, 6)))
+	b.add_theme_stylebox_override("hover", box(ACCENT_DARK if active else PAPER_2, 999, ACCENT_DARK if active else INK_2, 1, Vector4(14, 6, 14, 6)))
+	b.add_theme_stylebox_override("pressed", box(ACCENT_DARK, 999, ACCENT_DARK, 1, Vector4(14, 6, 14, 6)))
+	b.add_theme_stylebox_override("focus", box(Color(0, 0, 0, 0), 999))
+	b.add_theme_color_override("font_color", Color("#fff8f2") if active else INK_2)
+	b.add_theme_color_override("font_hover_color", Color("#fff8f2") if active else INK)
+	b.add_theme_color_override("font_pressed_color", Color("#fff8f2"))
+
+
+static func hscroll(height: float) -> ScrollContainer:
+	var s := ScrollContainer.new()
+	s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	s.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	s.custom_minimum_size = Vector2(0, height)
+	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var bar := s.get_h_scroll_bar()
+	bar.modulate = Color(1, 1, 1, 0)
+	bar.custom_minimum_size = Vector2(0, 4)
+	return s
+
+
+static func progress(value: float, max_value: float, color: Color = ACCENT, height: int = 5) -> ProgressBar:
+	var bar := ProgressBar.new()
+	bar.custom_minimum_size = Vector2(0, height)
+	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar.max_value = maxf(1.0, max_value)
+	bar.value = clampf(value, 0.0, max_value)
+	bar.show_percentage = false
+	bar.add_theme_stylebox_override("background", box(Color(1, 1, 1, 0.07), int(height / 2.0), Color(0, 0, 0, 0), 0, Vector4(0, 0, 0, 0)))
+	bar.add_theme_stylebox_override("fill", box(color, int(height / 2.0), Color(0, 0, 0, 0), 0, Vector4(0, 0, 0, 0)))
+	return bar
+
+
+static func dot(color: Color, diameter: int = 8) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.custom_minimum_size = Vector2(diameter, diameter)
+	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	p.add_theme_stylebox_override("panel", box(color, int(diameter / 2.0), Color(0, 0, 0, 0), 0, Vector4(0, 0, 0, 0)))
+	return p
+
+
+static func radial_glow(color: Color) -> GradientTexture2D:
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
+	g.colors = PackedColorArray([color, Color(color.r, color.g, color.b, color.a * 0.32), Color(color.r, color.g, color.b, 0.0)])
+	var t := GradientTexture2D.new()
+	t.gradient = g
+	t.width = 256
+	t.height = 256
+	t.fill = GradientTexture2D.FILL_RADIAL
+	t.fill_from = Vector2(0.5, 0.5)
+	t.fill_to = Vector2(1.0, 1.0)
+	return t

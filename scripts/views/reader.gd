@@ -4,8 +4,8 @@ extends Control
 const THEMES := {
 	"light": {"bg": "#f7f2e8", "ink": "#241f19", "muted": "#7d7062", "line": "#e3d7c5", "surface": "#fffdf8"},
 	"sepia": {"bg": "#efe2c9", "ink": "#35281a", "muted": "#7d6a51", "line": "#dcc9a6", "surface": "#f8efdc"},
-	"dark": {"bg": "#14110f", "ink": "#e9e1d3", "muted": "#9c8f7e", "line": "#2c2621", "surface": "#1c1815"},
-	"night": {"bg": "#0b0a09", "ink": "#cfc6b8", "muted": "#8a7f70", "line": "#241f1b", "surface": "#151210"}
+	"dark": {"bg": "#0f0d15", "ink": "#ece7f6", "muted": "#9a91ab", "line": "#2a2538", "surface": "#181422"},
+	"night": {"bg": "#08070c", "ink": "#d7d0e4", "muted": "#857d94", "line": "#221d2c", "surface": "#121019"}
 }
 
 var app: Control
@@ -21,6 +21,7 @@ var column: VBoxContainer
 var prose: RichTextLabel
 var progress_fill: ColorRect
 var settings_panel: Control
+var settings_scrim: ColorRect
 var save_timer: Timer
 var toast_layer: Control
 
@@ -32,7 +33,7 @@ func build(p_app: Control, p_slug: String, p_index: int, p_settings_open: bool =
 	settings_open = p_settings_open
 	story = app.store.story_by_slug(slug)
 	chapter = app.store.get_chapter(str(story.get("id", "")), index)
-	palette = THEMES.get(str(app.store.settings.get("theme", "light")), THEMES["light"])
+	palette = THEMES.get(str(app.store.settings.get("theme", "sepia")), THEMES["sepia"])
 
 	var bg := ColorRect.new()
 	bg.color = Color.from_string(str(palette["bg"]), UiKit.PAPER)
@@ -42,14 +43,18 @@ func build(p_app: Control, p_slug: String, p_index: int, p_settings_open: bool =
 
 	_build_top_bar()
 	_build_scroll()
+	add_child(_build_watermark())
 	_build_settings()
+	if app.store.can_read(chapter).get("ok", false):
+		var award: Dictionary = app.store.mark_read(chapter)
+		if bool(award.get("new", false)):
+			call_deferred("_show_award", award)
+			app.refresh_wallet()
 
 	toast_layer = Control.new()
 	toast_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	toast_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(toast_layer)
-
-	add_child(_build_watermark())
 
 	save_timer = Timer.new()
 	save_timer.one_shot = true
@@ -63,38 +68,61 @@ func build(p_app: Control, p_slug: String, p_index: int, p_settings_open: bool =
 func _build_top_bar() -> void:
 	var bar := Panel.new()
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color.from_string(str(palette["bg"]), UiKit.PAPER)
+	sb.bg_color = UiKit.PAPER
 	sb.border_width_bottom = 1
-	sb.border_color = Color.from_string(str(palette["line"]), UiKit.LINE)
+	sb.border_color = UiKit.LINE
 	bar.add_theme_stylebox_override("panel", sb)
 	bar.anchor_right = 1.0
 	bar.offset_bottom = 56.0
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bar)
 
+	var top_cover := ColorRect.new()
+	top_cover.color = UiKit.PAPER
+	top_cover.anchor_right = 1.0
+	top_cover.offset_bottom = 57.0
+	top_cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(top_cover)
+
+	var hair := ColorRect.new()
+	hair.color = UiKit.LINE
+	hair.anchor_right = 1.0
+	hair.offset_top = 57.0
+	hair.offset_bottom = 58.0
+	hair.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(hair)
+
 	var row := HBoxContainer.new()
 	row.anchor_right = 1.0
 	row.offset_bottom = 56.0
-	row.offset_left = 24
-	row.offset_right = -24
-	row.add_theme_constant_override("separation", 14)
+	row.offset_left = 14
+	row.offset_right = -14
+	row.add_theme_constant_override("separation", 8)
 	add_child(row)
 
-	var back := UiKit.ghost_button("<  Mục lục")
-	back.add_theme_color_override("font_color", Color.from_string(str(palette["muted"]), UiKit.MUTED))
+	var back := UiKit.ghost_button("‹  Mục lục", 11)
+	back.custom_minimum_size = Vector2(0, 36)
+	back.add_theme_color_override("font_color", UiKit.INK_2)
 	back.pressed.connect(func() -> void: app.show_story(slug))
 	row.add_child(back)
 
-	var title := UiKit.label("%s  ·  Ch. %d" % [str(story.get("title", "")), index], 12, Color.from_string(str(palette["muted"]), UiKit.MUTED), true)
+	var title := UiKit.label("%s  ·  Ch. %d" % [str(story.get("title", "")), index], 11, UiKit.MUTED, true)
 	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(title)
 
-	var fill := Control.new()
-	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(fill)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 
-	var settings_button := UiKit.ghost_button("Aa", 14)
-	settings_button.add_theme_color_override("font_color", Color.from_string(str(palette["muted"]), UiKit.MUTED))
+	var download := UiKit.ghost_button("Tải", 10)
+	download.custom_minimum_size = Vector2(0, 36)
+	download.add_theme_color_override("font_color", UiKit.INK_2)
+	download.tooltip_text = "Tải chương để đọc offline"
+	download.pressed.connect(_toggle_download)
+	row.add_child(download)
+
+	var settings_button := UiKit.ghost_button("Aa", 13)
+	settings_button.custom_minimum_size = Vector2(0, 36)
+	settings_button.add_theme_color_override("font_color", UiKit.INK_2)
 	settings_button.tooltip_text = "Tuỳ chỉnh đọc"
 	settings_button.pressed.connect(_toggle_settings)
 	row.add_child(settings_button)
@@ -124,7 +152,7 @@ func _build_scroll() -> void:
 
 	var margin := MarginContainer.new()
 	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	margin.add_theme_constant_override("margin_top", 44)
+	margin.add_theme_constant_override("margin_top", 34)
 	margin.add_theme_constant_override("margin_bottom", 70)
 	scroll.add_child(margin)
 
@@ -135,7 +163,7 @@ func _build_scroll() -> void:
 	center_row.add_child(left_gap)
 
 	var col := VBoxContainer.new()
-	col.custom_minimum_size = Vector2(700, 0)
+	col.custom_minimum_size = Vector2(0, 0)
 	col.add_theme_constant_override("separation", 10)
 	center_row.add_child(col)
 	column = col
@@ -168,14 +196,22 @@ func _build_scroll() -> void:
 
 	var readable: Dictionary = app.store.can_read(chapter)
 	if readable.get("ok", false):
+		var campaign: Dictionary = app.store.earn_campaign(story)
+		if not campaign.is_empty():
+			var earn_row := HBoxContainer.new()
+			earn_row.alignment = BoxContainer.ALIGNMENT_CENTER
+			earn_row.add_child(UiKit.badge("◈ %d READ / chương · hôm nay %d/%d" % [app.store.earn_rate(story), app.store.earned_today(str(story.get("id", ""))), app.store.earn_cap(story)], UiKit.WARN_INK, UiKit.WARN_BG))
+			col.add_child(earn_row)
 		prose = RichTextLabel.new()
 		prose.bbcode_enabled = false
 		prose.fit_content = true
 		prose.scroll_active = false
 		prose.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		prose.custom_minimum_size = Vector2(700, 0)
+		prose.custom_minimum_size = Vector2(0, 0)
 		prose.add_theme_font_override("normal_font", UiKit.serif_font())
 		prose.add_theme_color_override("default_color", Color.from_string(str(palette["ink"]), UiKit.INK))
+		prose.selection_enabled = false
+		prose.context_menu_enabled = false
 		prose.text = "\n\n".join(chapter.get("body", []))
 		col.add_child(prose)
 		_apply_typography()
@@ -247,7 +283,11 @@ func _build_locked() -> Control:
 	actions.add_child(topup)
 	inner.add_child(actions)
 
-	var fine := UiKit.wrap("Tác giả nhận 88% · nền tảng 12% · tiền được giữ 10 ngày để xử lý khiếu nại bản quyền.", 11, Color.from_string(str(palette["muted"]), UiKit.MUTED))
+	var fine_text := "Tác giả nhận 88% · nền tảng 12% · tiền được giữ 10 ngày để xử lý khiếu nại bản quyền."
+	var pass_price := float(story.get("pass_price", 0.0))
+	if pass_price > 0.0 and not app.store.owns_pass(str(story.get("id", ""))):
+		fine_text += " Hoặc mua Story Pass %.1f USDC ở trang truyện để mở toàn bộ." % pass_price
+	var fine := UiKit.wrap(fine_text, 11, Color.from_string(str(palette["muted"]), UiKit.MUTED))
 	fine.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	inner.add_child(fine)
 
@@ -311,15 +351,17 @@ func _build_nav() -> Control:
 			next = chapter_item
 
 	if not prev.is_empty():
-		var prev_button := UiKit.button("<  Chương %d: %s" % [int(prev.get("index", 0)), str(prev.get("title", ""))])
+		var prev_button := UiKit.button("<  Chương %d" % int(prev.get("index", 0)))
 		prev_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		prev_button.clip_text = true
 		var prev_index := int(prev.get("index", 1))
 		prev_button.pressed.connect(func() -> void: app.show_reader(slug, prev_index))
 		row.add_child(prev_button)
 
 	if not next.is_empty():
-		var next_button := UiKit.button("Chương %d: %s  >" % [int(next.get("index", 0)), str(next.get("title", ""))])
+		var next_button := UiKit.button("Chương %d  >" % int(next.get("index", 0)))
 		next_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		next_button.clip_text = true
 		var next_index := int(next.get("index", 1))
 		next_button.pressed.connect(func() -> void: app.show_reader(slug, next_index))
 		row.add_child(next_button)
@@ -348,13 +390,28 @@ func _build_watermark() -> Control:
 
 
 func _build_settings() -> void:
+	settings_scrim = ColorRect.new()
+	settings_scrim.color = Color(0.05, 0.04, 0.03, 0.45)
+	settings_scrim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	settings_scrim.mouse_filter = Control.MOUSE_FILTER_STOP
+	settings_scrim.visible = settings_open
+	settings_scrim.gui_input.connect(_on_scrim_input)
+	add_child(settings_scrim)
+
 	settings_panel = PanelContainer.new()
-	settings_panel.anchor_left = 1.0
+	settings_panel.anchor_left = 0.0
 	settings_panel.anchor_right = 1.0
-	settings_panel.offset_left = -330
-	settings_panel.offset_right = -24
-	settings_panel.offset_top = 68
-	settings_panel.add_theme_stylebox_override("panel", UiKit.box(Color.from_string(str(palette["surface"]), UiKit.SURFACE), 16, Color.from_string(str(palette["line"]), UiKit.LINE), 1, Vector4(20, 18, 20, 18)))
+	settings_panel.anchor_top = 1.0
+	settings_panel.anchor_bottom = 1.0
+	settings_panel.offset_left = 12
+	settings_panel.offset_right = -12
+	settings_panel.offset_top = -320
+	settings_panel.offset_bottom = 0
+	var panel_style := UiKit.box(Color.from_string(str(palette["surface"]), UiKit.SURFACE), 22, Color.from_string(str(palette["line"]), UiKit.LINE), 1, Vector4(18, 16, 18, 18))
+	panel_style.shadow_color = Color(0.06, 0.05, 0.04, 0.28)
+	panel_style.shadow_size = 24
+	panel_style.shadow_offset = Vector2(0, 10)
+	settings_panel.add_theme_stylebox_override("panel", panel_style)
 	settings_panel.visible = settings_open
 	add_child(settings_panel)
 	_rebuild_settings()
@@ -434,6 +491,42 @@ func _rebuild_settings() -> void:
 func _toggle_settings() -> void:
 	settings_open = not settings_open
 	settings_panel.visible = settings_open
+	settings_scrim.visible = settings_open
+
+
+func _on_scrim_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed:
+		settings_open = false
+		settings_panel.visible = false
+		settings_scrim.visible = false
+
+
+func _toggle_download() -> void:
+	_toast(app.toggle_download_chapter(slug, index))
+
+
+func _show_award(award: Dictionary) -> void:
+	if toast_layer == null:
+		return
+	var parts: Array = ["+%d XP" % int(award.get("xp", 0))]
+	var read := int(award.get("read", 0))
+	if read > 0:
+		parts.append("+%d READ" % read)
+	var panel := UiKit.panel(UiKit.ACCENT_SOFT, 999, UiKit.ACCENT, 1, Vector4(16, 7, 16, 7))
+	panel.add_child(UiKit.label("Đã nhận %s" % "  ·  ".join(PackedStringArray(parts)), 11, UiKit.ACCENT_LIGHT))
+	panel.anchor_left = 0.5
+	panel.anchor_right = 0.5
+	panel.anchor_top = 0.0
+	panel.anchor_bottom = 0.0
+	panel.offset_top = 66
+	panel.offset_bottom = 100
+	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	toast_layer.add_child(panel)
+	var tw := panel.create_tween()
+	tw.tween_interval(3.6)
+	tw.tween_property(panel, "modulate:a", 0.0, 0.4)
+	tw.tween_callback(panel.queue_free)
 
 
 func _change_size(delta: int) -> void:
@@ -469,7 +562,7 @@ func _apply_typography() -> void:
 func _update_measure() -> void:
 	if column == null:
 		return
-	var measure := clampf(size.x - 120.0, 320.0, 700.0)
+	var measure := clampf(size.x - 44.0, 280.0, 700.0)
 	column.custom_minimum_size.x = measure
 	if prose != null:
 		prose.custom_minimum_size.x = measure
