@@ -1,0 +1,6 @@
+.godot/
+.summer/local/
+webapp/.shots/
+webapp/.probe.html
+export/
+*.tmp

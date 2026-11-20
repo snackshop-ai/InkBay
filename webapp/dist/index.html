@@ -1,0 +1,2652 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nét Chữ — nền tảng đọc truyện của tác giả Việt</title>
+<meta name="description" content="Đọc truyện chữ Việt, ủng hộ trực tiếp tác giả. Bản demo giao diện và luồng tiền.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&display=swap" rel="stylesheet">
+<style>
+:root {
+  --paper: #f4eee3;
+  --paper-2: #ece3d4;
+  --surface: #fffdf9;
+  --ink: #1a1613;
+  --ink-2: #453d35;
+  --muted: #7b6f62;
+  --line: #e2d7c7;
+  --line-strong: #cdbfae;
+  --accent: #a6382a;
+  --accent-dark: #82291d;
+  --accent-soft: #f6e5df;
+  --gold: #a97c33;
+  --ok: #2c6b4c;
+  --ok-soft: #e4efe7;
+  --warn: #9a6a17;
+  --radius: 16px;
+  --radius-sm: 10px;
+  --shadow-sm: 0 1px 2px rgba(26, 22, 19, .06);
+  --shadow: 0 1px 2px rgba(26, 22, 19, .05), 0 18px 40px -28px rgba(26, 22, 19, .45);
+  --font-ui: "Be Vietnam Pro", "Segoe UI", system-ui, sans-serif;
+  --font-read: "Literata", Georgia, "Times New Roman", serif;
+}
+
+* { box-sizing: border-box; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 15px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: .5;
+  background-image: radial-gradient(rgba(120, 96, 66, .1) 1px, transparent 1px);
+  background-size: 22px 22px;
+  mask-image: linear-gradient(180deg, rgba(0,0,0,.5), transparent 55%);
+}
+
+a { color: inherit; text-decoration: none; }
+img { max-width: 100%; display: block; }
+button { font: inherit; color: inherit; cursor: pointer; }
+input, textarea, select { font: inherit; color: inherit; }
+
+.wrap { width: min(1180px, 100% - 48px); margin-inline: auto; position: relative; z-index: 1; }
+.wrap--narrow { width: min(880px, 100% - 48px); }
+
+/* ---------- header ---------- */
+.site-header {
+  position: sticky; top: 0; z-index: 30;
+  background: rgba(244, 238, 227, .88);
+  backdrop-filter: blur(14px) saturate(1.2);
+  border-bottom: 1px solid var(--line);
+}
+.site-header__inner { display: flex; align-items: center; gap: 20px; height: 66px; width: min(1320px, 100% - 32px); }
+.brand { display: flex; align-items: center; gap: 10px; font-family: var(--font-read); font-weight: 600; font-size: 20px; letter-spacing: -.01em; white-space: nowrap; flex: none; }
+.brand__mark {
+  width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center;
+  background: linear-gradient(150deg, var(--accent), #7d2419);
+  color: #fdf6ec; font-size: 17px; box-shadow: inset 0 1px 0 rgba(255,255,255,.28);
+}
+.brand small { display: block; font-family: var(--font-ui); font-size: 10px; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+
+.nav { display: flex; align-items: center; gap: 4px; flex: none; }
+.nav a {
+  padding: 8px 12px; border-radius: 9px; font-size: 14px; font-weight: 500; color: var(--ink-2);
+  transition: background .15s, color .15s; white-space: nowrap;
+}
+.nav a:hover { background: rgba(166, 56, 42, .08); color: var(--accent-dark); }
+.nav a.is-active { color: var(--accent-dark); background: var(--accent-soft); }
+
+.header-tools { margin-left: auto; display: flex; align-items: center; gap: 10px; flex: none; }
+.search {
+  display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 12px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 999px; width: 210px;
+  transition: border-color .15s, box-shadow .15s;
+}
+.search:focus-within { border-color: var(--line-strong); box-shadow: 0 0 0 4px rgba(166, 56, 42, .08); }
+.search input { border: 0; background: none; outline: none; width: 100%; font-size: 13.5px; }
+.search svg { flex: none; opacity: .55; }
+
+.avatar {
+  width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+  font-size: 13px; font-weight: 600; color: #fff; flex: none;
+  background: linear-gradient(140deg, #5a6f63, #2f4a3f);
+}
+.user-chip {
+  display: flex; align-items: center; gap: 9px; padding: 4px 12px 4px 4px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow-sm);
+}
+.user-chip__meta { line-height: 1.15; text-align: left; }
+.user-chip__meta strong { display: block; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.user-chip__meta span { font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .1em; }
+
+/* ---------- buttons ---------- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: 40px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--line-strong);
+  background: var(--surface); font-size: 14px; font-weight: 600; color: var(--ink);
+  transition: transform .12s, box-shadow .18s, background .18s, border-color .18s;
+  white-space: nowrap;
+}
+.btn:hover { border-color: var(--ink-2); box-shadow: var(--shadow-sm); }
+.btn:active { transform: translateY(1px); }
+.btn--primary { background: var(--accent); border-color: var(--accent); color: #fff8f2; }
+.btn--primary:hover { background: var(--accent-dark); border-color: var(--accent-dark); }
+.btn--dark { background: var(--ink); border-color: var(--ink); color: #f7f1e7; }
+.btn--ghost { background: transparent; border-color: transparent; color: var(--ink-2); }
+.btn--ghost:hover { background: rgba(26, 22, 19, .06); box-shadow: none; }
+.btn--sm { height: 32px; padding: 0 12px; font-size: 13px; border-radius: 8px; }
+.btn--wide { width: 100%; }
+.btn[disabled] { opacity: .5; pointer-events: none; }
+
+.chip {
+  display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px;
+  border-radius: 999px; background: var(--surface); border: 1px solid var(--line);
+  font-size: 13px; color: var(--ink-2);
+}
+.chip--on { background: var(--ink); border-color: var(--ink); color: #f7f1e7; }
+.chip--demo { background: #fff6e2; border-color: #ecd7ac; color: var(--warn); font-size: 11.5px; height: 26px; font-weight: 600; letter-spacing: .02em; }
+
+.tag { font-size: 11.5px; color: var(--muted); border: 1px solid var(--line); padding: 2px 9px; border-radius: 999px; background: rgba(255,255,255,.6); }
+.badge { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 6px; letter-spacing: .01em; }
+.badge--free { background: var(--ok-soft); color: var(--ok); }
+.badge--lock { background: #f6ead7; color: #8a5f16; }
+.badge--live { background: var(--accent-soft); color: var(--accent-dark); }
+.badge--draft { background: #eceae6; color: #6c655c; }
+
+/* ---------- type ---------- */
+.eyebrow { font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.display { font-family: var(--font-read); font-weight: 600; letter-spacing: -.02em; line-height: 1.08; }
+h1.display { font-size: clamp(34px, 4vw, 54px); margin: 10px 0 14px; }
+h2.section-title { font-family: var(--font-read); font-size: 24px; font-weight: 600; margin: 0; letter-spacing: -.01em; }
+.section-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+.section-head p { margin: 4px 0 0; color: var(--muted); font-size: 13.5px; }
+.section { padding: 46px 0; }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+.mono { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
+
+/* ---------- hero ---------- */
+.hero { padding: 40px 0 26px; }
+.hero__grid { display: grid; grid-template-columns: 1.05fr .95fr; gap: 44px; align-items: center; }
+.hero__lede { font-size: 16.5px; color: var(--ink-2); max-width: 46ch; }
+.hero__meta { display: flex; flex-wrap: wrap; gap: 18px; margin: 26px 0 24px; font-size: 13px; color: var(--muted); }
+.hero__meta strong { display: block; font-family: var(--font-read); font-size: 22px; color: var(--ink); font-weight: 600; text-decoration: none; }
+.hero__actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.hero__art { position: relative; }
+.hero__art::after {
+  content: ""; position: absolute; inset: 8% -6% -8% 6%; border-radius: 28px;
+  background: radial-gradient(circle at 30% 20%, rgba(166,56,42,.18), transparent 60%);
+  filter: blur(30px); z-index: -1;
+}
+
+/* ---------- cover ---------- */
+.cover {
+  position: relative; overflow: hidden; border-radius: var(--radius-sm);
+  box-shadow: var(--shadow); isolation: isolate;
+  display: flex; flex-direction: column; justify-content: space-between; padding: 18px;
+  color: #fbf5ea;
+}
+.cover::before {
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(160deg, var(--c1), var(--c2));
+}
+.cover::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; opacity: .5;
+  background-image: repeating-linear-gradient(115deg, rgba(255,255,255,.09) 0 1px, transparent 1px 9px);
+}
+.cover__glyph { font-family: var(--font-read); font-size: 64px; line-height: 1; opacity: .92; }
+.cover__title { font-family: var(--font-read); font-size: 17px; line-height: 1.22; font-weight: 600; text-shadow: 0 1px 12px rgba(0,0,0,.35); }
+.cover__author { font-size: 11.5px; opacity: .82; margin-top: 4px; letter-spacing: .02em; }
+.cover--hero { aspect-ratio: 3 / 4; width: min(360px, 100%); justify-self: end; padding: 26px; }
+.cover--hero .cover__glyph { font-size: 108px; }
+.cover--hero .cover__title { font-size: 26px; }
+.cover--card { aspect-ratio: 2 / 3; }
+
+/* ---------- grids ---------- */
+.grid-stories { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 26px 20px; }
+.story-card { display: flex; flex-direction: column; gap: 11px; transition: transform .18s ease; }
+.story-card:hover { transform: translateY(-3px); }
+.story-card__title { font-family: var(--font-read); font-size: 15.5px; font-weight: 600; line-height: 1.3; margin: 0; }
+.story-card__sub { font-size: 12.5px; color: var(--muted); display: flex; gap: 8px; align-items: center; }
+.story-card__tags { display: flex; gap: 6px; flex-wrap: wrap; }
+
+.list-updates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 30px; }
+.update-row {
+  display: flex; gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--line);
+  align-items: center; transition: background .15s;
+}
+.update-row:hover { background: rgba(255, 255, 255, .55); }
+.update-row .cover { width: 46px; height: 64px; padding: 6px; border-radius: 7px; flex: none; }
+.update-row .cover__glyph { font-size: 20px; }
+.update-row .cover__title, .update-row .cover__author { display: none; }
+.update-row__body { min-width: 0; flex: 1; }
+.update-row__title { font-family: var(--font-read); font-weight: 600; font-size: 15px; }
+.update-row__meta { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.author-card { display: flex; gap: 14px; padding: 18px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-sm); align-items: center; }
+.author-card__body { min-width: 0; }
+.author-card__name { font-family: var(--font-read); font-weight: 600; font-size: 16px; }
+
+/* ---------- story page ---------- */
+.story-hero { display: grid; grid-template-columns: 220px 1fr; gap: 36px; padding: 40px 0 34px; align-items: start; }
+.story-hero .cover--card { aspect-ratio: 2 / 3; }
+.story-hero h1 { font-family: var(--font-read); font-size: clamp(28px, 3.4vw, 42px); margin: 6px 0 10px; line-height: 1.12; letter-spacing: -.02em; }
+.story-stats { display: flex; gap: 26px; margin: 20px 0; flex-wrap: wrap; }
+.story-stats div { font-size: 12.5px; color: var(--muted); }
+.story-stats strong { display: block; font-size: 17px; color: var(--ink); font-family: var(--font-read); font-weight: 600; }
+.story-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+.synopsis { color: var(--ink-2); max-width: 66ch; white-space: pre-line; }
+
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-sm); }
+.panel__head { padding: 16px 20px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.panel__head h3 { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: .01em; }
+.panel__body { padding: 8px 20px 18px; }
+
+.chapter-row { display: flex; align-items: center; gap: 12px; padding: 12px 4px; border-bottom: 1px solid var(--line); }
+.chapter-row:last-child { border-bottom: 0; }
+.chapter-row__no { width: 44px; font-family: var(--font-read); color: var(--muted); font-size: 13px; flex: none; }
+.chapter-row__title { flex: 1; min-width: 0; font-size: 14.5px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chapter-row__date { font-size: 12px; color: var(--muted); width: 96px; text-align: right; }
+.chapter-row:hover .chapter-row__title { color: var(--accent-dark); }
+
+/* ---------- forms ---------- */
+.field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+.field label { font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
+.field input, .field select, .field textarea {
+  border: 1px solid var(--line-strong); border-radius: 9px; background: #fffdf9;
+  padding: 10px 12px; font-size: 14px; outline: none; transition: border-color .15s, box-shadow .15s;
+}
+.field input:focus, .field select:focus, .field textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 4px rgba(166,56,42,.09); }
+.field textarea { resize: vertical; min-height: 120px; line-height: 1.7; }
+.field .hint { font-size: 11.5px; color: var(--muted); }
+.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+
+/* ---------- studio / admin ---------- */
+.kpi-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.kpi { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; box-shadow: var(--shadow-sm); }
+.kpi__label { font-size: 11.5px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); font-weight: 600; }
+.kpi__value { font-family: var(--font-read); font-size: 26px; font-weight: 600; margin-top: 8px; letter-spacing: -.01em; }
+.kpi__foot { font-size: 12px; color: var(--muted); margin-top: 6px; }
+.kpi--accent { background: linear-gradient(150deg, #2b2118, #171310); color: #f6efe3; border-color: #2b2118; }
+.kpi--accent .kpi__label, .kpi--accent .kpi__foot { color: #b8a893; }
+
+.table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.table th { text-align: left; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); font-weight: 600; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.table td { padding: 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.table tr:last-child td { border-bottom: 0; }
+.table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.table td.title { font-weight: 500; }
+
+.bar-chart { display: flex; align-items: flex-end; gap: 10px; height: 120px; padding: 6px 0 0; }
+.bar-chart__col { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 8px; height: 100%; }
+.bar-chart__bar { width: 100%; max-width: 34px; border-radius: 5px 5px 2px 2px; background: linear-gradient(180deg, var(--accent), #c4664f); min-height: 3px; }
+.bar-chart__label { font-size: 10.5px; color: var(--muted); }
+
+/* ---------- ledger ---------- */
+.ledger-tx { border-bottom: 1px solid var(--line); }
+.ledger-tx > summary { list-style: none; }
+.ledger-tx > summary::-webkit-details-marker { display: none; }
+.ledger-tx[open] .ledger-tx__head { background: #fbf7f0; }
+.ledger-tx__head { display: grid; grid-template-columns: 150px 1fr 140px 110px 24px; gap: 12px; padding: 13px 16px; align-items: center; font-size: 13.5px; cursor: pointer; }
+.ledger-tx__head:hover { background: rgba(166, 56, 42, .04); }
+.ledger-tx__kind { font-weight: 600; font-size: 12.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--accent-dark); }
+.ledger-entries { padding: 4px 16px 16px; background: #fbf7f0; }
+.ledger-entry { display: grid; grid-template-columns: 1fr 140px; gap: 12px; padding: 7px 0; font-size: 13px; border-bottom: 1px dashed var(--line); }
+.ledger-entry:last-child { border-bottom: 0; }
+.ledger-entry .amt { text-align: right; font-variant-numeric: tabular-nums; }
+.amt--pos { color: var(--ok); }
+.amt--neg { color: var(--accent-dark); }
+
+/* ---------- modal / toast ---------- */
+.modal-backdrop { position: fixed; inset: 0; background: rgba(26, 22, 19, .45); backdrop-filter: blur(3px); display: grid; place-items: center; z-index: 80; padding: 20px; animation: fade .15s ease; }
+.modal { width: min(520px, 100%); background: var(--surface); border-radius: 18px; box-shadow: 0 40px 80px -30px rgba(0,0,0,.6); overflow: hidden; animation: pop .18s ease; }
+.modal__head { padding: 18px 22px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; }
+.modal__head h3 { margin: 0; font-family: var(--font-read); font-size: 19px; font-weight: 600; }
+.modal__body { padding: 20px 22px; }
+.modal__foot { padding: 14px 22px 20px; display: flex; gap: 10px; justify-content: flex-end; }
+@keyframes fade { from { opacity: 0; } }
+@keyframes pop { from { opacity: 0; transform: translateY(10px) scale(.98); } }
+
+.toast-root { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 90; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.toast { background: var(--ink); color: #f8f2e8; padding: 11px 18px; border-radius: 999px; font-size: 13.5px; box-shadow: var(--shadow); animation: pop .18s ease; max-width: 90vw; }
+.toast--ok { background: var(--ok); }
+.toast--err { background: var(--accent-dark); }
+
+/* ---------- footer ---------- */
+.site-footer { border-top: 1px solid var(--line); margin-top: 40px; padding: 30px 0 46px; font-size: 12.5px; color: var(--muted); }
+.site-footer .row { display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; align-items: center; }
+
+/* ---------- misc ---------- */
+.stack { display: flex; flex-direction: column; gap: 20px; }
+.row-gap { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.spread { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.hr { height: 1px; background: var(--line); margin: 18px 0; border: 0; }
+.empty { padding: 40px 20px; text-align: center; color: var(--muted); font-size: 13.5px; }
+.pill-note { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 10px; background: #fff6e2; border: 1px solid #ecd7ac; color: #6f5116; font-size: 12.5px; line-height: 1.5; }
+.pill-note--good { background: var(--ok-soft); border-color: #c6ddcd; color: #245741; }
+
+@media (max-width: 1080px) {
+  .grid-stories { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nav { display: none; }
+}
+@media (max-width: 880px) {
+  .hero__grid { grid-template-columns: 1fr; gap: 28px; }
+  .cover--hero { justify-self: start; width: 240px; }
+  .story-hero { grid-template-columns: 150px 1fr; gap: 22px; }
+  .list-updates { grid-template-columns: 1fr; }
+  .search { width: 170px; }
+}
+@media (max-width: 640px) {
+  .wrap { width: min(100% - 28px, 1180px); }
+  .site-header__inner { gap: 10px; }
+  .brand small { display: none; }
+  .header-tools { gap: 6px; }
+  .header-tools .chip { display: none; }
+  .user-chip { padding: 3px; border: 0; background: none; box-shadow: none; }
+  .user-chip__meta { display: none; }
+  .grid-stories { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 14px; }
+  .kpi-row { grid-template-columns: 1fr 1fr; }
+  .story-hero { grid-template-columns: 1fr; }
+  .story-hero .cover--card { width: 150px; }
+  .search { display: none; }
+  .field-row { grid-template-columns: 1fr; }
+  .ledger-tx__head { grid-template-columns: 1fr 90px; }
+  .ledger-tx__head .hide-sm { display: none; }
+}
+
+</style>
+<style>
+.reader {
+  --r-bg: #f7f2e8;
+  --r-ink: #241f19;
+  --r-muted: #7d7062;
+  --r-line: #e3d7c5;
+  --r-surface: #fffdf8;
+  --r-size: 19px;
+  --r-lh: 1.85;
+  --r-measure: 66ch;
+  min-height: 100vh;
+  background: var(--r-bg);
+  color: var(--r-ink);
+  transition: background .25s, color .25s;
+}
+.reader--sepia { --r-bg: #efe2c9; --r-ink: #35281a; --r-muted: #7d6a51; --r-line: #dcc9a6; --r-surface: #f8efdc; }
+.reader--dark { --r-bg: #14110f; --r-ink: #e9e1d3; --r-muted: #9c8f7e; --r-line: #2c2621; --r-surface: #1c1815; }
+.reader--night { --r-bg: #0b0a09; --r-ink: #cfc6b8; --r-muted: #8a7f70; --r-line: #241f1b; --r-surface: #151210; }
+
+.reader__top {
+  position: sticky; top: 0; z-index: 20;
+  background: color-mix(in srgb, var(--r-bg) 92%, transparent);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--r-line);
+}
+.reader__top-inner { display: flex; align-items: center; gap: 14px; height: 56px; }
+.reader__back { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--r-muted); }
+.reader__back:hover { color: var(--r-ink); }
+.reader__title { font-family: var(--font-read); font-size: 13.5px; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reader__title span { color: var(--r-muted); font-weight: 400; }
+.reader__tools { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+.reader__tool { width: 34px; height: 34px; border-radius: 8px; border: 1px solid transparent; background: none; display: grid; place-items: center; color: var(--r-muted); }
+.reader__tool:hover { background: color-mix(in srgb, var(--r-ink) 7%, transparent); color: var(--r-ink); }
+.reader__tool.is-on { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.reader__progress { height: 2px; background: var(--r-line); }
+.reader__progress span { display: block; height: 100%; width: 0; background: var(--accent); transition: width .1s linear; }
+
+.reader__body { padding: 46px 0 20px; position: relative; }
+.reader__col { width: min(var(--r-measure), 100% - 44px); margin-inline: auto; }
+.reader__chapter-head { text-align: center; margin-bottom: 34px; }
+.reader__chapter-kicker { font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: var(--r-muted); }
+.reader__chapter-title { font-family: var(--font-read); font-size: clamp(26px, 3vw, 34px); font-weight: 600; margin: 10px 0 6px; letter-spacing: -.01em; }
+.reader__chapter-sub { font-size: 12.5px; color: var(--r-muted); }
+
+.prose {
+  position: relative;
+  font-family: var(--font-read);
+  font-size: var(--r-size);
+  line-height: var(--r-lh);
+  letter-spacing: .004em;
+  user-select: none;
+  -webkit-user-select: none;
+  caret-color: transparent;
+}
+.prose p { margin: 0 0 1.5em; text-align: justify; hyphens: auto; }
+.prose p:first-of-type::first-letter {
+  float: left; font-size: 3.1em; line-height: .92; padding: 6px 10px 2px 0; color: var(--accent);
+}
+.prose p.opening { text-indent: 0; }
+.prose .divider { text-align: center; color: var(--r-muted); margin: 2em 0; letter-spacing: .8em; }
+
+.watermark {
+  position: absolute; inset: 0; pointer-events: none; overflow: hidden;
+  user-select: none; z-index: 3;
+  font-family: var(--font-ui); font-size: 11px; letter-spacing: .06em;
+  color: var(--r-ink); opacity: .035;
+}
+.watermark span { position: absolute; white-space: nowrap; transform: rotate(-18deg); }
+
+.reader__foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 34px 0 60px; }
+.reader__nav-btn { flex: 1; display: flex; flex-direction: column; gap: 2px; padding: 14px 18px; border: 1px solid var(--r-line); border-radius: 12px; background: var(--r-surface); font-size: 13px; }
+.reader__nav-btn small { color: var(--r-muted); font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; }
+.reader__nav-btn strong { font-family: var(--font-read); font-weight: 600; font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reader__nav-btn:hover { border-color: var(--accent); }
+.reader__nav-btn--next { text-align: right; align-items: flex-end; }
+
+.rsettings {
+  position: fixed; right: 24px; bottom: 24px; z-index: 40; width: 300px;
+  background: var(--r-surface); border: 1px solid var(--r-line); border-radius: 16px;
+  box-shadow: 0 30px 60px -30px rgba(0,0,0,.55); padding: 18px; animation: pop .18s ease;
+}
+.rsettings h4 { margin: 0 0 14px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--r-muted); font-weight: 600; }
+.rsettings__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; font-size: 13px; }
+.rsettings__row:last-child { margin-bottom: 0; }
+.rsettings__seg { display: flex; gap: 4px; background: color-mix(in srgb, var(--r-ink) 6%, transparent); padding: 3px; border-radius: 8px; }
+.rsettings__seg button { width: 30px; height: 26px; border: 0; border-radius: 6px; background: none; font-size: 12.5px; color: var(--r-muted); }
+.rsettings__seg button.is-on { background: var(--r-surface); color: var(--r-ink); box-shadow: var(--shadow-sm); }
+.rsettings__themes { display: flex; gap: 8px; }
+.rsettings__themes button { width: 38px; height: 30px; border-radius: 7px; border: 1px solid var(--r-line); position: relative; }
+.rsettings__themes button.is-on { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.lockwall {
+  position: relative; border: 1px solid var(--r-line); border-radius: 18px; overflow: hidden;
+  background: var(--r-surface); padding: 26px 30px 30px; text-align: center; box-shadow: var(--shadow);
+}
+.lockwall__fade {
+  position: absolute; inset: 0 0 auto; height: 150px; pointer-events: none;
+  background: linear-gradient(180deg, transparent, var(--r-surface)); z-index: 1;
+}
+.lockwall__blur { filter: blur(4px); opacity: .55; text-align: left; user-select: none; pointer-events: none; max-height: 120px; overflow: hidden; margin-bottom: -46px; }
+.lockwall__body { position: relative; z-index: 2; }
+.lockwall h3 { font-family: var(--font-read); font-size: 23px; margin: 12px 0 8px; font-weight: 600; }
+.lockwall p { color: var(--r-muted); font-size: 13.5px; margin: 0 auto 20px; max-width: 40ch; }
+.lockwall__price { font-family: var(--font-read); font-size: 30px; font-weight: 600; margin-bottom: 4px; }
+.lockwall__actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.lockwall__foot { margin-top: 16px; font-size: 12px; color: var(--r-muted); }
+
+.tipbar { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: 1px solid var(--r-line); border-radius: 14px; background: var(--r-surface); margin-top: 26px; }
+.tipbar p { margin: 0; font-size: 13px; color: var(--r-muted); flex: 1; }
+
+.reader .btn { border-color: var(--r-line); background: var(--r-surface); color: var(--r-ink); }
+.reader .btn--primary { background: var(--accent); border-color: var(--accent); color: #fff8f2; }
+.reader .btn--dark { background: var(--r-ink); border-color: var(--r-ink); color: var(--r-bg); }
+
+.reader-comments { margin-top: 46px; border-top: 1px solid var(--r-line); padding-top: 28px; }
+.reader-comments h3 { font-family: var(--font-read); font-size: 19px; margin: 0 0 16px; font-weight: 600; }
+.comment { display: flex; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--r-line); }
+.comment:last-child { border-bottom: 0; }
+.comment__body { flex: 1; min-width: 0; }
+.comment__head { display: flex; gap: 8px; align-items: baseline; font-size: 12px; color: var(--r-muted); }
+.comment__name { font-size: 13px; font-weight: 600; color: var(--r-ink); }
+.comment__text { margin: 4px 0 6px; font-size: 14px; line-height: 1.6; }
+.comment__actions { display: flex; gap: 14px; font-size: 12px; color: var(--r-muted); }
+.comment__actions button { border: 0; background: none; color: inherit; font-size: 12px; }
+.comment__actions button:hover { color: var(--accent); }
+.comment--reply { margin-left: 34px; }
+.comment-form { display: flex; gap: 10px; margin: 18px 0 8px; }
+.comment-form input { flex: 1; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--r-line); background: var(--r-surface); color: var(--r-ink); outline: none; font-size: 14px; }
+.comment-form input:focus { border-color: var(--accent); }
+
+@media (max-width: 720px) {
+  .reader__col { width: calc(100% - 32px); }
+  .prose { font-size: calc(var(--r-size) - 1px); text-align: left; }
+  .prose p { text-align: left; }
+  .rsettings { right: 10px; left: 10px; width: auto; bottom: 10px; }
+  .reader__foot { flex-direction: column; align-items: stretch; }
+  .reader__nav-btn--next { align-items: flex-end; }
+}
+
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="overlay-root"></div>
+<div id="toast-root" aria-live="polite"></div>
+<script>
+/* Dữ liệu mẫu cho bản demo. Toàn bộ nội dung truyện do trợ lý viết, không lấy từ nguồn khác. */
+(function () {
+  const users = [
+    { id: 'u-reader', name: 'Minh Anh', role: 'reader', handle: '@minhanh', hue: '#5a6f63' },
+    { id: 'u-2', name: 'Hoàng Nam', role: 'reader', handle: '@hoangnam', hue: '#4b5d7a' },
+    { id: 'u-3', name: 'Thảo Vy', role: 'reader', handle: '@thaovy', hue: '#7a4b5d' },
+    { id: 'u-4', name: 'Gia Hân', role: 'reader', handle: '@giahan', hue: '#6a5a3d' },
+    { id: 'u-5', name: 'Quốc Bảo', role: 'reader', handle: '@quocbao', hue: '#3d5a6a' },
+    { id: 'u-6', name: 'Lan Chi', role: 'reader', handle: '@lanchi', hue: '#5d4b7a' },
+    { id: 'a-havu', name: 'Hạ Vũ', role: 'author', handle: '@havu', hue: '#2f4a3f' },
+    { id: 'a-moc', name: 'Trần Mộc', role: 'author', handle: '@tranmoc', hue: '#6a3d33' },
+    { id: 'a-lin', name: 'Linh San', role: 'author', handle: '@linhsan', hue: '#3d4a6a' },
+    { id: 'a-donam', name: 'Đỗ Nam', role: 'author', handle: '@donam', hue: '#4a4a3a' },
+    { id: 'u-admin', name: 'Quản trị Nét Chữ', role: 'admin', handle: '@admin', hue: '#2b2118' }
+  ];
+
+  const authors = [
+    { userId: 'a-havu', penName: 'Hạ Vũ', bio: 'Viết về những người ở lại sau khi thành phố đổi thay. Đã xuất bản 3 tập truyện ngắn.', kyc: 'approved', bank: 'Vietcombank •••• 4821', followers: 12840, featured: true },
+    { userId: 'a-moc', penName: 'Trần Mộc', bio: 'Lãng mạn, học đường, và những mùa hè không trọn vẹn.', kyc: 'approved', bank: 'Techcombank •••• 7734', followers: 9310, featured: true },
+    { userId: 'a-lin', penName: 'Linh San', bio: 'Thế giới kỳ ảo phương Nam. Truyện dài, cập nhật thứ Bảy hằng tuần.', kyc: 'pending', bank: null, followers: 6720, featured: true },
+    { userId: 'a-donam', penName: 'Đỗ Nam', bio: 'Đời thường, gia đình, và những bữa cơm còn ấm.', kyc: 'approved', bank: 'BIDV •••• 3390', followers: 4150, featured: false }
+  ];
+
+  const stories = [
+    {
+      id: 's1', slug: 'nguoi-giu-den-bien', title: 'Người Giữ Đèn Biển', authorId: 'a-havu',
+      genre: 'Trinh thám', tags: ['Đô thị', 'Bí ẩn', 'Tâm lý'], status: 'ongoing', featured: true,
+      synopsis: 'Mười năm sau cái chết của người cha giữ đèn, Hà trở về thị trấn biển với một tập giấy tờ không ai ký tên.\n\nCàng đọc, cô càng thấy ngọn hải đăng không chỉ soi đường cho tàu. Nó còn giữ lại những chuyện mà cả thị trấn đã đồng lòng quên.',
+      c1: '#3f5a52', c2: '#16241f', glyph: 'Đ', reads: 128400, rating: 4.8, ratingCount: 2310,
+      freeCount: 3, price: 2500, hero: 'Hà', place: 'ngọn hải đăng cũ', updated: '2026-11-18',
+      chapterTitles: ['Đèn không tắt', 'Người đàn ông mang giày ướt', 'Bản danh sách năm ấy', 'Mùi muối trên giấy', 'Đêm thứ bảy ở bến cảng', 'Người ký tên thứ mười hai', 'Biển lặng trước giông'],
+      body: [
+        'Hà xuống xe lúc bốn giờ sáng. Thị trấn vẫn ngủ, chỉ có tiếng sóng đập đều vào mạn đá như ai đó gõ cửa rất kiên nhẫn. Mười năm rồi, mùi cá khô và dầu máy vẫn chưa chịu rời khỏi bến.',
+        'Cô đi bộ theo con dốc quen thuộc lên ngọn hải đăng. Đèn vẫn quay, chậm và vàng, cắt một vòng sáng qua mặt biển rồi trả lại bóng tối. Có người đã thay bóng đèn, nhưng không ai sửa cái ghế gỗ nơi cha cô từng ngồi.',
+        'Trên bậc thềm thứ mười hai có một chiếc phong bì. Không tem, không địa chỉ, chỉ có tên cô viết bằng mực xanh, nét chữ run như người viết đã rất mệt. Bên trong là một tờ giấy bị nước biển làm nhòe, và một hàng số còn đọc được: tọa độ của chính nơi này.'
+      ]
+    },
+    {
+      id: 's2', slug: 'mua-ha-khong-co-mua', title: 'Mùa Hạ Không Có Mưa', authorId: 'a-moc',
+      genre: 'Lãng mạn', tags: ['Học đường', 'Thanh xuân', 'Nhẹ nhàng'], status: 'ongoing', featured: true,
+      synopsis: 'Năm cuối cấp, lớp 12A3 mất đi cây phượng già trong sân trường. Cũng năm đó, Vy nhận được một chồng thư chưa từng được gửi.\n\nNgười viết là bạn cùng bàn — người mà cô đã lặng lẽ nhìn suốt ba năm, và người đã học cách im lặng giỏi hơn cả cô.',
+      c1: '#c58a6a', c2: '#7a3f38', glyph: 'H', reads: 96300, rating: 4.7, ratingCount: 1840,
+      freeCount: 2, price: 2000, hero: 'Vy', place: 'sân trường cũ', updated: '2026-11-19',
+      chapterTitles: ['Cây phượng bị đốn', 'Thư không gửi', 'Ghế số bảy', 'Cơn mưa đầu tiên', 'Người đứng dưới hiên', 'Tháng Sáu không có lời tạm biệt'],
+      body: [
+        'Vy nhớ hôm ấy trời không mưa, dù cả tuần trước đó mưa đều như ai đó quên tắt vòi. Cây phượng già đổ xuống rất chậm, như thể nó cũng muốn xin thêm vài giây để nhìn lại sân trường.',
+        'Thầy giám thị cho nghỉ tiết. Cả lớp ùa ra hành lang, đứa chụp ảnh, đứa khóc, đứa chỉ đứng im. Vy đứng cạnh cửa sổ lớp 12A3, tay giữ chặt cuốn vở nháp, và nghe thấy tiếng bút bi bấm liên tục phía sau lưng.',
+        'Khi quay lại, trên bàn cô có một phong bì giấy can, mép gấp rất thẳng. Trên đó chỉ ghi một dòng: “Mở khi hết cấp ba.” Nét chữ ấy cô đã nhìn suốt ba năm, ở góc vở, ở bảng phân công trực nhật, ở những tờ giấy nháp bị xé đôi.'
+      ]
+    },
+    {
+      id: 's3', slug: 'ban-do-nhung-ngay-da-mat', title: 'Bản Đồ Những Ngày Đã Mất', authorId: 'a-lin',
+      genre: 'Phiêu lưu', tags: ['Kỳ ảo', 'Khám phá', 'Bản đồ'], status: 'ongoing', featured: true,
+      synopsis: 'Một tấm bản đồ vẽ bằng mực muối, chỉ hiện lên khi trời chuyển giông.\n\nNó dẫn đến vùng đất mà người ta chỉ có thể bước vào bằng ký ức của người khác — và mỗi lần đi qua, một ký ức của chính mình sẽ bị lấy đi làm phí đường.',
+      c1: '#4d6a7a', c2: '#1e2c38', glyph: 'B', reads: 74100, rating: 4.6, ratingCount: 1220,
+      freeCount: 2, price: 2500, hero: 'Thiên', place: 'căn gác của người vẽ bản đồ', updated: '2026-11-17',
+      chapterTitles: ['Tấm bản đồ mực muối', 'Cửa hàng không có chủ', 'Người dẫn đường thứ nhất', 'Ký ức làm phí', 'Thị trấn bị vẽ sai', 'Đứa trẻ biết tên tất cả các con sông'],
+      body: [
+        'Thiên tìm thấy tấm bản đồ trong ngăn kéo thứ ba của một căn gác không khoá. Trời đang chuyển giông, và trên tờ giấy trắng bắt đầu hiện ra những đường nét màu xám bạc, như hơi nước đọng lại thành hình.',
+        'Đó không phải bản đồ của một nơi nào cậu từng biết. Có những con sông chảy thành vòng tròn, có một ngọn núi được vẽ hai lần ở hai chỗ khác nhau, và ở góc dưới cùng là dòng chữ nhỏ: “Vào bằng ký ức, ra bằng quên.”',
+        'Người vẽ bản đồ ngồi ở bậc thềm, tay áo ướt đẫm, mắt nhìn về phía chân trời nơi mưa chưa tới. Bà nói với Thiên một câu duy nhất, giọng như đang đọc lại điều gì đó đã thuộc lòng từ rất lâu: “Cháu sẽ quên thứ cháu yêu nhất. Ai cũng vậy.”'
+      ]
+    },
+    {
+      id: 's4', slug: 'quan-tra-cua-ba-ngoai', title: 'Quán Trà Của Bà Ngoại', authorId: 'a-donam',
+      genre: 'Đời thường', tags: ['Chữa lành', 'Gia đình', 'Ẩm thực'], status: 'ongoing', featured: false,
+      synopsis: 'Một quán trà nhỏ ở cuối hẻm, mở từ bốn giờ sáng, không bao giờ treo biển giá.\n\nNgười ta đến vì trà, ở lại vì bà ngoại luôn hỏi đúng câu cần hỏi, và rời đi với một chén nữa trên tay.',
+      c1: '#8a7a4a', c2: '#3d3622', glyph: 'Q', reads: 51200, rating: 4.9, ratingCount: 980,
+      freeCount: 6, price: 0, hero: 'Phúc', place: 'quán trà cuối hẻm', updated: '2026-11-16',
+      chapterTitles: ['Bốn giờ sáng', 'Chén thứ hai', 'Người khách không nói gì', 'Cái bàn sửa ba lần', 'Mùi trà trên tay áo'],
+      body: [
+        'Quán mở lúc bốn giờ, trước cả khi tiếng xe rác đi qua hẻm. Phúc bắc cái ghế nhựa ra trước cửa, ngồi chờ nước sôi, và nghe bà ngoại kể lại chuyện cũ bằng giọng đều đều như đang đếm hạt đậu.',
+        'Bà không bao giờ treo biển giá. Người lạ hỏi bao nhiêu, bà chỉ cười: “Uống đi rồi tính.” Có người trả hai mươi nghìn, có người bỏ lại tờ năm trăm, bà cũng chẳng đếm. Bà bảo trà ngon nhất là trà uống lúc còn đang nghĩ chuyện khác.',
+        'Sáng ấy có một người đàn ông ngồi ở bàn góc từ rất sớm, gọi một chén rồi không uống. Ông nhìn ra hẻm, hai tay ôm chén như ôm một thứ gì dễ vỡ. Bà ngoại rót thêm nước, đặt xuống, và hỏi một câu rất nhỏ: “Về rồi à?”'
+      ]
+    },
+    {
+      id: 's5', slug: 'ke-san-ky-uc', title: 'Kẻ Săn Ký Ức', authorId: 'a-havu',
+      genre: 'Khoa học viễn tưởng', tags: ['Tương lai', 'Trinh thám', 'Công nghệ'], status: 'ongoing', featured: false,
+      synopsis: 'Năm 2079, ký ức trở thành một loại hàng hoá có giá niêm yết.\n\nNhưng có những ký ức không được phép bán — và có người kiếm sống bằng cách tìm lại chúng cho những người đã quên mình từng có.',
+      c1: '#4a4a6a', c2: '#171726', glyph: 'K', reads: 88700, rating: 4.5, ratingCount: 1410,
+      freeCount: 2, price: 3000, hero: 'Lâm', place: 'chợ ký ức tầng hầm', updated: '2026-11-15',
+      chapterTitles: ['Chợ tầng hầm', 'Người bán nỗi sợ', 'Đoạn ghi số 44', 'Khách hàng không có mặt', 'Thứ không ai muốn nhớ'],
+      body: [
+        'Tầng hầm chợ ký ức sáng bằng đèn huỳnh quang xanh, thứ ánh sáng làm mọi khuôn mặt trông như vừa bị ai đó lau mất một lớp. Lâm đi dọc dãy quầy, tay đút túi, nghe những đoạn ghi chào mời phát ra từ loa nhỏ.',
+        '“Ký ức một mùa hè, nguyên bản, chưa qua chỉnh sửa.” “Ký ức mối tình đầu, có thể mua lẻ từng đêm.” Người mua ở đây không tìm sự thật. Họ tìm một cảm giác đủ giống để ngủ được.',
+        'Cô gái đứng ở quầy số bảy đưa cho anh một thẻ nhớ không nhãn. Cô nói cô muốn tìm lại một buổi chiều, nhưng không nhớ buổi chiều ấy có ai. Lâm cắm thẻ vào máy đọc, và trên màn hình hiện ra một căn phòng mà anh biết rõ hơn bất cứ nơi nào trên đời.'
+      ]
+    },
+    {
+      id: 's6', slug: 'song-khong-chay-nguoc', title: 'Sông Không Chảy Ngược', authorId: 'a-donam',
+      genre: 'Lịch sử', tags: ['Gia đình', 'Ký ức', 'Miền Tây'], status: 'completed', featured: false,
+      synopsis: 'Ba thế hệ một gia đình miền Tây, và một con sông đã đổi dòng ba lần trong bảy mươi năm.\n\nNgười kể chuyện là cô con gái út, người duy nhất còn nhớ tên cũ của bến đò.',
+      c1: '#5a6a4a', c2: '#242c1c', glyph: 'S', reads: 39400, rating: 4.8, ratingCount: 720,
+      freeCount: 4, price: 2000, hero: 'Hạnh', place: 'bến đò cũ', updated: '2026-11-12',
+      chapterTitles: ['Bến đò không còn tên', 'Mùa nước nổi', 'Người đi không trở lại', 'Ngôi nhà sửa ba lần', 'Dòng sông đổi hướng'],
+      body: [
+        'Hạnh về quê đúng mùa nước nổi. Con đường đất trước nhà đã thành một dải nước đục, người ta đi lại bằng xuồng, chó nhà hàng xóm bơi qua bờ bên kia như một thói quen đã lâu.',
+        'Bà ngoại cô vẫn nhớ tên cũ của bến đò, thứ tên không còn trên bản đồ. Bà bảo ngày xưa muốn qua sông phải gọi thật to, vì người lái đò ngồi dưới gốc dừa, nghe tiếng nước lớn hơn tiếng người.',
+        'Trong tủ gỗ có một cuốn sổ bìa cứng, ghi chép từng chuyến đò, từng người khách, bằng nét chữ nhỏ và đều. Trang cuối cùng dừng ở một ngày tháng Chín, và dòng ghi chú duy nhất còn lại là: “Hôm nay sông chảy ngược, chờ mai.”'
+      ]
+    },
+    {
+      id: 's7', slug: 'thanh-pho-ngu-trong-mua', title: 'Thành Phố Ngủ Trong Mưa', authorId: 'a-moc',
+      genre: 'Trinh thám', tags: ['Noir', 'Đô thị', 'Bí ẩn'], status: 'ongoing', featured: false,
+      synopsis: 'Ba vụ mất tích trong bốn tháng, cùng xảy ra vào những đêm mưa lớn nhất.\n\nMột phóng viên ảnh nghiệp dư bắt đầu chụp lại những ô cửa sáng đèn, và nhận ra có một ô cửa luôn sáng dù căn hộ đã bỏ trống từ lâu.',
+      c1: '#3a4a5a', c2: '#141c24', glyph: 'T', reads: 63100, rating: 4.4, ratingCount: 860,
+      freeCount: 2, price: 2500, hero: 'Khang', place: 'khu chung cư cũ', updated: '2026-11-19',
+      chapterTitles: ['Đêm mưa thứ nhất', 'Ô cửa luôn sáng', 'Người gác cổng số 3', 'Bức ảnh không có người', 'Tầng mười ba'],
+      body: [
+        'Khang chụp thành phố vào những đêm mưa, vì mưa làm mọi thứ trông như có thêm một lớp ký ức phủ lên. Anh thích ánh đèn ướt, thích những vệt nước chảy thành đường trên kính.',
+        'Đêm thứ ba mươi, anh phát hiện ô cửa sổ tầng mười ba của khu chung cư cũ vẫn sáng, dù cả tòa nhà đã cắt điện từ tháng trước. Trong ảnh, bên trong ô cửa có một vệt trắng mờ, giống bóng người đang đứng quay lưng.',
+        'Anh phóng to bức ảnh đến khi hạt nhiễu vỡ ra thành từng ô vuông. Ở góc dưới, trên khung cửa, có một dòng chữ nhỏ như được viết bằng ngón tay lên hơi nước: “Đừng chụp tôi.”'
+      ]
+    },
+    {
+      id: 's8', slug: 'hoc-vien-bong-dem', title: 'Học Viện Bóng Đêm', authorId: 'a-lin',
+      genre: 'Kỳ ảo', tags: ['Học đường', 'Phép thuật', 'Phiêu lưu'], status: 'ongoing', featured: false,
+      synopsis: 'Học viện chỉ mở cổng khi trời tối, và chỉ nhận những người có thể nhìn thấy thứ người khác không thấy.\n\nNăm thứ nhất, Mai nhìn thấy một hành lang không có trên bản đồ trường. Nó dẫn thẳng vào ký túc xá nam — nơi một học sinh đã mất tích mười năm trước.',
+      c1: '#5a3a6a', c2: '#1e1226', glyph: 'H', reads: 110400, rating: 4.6, ratingCount: 2050,
+      freeCount: 3, price: 2000, hero: 'Mai', place: 'hành lang phía đông', updated: '2026-11-20',
+      chapterTitles: ['Cổng mở lúc mười hai giờ', 'Hành lang không có trên bản đồ', 'Giáo sư dạy môn Quên', 'Ký túc xá số bốn', 'Đêm thi đầu tiên'],
+      body: [
+        'Mai đến học viện vào đúng đêm trăng không mọc. Cổng sắt mở ra mà không có ai đẩy, và tiếng bước chân của cô vang lên trong sân như vọng lại từ một tòa nhà khác.',
+        'Danh sách lớp dán ở hành lang chính có bốn trăm hai mươi sáu cái tên. Cô đếm ba lần, lần nào cũng ra bốn trăm hai mươi bảy, dù tờ giấy chỉ dài có hai trang.',
+        'Đêm thứ ba, cô đi lạc sang phía đông, nơi có một hành lang hẹp mà bản đồ trường không hề vẽ. Đèn ở đó sáng màu mật ong, và ở cuối hành lang có một cánh cửa mở hé, bên trong vọng ra tiếng ai đó đang đọc bài rất khẽ, đúng nhịp như đang chờ cô đến nghe.'
+      ]
+    }
+  ];
+
+  const comments = [
+    { id: 'c1', chapterKey: 's1-1', userId: 'u-2', body: 'Đoạn phong bì ở bậc thềm đọc mà nổi da gà. Tác giả giỏi giữ nhịp ghê.', likes: 34, at: '2 giờ trước' },
+    { id: 'c2', chapterKey: 's1-1', userId: 'u-3', body: 'Mình đọc chương 1 lúc 1h sáng, sai lầm lớn. Hóng chương 2.', likes: 21, at: '4 giờ trước' },
+    { id: 'c3', chapterKey: 's1-1', userId: 'a-donam', body: 'Chi tiết “ghế gỗ không ai sửa” rất hay. Nhỏ thôi mà đủ thấy mười năm.', likes: 12, at: '5 giờ trước' },
+    { id: 'c4', chapterKey: 's2-1', userId: 'u-4', body: 'Cây phượng đổ chậm như muốn xin thêm vài giây — câu này mình đọc lại ba lần.', likes: 48, at: '6 giờ trước' },
+    { id: 'c5', chapterKey: 's8-1', userId: 'u-5', body: 'Bốn trăm hai mươi sáu hay bốn trăm hai mươi bảy? Tác giả chơi chiêu này ác thật.', likes: 27, at: '1 ngày trước' }
+  ];
+
+  const reports = [
+    { id: 'r1', storyId: 's7', chapterId: null, reporter: 'u-3', reason: 'copyright', detail: 'Nghi vấn sao chép nguyên chương 1 từ một truyện đã đăng trên diễn đàn khác năm 2021.', status: 'open', at: '2026-11-19 21:40' },
+    { id: 'r2', storyId: 's3', chapterId: null, reporter: 'u-2', reason: 'other', detail: 'Mô tả truyện có nội dung không phù hợp với độ tuổi 13+.', status: 'open', at: '2026-11-18 09:12' }
+  ];
+
+  const config = {
+    authorShare: 0.88,
+    holdingDays: 10,
+    minPayout: 100000,
+    taxRate: 0,
+    gatewayFee: 0.0165,
+    tipAuthorShare: 0.95
+  };
+
+  const notifications = [
+    { id: 'n1', userId: 'u-reader', text: 'Hạ Vũ vừa đăng chương 3: “Bản danh sách năm ấy”', at: '12 phút trước', href: '#/doc/nguoi-giu-den-bien/3' },
+    { id: 'n2', userId: 'u-reader', text: 'Trần Mộc vừa đăng chương 2: “Thư không gửi”', at: '2 giờ trước', href: '#/doc/mua-ha-khong-co-mua/2' },
+    { id: 'n3', userId: 'u-reader', text: 'Linh San vừa đăng chương 2: “Cửa hàng không có chủ”', at: '1 ngày trước', href: '#/doc/ban-do-nhung-ngay-da-mat/2' }
+  ];
+
+  window.SEED = { users, authors, stories, comments, reports, config, notifications };
+})();
+
+</script>
+<script>
+/* "Máy chủ" giả lập chạy trong trình duyệt: trạng thái, sổ cái kép, nghiệp vụ tiền.
+   Mọi thay đổi số dư đi qua post() và mỗi transaction phải cân bằng (tổng = 0). */
+(function () {
+  const KEY = 'netchu.demo.v5';
+  const listeners = [];
+
+  let db = null;
+
+  const uid = (p) => p + '-' + Math.random().toString(36).slice(2, 9);
+  const day = 86400000;
+  const now = () => Date.now();
+  const round = (n) => Math.round(n);
+
+  function mulberry(seed) {
+    let a = seed;
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function buildChapters(stories) {
+    const out = [];
+    stories.forEach((s) => {
+      s.chapterTitles.forEach((title, i) => {
+        const idx = i + 1;
+        out.push({
+          id: `${s.id}-${idx}`,
+          storyId: s.id,
+          index: idx,
+          title: title,
+          price: idx <= s.freeCount ? 0 : s.price,
+          status: idx === s.chapterTitles.length && s.id === 's1' ? 'scheduled' : 'published',
+          publishedAt: new Date(Date.parse(s.updated) - (s.chapterTitles.length - idx) * day).toISOString(),
+          body: idx === 1 ? s.body : continuation(s, idx, title)
+        });
+      });
+    });
+    return out;
+  }
+
+  function continuation(s, idx, title) {
+    const name = s.hero;
+    const place = s.place;
+    return [
+      `${name} quay lại ${place} vào lúc trời chưa quyết định nổi là sáng hay tối. Sau những gì đã xảy ra, mọi thứ ở đây vẫn giữ nguyên một cách kỳ lạ, như thể nơi này không biết chuyện gì đã đổi thay.`,
+      `Chương ${idx} bắt đầu bằng một chi tiết rất nhỏ: một dấu vết ai đó để lại đêm qua. ${name} đứng rất lâu trước nó, và hiểu rằng mình không thể giả vờ đi ngang qua thêm một lần nào nữa.`,
+      `Có những câu hỏi chỉ mở ra khi người ta chịu ở lại lâu hơn một chút. “${title}” không phải là câu trả lời, mà là cái cửa đầu tiên trong một hành lang dài hơn ${name} tưởng.`,
+      `Trước khi rời đi, ${name} viết lại một dòng vào sổ tay. Dòng chữ ấy sẽ còn quay lại ở những chương sau, như một lời hứa đã cũ.`
+    ];
+  }
+
+  function freshState() {
+    const seed = window.SEED;
+    const d = {
+      version: 5,
+      createdAt: now(),
+      users: JSON.parse(JSON.stringify(seed.users)),
+      authors: JSON.parse(JSON.stringify(seed.authors)),
+      stories: JSON.parse(JSON.stringify(seed.stories)),
+      chapters: [],
+      unlocks: [],
+      memberships: [],
+      tips: [],
+      follows: [{ userId: 'u-reader', authorId: 'a-havu' }, { userId: 'u-reader', authorId: 'a-moc' }],
+      comments: JSON.parse(JSON.stringify(seed.comments)),
+      progress: {},
+      settings: { theme: 'light', fontSize: 19, lineHeight: 1.85, measure: 66, justify: true },
+      session: { userId: 'u-reader', sessionId: uid('sess') },
+      ledger: { accounts: [], transactions: [] },
+      payouts: [],
+      reports: JSON.parse(JSON.stringify(seed.reports)),
+      notifications: JSON.parse(JSON.stringify(seed.notifications)),
+      config: JSON.parse(JSON.stringify(seed.config)),
+      idempotency: {},
+      audit: []
+    };
+    d.stories.forEach((s) => { if (!s.visibility) s.visibility = 'published'; });
+    d.chapters = buildChapters(d.stories);
+    return d;
+  }
+
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { /* bỏ qua khi trình duyệt chặn */ }
+  }
+
+  function emit() {
+    listeners.forEach((fn) => { try { fn(db); } catch (e) { console.error(e); } });
+  }
+
+  function touch() { save(); emit(); }
+
+  /* ---------------- sổ cái kép ---------------- */
+  function account(ownerType, ownerId, code) {
+    const found = db.ledger.accounts.find(
+      (a) => a.ownerType === ownerType && a.ownerId === (ownerId || null) && a.code === code
+    );
+    if (found) return found;
+    const acc = { id: 'acc-' + (db.ledger.accounts.length + 1), ownerType, ownerId: ownerId || null, code };
+    db.ledger.accounts.push(acc);
+    return acc;
+  }
+
+  function balanceOf(ownerType, ownerId, code) {
+    const acc = db.ledger.accounts.find(
+      (a) => a.ownerType === ownerType && a.ownerId === (ownerId || null) && a.code === code
+    );
+    if (!acc) return 0;
+    return db.ledger.transactions.reduce((sum, tx) => {
+      return sum + tx.entries.reduce((s, e) => (e.accountId === acc.id ? s + e.amount : s), 0);
+    }, 0);
+  }
+
+  function post(kind, key, entries, meta) {
+    meta = meta || {};
+    if (db.idempotency[key]) {
+      const existing = db.ledger.transactions.find((t) => t.id === db.idempotency[key]);
+      return { tx: existing, duplicate: true };
+    }
+    const total = entries.reduce((s, e) => s + e.amount, 0);
+    if (total !== 0) throw new Error('Sổ cái không cân bằng: lệch ' + total);
+    const tx = {
+      id: 'tx-' + (db.ledger.transactions.length + 1),
+      kind: kind,
+      key: key,
+      at: meta.at || new Date().toISOString(),
+      memo: meta.memo || '',
+      ref: meta.ref || null,
+      shareRate: meta.shareRate == null ? null : meta.shareRate,
+      entries: entries.map((e) => ({ accountId: e.account.id, amount: e.amount }))
+    };
+    db.ledger.transactions.push(tx);
+    db.idempotency[key] = tx.id;
+    return { tx, duplicate: false };
+  }
+
+  const A = {
+    wallet: (userId) => account('user', userId, 'reader_wallet'),
+    pending: (authorId) => account('author', authorId, 'author_pending'),
+    available: (authorId) => account('author', authorId, 'author_available'),
+    frozen: (authorId) => account('author', authorId, 'author_frozen'),
+    revenue: () => account('platform', null, 'platform_revenue'),
+    gatewayFee: () => account('platform', null, 'gateway_fee_expense'),
+    transit: () => account('platform', null, 'payout_in_transit'),
+    cashIn: () => account('external', null, 'cash_in'),
+    cashOut: () => account('external', null, 'cash_out')
+  };
+
+  /* ---------------- nghiệp vụ ---------------- */
+  const api = {
+    get db() { return db; },
+    subscribe(fn) { listeners.push(fn); return () => listeners.splice(listeners.indexOf(fn), 1); },
+    uid: uid,
+
+    init() {
+      let raw = null;
+      try { raw = localStorage.getItem(KEY); } catch (e) { raw = null; }
+      if (raw) {
+        try { db = JSON.parse(raw); } catch (e) { db = null; }
+      }
+      if (!db || db.version !== 5) {
+        db = freshState();
+        seedLedger();
+        save();
+      }
+      return db;
+    },
+
+    reset() {
+      db = freshState();
+      seedLedger();
+      touch();
+    },
+
+    /* --- người dùng --- */
+    currentUser() { return db.users.find((u) => u.id === db.session.userId); },
+    setUser(id) {
+      if (!db.users.some((u) => u.id === id)) return;
+      db.session = { userId: id, sessionId: uid('sess') };
+      touch();
+    },
+    user(id) { return db.users.find((u) => u.id === id); },
+    author(authorId) { return db.authors.find((a) => a.userId === authorId); },
+    wallet(userId) { return balanceOf('user', userId, 'reader_wallet'); },
+    pending(authorId) { return balanceOf('author', authorId, 'author_pending'); },
+    available(authorId) { return balanceOf('author', authorId, 'author_available'); },
+    frozen(authorId) {
+      return db.reports.some((r) => r.status === 'open' && this.story(r.storyId) && this.story(r.storyId).authorId === authorId);
+    },
+
+    /* --- danh mục --- */
+    stories() { return db.stories.filter((s) => s.visibility !== 'hidden'); },
+    story(slugOrId) { return db.stories.find((s) => s.slug === slugOrId || s.id === slugOrId); },
+    chapters(storyId) { return db.chapters.filter((c) => c.storyId === storyId).sort((a, b) => a.index - b.index); },
+    chapter(id) { return db.chapters.find((c) => c.id === id); },
+    publishedCount(storyId) { return this.chapters(storyId).filter((c) => c.status === 'published').length; },
+    search(q) {
+      const t = q.trim().toLowerCase();
+      if (!t) return [];
+      return this.stories().filter((s) => {
+        const a = this.author(s.authorId);
+        return (s.title + ' ' + s.synopsis + ' ' + s.tags.join(' ') + ' ' + s.genre + ' ' + (a ? a.penName : ''))
+          .toLowerCase().includes(t);
+      });
+    },
+    storiesByAuthor(authorId) { return db.stories.filter((s) => s.authorId === authorId); },
+
+    /* --- quyền đọc --- */
+    isUnlocked(chapterId, userId) {
+      userId = userId || db.session.userId;
+      return db.unlocks.some((u) => u.userId === userId && u.chapterId === chapterId);
+    },
+    hasMembership(authorId, userId) {
+      userId = userId || db.session.userId;
+      const m = db.memberships.find((x) => x.userId === userId && x.authorId === authorId);
+      return !!m && Date.parse(m.expiresAt) > now();
+    },
+    canRead(chapter) {
+      if (!chapter) return { ok: false, reason: 'missing' };
+      if (chapter.status !== 'published') {
+        const story = this.story(chapter.storyId);
+        const me = this.currentUser();
+        if (!(me && (me.id === story.authorId || me.role === 'admin'))) return { ok: false, reason: 'scheduled' };
+      }
+      if (chapter.price === 0) return { ok: true, reason: 'free' };
+      const me = this.currentUser();
+      if (me && me.id === this.story(chapter.storyId).authorId) return { ok: true, reason: 'author' };
+      if (this.isUnlocked(chapter.id)) return { ok: true, reason: 'unlocked' };
+      if (this.hasMembership(this.story(chapter.storyId).authorId)) return { ok: true, reason: 'member' };
+      return { ok: false, reason: 'locked' };
+    },
+
+    unlock(chapterId) {
+      const me = this.currentUser();
+      const ch = this.chapter(chapterId);
+      if (!me || !ch) return { ok: false, message: 'Không tìm thấy chương.' };
+      const story = this.story(ch.storyId);
+      const key = 'unlock:' + me.id + ':' + ch.id;
+      if (db.idempotency[key]) return { ok: true, duplicate: true };
+      const price = ch.price;
+      const wallet = this.wallet(me.id);
+      if (wallet < price) return { ok: false, message: 'Số dư không đủ. Cần nạp thêm ' + (price - wallet) + 'đ.' };
+      const share = db.config.authorShare;
+      const authorCut = round(price * share);
+      post('chapter_unlock', key, [
+        { account: A.wallet(me.id), amount: -price },
+        { account: A.pending(story.authorId), amount: authorCut },
+        { account: A.revenue(), amount: price - authorCut }
+      ], { memo: 'Mở khoá “' + ch.title + '” — ' + story.title, ref: ch.id, shareRate: share });
+      db.unlocks.push({ userId: me.id, chapterId: ch.id, price: price, at: new Date().toISOString() });
+      touch();
+      return { ok: true, price: price };
+    },
+
+    topup(amount) {
+      const me = this.currentUser();
+      const key = 'topup:' + me.id + ':' + uid('t');
+      const fee = round(amount * db.config.gatewayFee);
+      post('topup', key, [
+        { account: A.cashIn(), amount: -amount },
+        { account: A.wallet(me.id), amount: amount - fee },
+        { account: A.gatewayFee(), amount: fee }
+      ], { memo: 'Nạp qua VNPay (mô phỏng), phí cổng ' + (db.config.gatewayFee * 100).toFixed(2) + '%' });
+      touch();
+      return { ok: true, credited: amount - fee, fee: fee };
+    },
+
+    tip(authorId, amount, message, storyId) {
+      const me = this.currentUser();
+      const key = 'tip:' + me.id + ':' + uid('t');
+      const share = db.config.tipAuthorShare;
+      const cut = round(amount * share);
+      post('tip', key, [
+        { account: A.wallet(me.id), amount: -amount },
+        { account: A.pending(authorId), amount: cut },
+        { account: A.revenue(), amount: amount - cut }
+      ], { memo: 'Ủng hộ ' + (this.author(authorId) || {}).penName + (storyId ? ' — ' + this.story(storyId).title : ''), shareRate: share });
+      db.tips.push({ id: uid('tip'), from: me.id, authorId, amount, message, at: new Date().toISOString() });
+      touch();
+      return { ok: true };
+    },
+
+    subscribe(authorId, price, days) {
+      const me = this.currentUser();
+      const key = 'member:' + me.id + ':' + authorId + ':' + Date.now();
+      if (this.wallet(me.id) < price) return { ok: false, message: 'Số dư không đủ.' };
+      const cut = round(price * db.config.authorShare);
+      post('membership', key, [
+        { account: A.wallet(me.id), amount: -price },
+        { account: A.pending(authorId), amount: cut },
+        { account: A.revenue(), amount: price - cut }
+      ], { memo: 'Hội viên ' + this.author(authorId).penName + ' — ' + days + ' ngày', shareRate: db.config.authorShare });
+      db.memberships = db.memberships.filter((m) => !(m.userId === me.id && m.authorId === authorId));
+      db.memberships.push({ userId: me.id, authorId, expiresAt: new Date(now() + days * day).toISOString(), price });
+      touch();
+      return { ok: true };
+    },
+
+    toggleFollow(authorId) {
+      const me = this.currentUser();
+      const i = db.follows.findIndex((f) => f.userId === me.id && f.authorId === authorId);
+      if (i >= 0) db.follows.splice(i, 1); else db.follows.push({ userId: me.id, authorId });
+      touch();
+      return i < 0;
+    },
+    isFollowing(authorId) {
+      const me = this.currentUser();
+      return db.follows.some((f) => f.userId === me.id && f.authorId === authorId);
+    },
+
+    /* --- đọc --- */
+    progress(storyId) {
+      const me = this.currentUser();
+      return db.progress[me.id + ':' + storyId] || null;
+    },
+    bookmarks() {
+      const me = this.currentUser();
+      return Object.keys(db.progress)
+        .filter((k) => k.startsWith(me.id + ':'))
+        .map((k) => ({ story: this.story(k.split(':')[1]), p: db.progress[k] }))
+        .filter((x) => x.story);
+    },
+    saveProgress(storyId, chapterId, ratio) {
+      const me = this.currentUser();
+      db.progress[me.id + ':' + storyId] = { chapterId, ratio: Math.max(0, Math.min(1, ratio || 0)), at: new Date().toISOString() };
+      save();
+    },
+    settings() { return db.settings; },
+    saveSettings(patch) {
+      Object.assign(db.settings, patch);
+      save();
+    },
+
+    /* --- bình luận --- */
+    commentsFor(chapterId) {
+      return db.comments.filter((c) => c.chapterKey === chapterId).slice().reverse();
+    },
+    addComment(chapterId, body, parentId) {
+      const me = this.currentUser();
+      db.comments.push({
+        id: uid('c'), chapterKey: chapterId, userId: me.id, body: body,
+        likes: 0, at: 'vừa xong', parentId: parentId || null, likedBy: []
+      });
+      touch();
+    },
+    likeComment(id) {
+      const me = this.currentUser();
+      const c = db.comments.find((x) => x.id === id);
+      if (!c) return;
+      c.likedBy = c.likedBy || [];
+      const i = c.likedBy.indexOf(me.id);
+      if (i >= 0) { c.likedBy.splice(i, 1); c.likes--; } else { c.likedBy.push(me.id); c.likes++; }
+      touch();
+    },
+
+    /* --- tác giả --- */
+    stats(authorId) {
+      const stories = this.storiesByAuthor(authorId);
+      const ids = stories.map((s) => s.id);
+      const chapters = db.chapters.filter((c) => ids.includes(c.storyId));
+      const chIds = chapters.map((c) => c.id);
+      const sales = db.ledger.transactions.filter((t) => t.kind === 'chapter_unlock');
+      let unlocks = 0, revenue = 0;
+      sales.forEach((t) => {
+        const ch = db.chapters.find((c) => c.id === (t.ref || ''));
+        if (ch && ids.includes(ch.storyId)) {
+          unlocks++;
+          revenue += -t.entries[0].amount;
+        }
+      });
+      const tips = db.tips.filter((t) => t.authorId === authorId);
+      const series = [];
+      for (let i = 6; i >= 0; i--) {
+        const start = new Date(); start.setHours(0, 0, 0, 0); start.setDate(start.getDate() - i);
+        const end = new Date(start.getTime() + day);
+        const amount = sales.reduce((s, t) => {
+          const ch = db.chapters.find((c) => c.id === (t.ref || ''));
+          if (!ch || !ids.includes(ch.storyId)) return s;
+          const at = Date.parse(t.at);
+          return at >= start.getTime() && at < end.getTime() ? s + (-t.entries[0].amount) : s;
+        }, 0);
+        series.push({ label: start.getDate() + '/' + (start.getMonth() + 1), amount });
+      }
+      return {
+        stories: stories.length,
+        chapters: chapters.length,
+        reads: stories.reduce((s, x) => s + x.reads, 0),
+        unlocks, revenue, tips: tips.reduce((s, t) => s + t.amount, 0), series
+      };
+    },
+
+    saveChapter(chapterId, patch) {
+      const ch = this.chapter(chapterId);
+      if (!ch) return { ok: false, message: 'Không tìm thấy chương.' };
+      Object.assign(ch, patch);
+      if (patch.status === 'published' && !ch.publishedAt) ch.publishedAt = new Date().toISOString();
+      touch();
+      return { ok: true };
+    },
+    createChapter(storyId, title) {
+      const list = this.chapters(storyId);
+      const next = list.length ? list[list.length - 1].index + 1 : 1;
+      const story = this.story(storyId);
+      const ch = {
+        id: uid(story.id + '-c'), storyId, index: next, title: title || 'Chương mới',
+        price: next <= story.freeCount ? 0 : story.price, status: 'draft',
+        publishedAt: null, body: ['Viết nội dung chương ở đây.'], manual: true
+      };
+      db.chapters.push(ch);
+      touch();
+      return ch;
+    },
+    createStory(fields) {
+      const me = this.currentUser();
+      const s = {
+        id: uid('s'), slug: fields.slug || uid('truyen'), title: fields.title, authorId: me.id,
+        genre: fields.genre || 'Khác', tags: (fields.tags || '').split(',').map((t) => t.trim()).filter(Boolean),
+        status: 'ongoing', visibility: 'draft', featured: false, synopsis: fields.synopsis || '',
+        c1: '#5a6a7a', c2: '#20272e', glyph: fields.title.trim().charAt(0).toUpperCase(),
+        reads: 0, rating: 0, ratingCount: 0, freeCount: Number(fields.freeCount || 3),
+        price: Number(fields.price || 2000), hero: 'Nhân vật', place: 'nơi bắt đầu',
+        updated: new Date().toISOString().slice(0, 10), chapterTitles: []
+      };
+      db.stories.push(s);
+      touch();
+      return s;
+    },
+    publishStory(storyId) {
+      const s = this.story(storyId);
+      if (s) { s.visibility = 'published'; touch(); }
+    },
+
+    /* --- tiền của tác giả --- */
+    releaseHoldings(authorId) {
+      const pending = this.pending(authorId);
+      if (pending <= 0) return { ok: false, message: 'Không có tiền đang giữ.' };
+      if (this.frozen(authorId)) return { ok: false, message: 'Tài khoản đang bị đóng băng do có khiếu nại bản quyền.' };
+      post('release', 'release:' + authorId + ':' + Date.now(), [
+        { account: A.pending(authorId), amount: -pending },
+        { account: A.available(authorId), amount: pending }
+      ], { memo: 'Hết thời gian giữ ' + db.config.holdingDays + ' ngày — chuyển sang số dư khả dụng' });
+      touch();
+      return { ok: true, amount: pending };
+    },
+    requestPayout(amount) {
+      const me = this.currentUser();
+      const profile = db.authors.find((a) => a.userId === me.id);
+      if (!profile || profile.kyc !== 'approved') return { ok: false, message: 'Cần xác minh danh tính (KYC) trước khi rút tiền.' };
+      if (amount < db.config.minPayout) return { ok: false, message: 'Mức rút tối thiểu ' + db.config.minPayout.toLocaleString('vi-VN') + 'đ.' };
+      const avail = this.available(me.id);
+      if (amount > avail) return { ok: false, message: 'Số dư khả dụng không đủ.' };
+      const key = 'payout:' + me.id + ':' + uid('p');
+      post('payout_request', key, [
+        { account: A.available(me.id), amount: -amount },
+        { account: A.transit(), amount: amount }
+      ], { memo: 'Yêu cầu rút tiền về ' + profile.bank });
+      db.payouts.push({ id: uid('po'), authorId: me.id, amount, status: 'requested', at: new Date().toISOString(), key });
+      touch();
+      return { ok: true };
+    },
+    markPayoutPaid(payoutId) {
+      const p = db.payouts.find((x) => x.id === payoutId);
+      if (!p || p.status !== 'requested') return;
+      post('payout_paid', 'payout-paid:' + p.id, [
+        { account: A.transit(), amount: -p.amount },
+        { account: A.cashOut(), amount: p.amount }
+      ], { memo: 'Đã chuyển khoản cho ' + this.author(p.authorId).penName });
+      p.status = 'paid';
+      p.paidAt = new Date().toISOString();
+      touch();
+    },
+
+    /* --- kiểm duyệt --- */
+    fileReport(storyId, reason, detail) {
+      const me = this.currentUser();
+      const now = new Date();
+      db.reports.unshift({
+        id: uid('r'), storyId, chapterId: null, reporter: me.id, reason, detail,
+        status: 'open', at: now.toLocaleDateString('vi-VN') + ' ' + now.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
+      });
+      touch();
+    },
+    setReport(id, status) {
+      const r = db.reports.find((x) => x.id === id);
+      if (!r) return;
+      r.status = status;
+      if (status === 'upheld' && r.storyId) this.story(r.storyId).visibility = 'hidden';
+      db.audit.push({ at: new Date().toISOString(), action: 'report:' + status, target: r.id, by: db.session.userId });
+      touch();
+    },
+    hideStory(storyId, hidden) {
+      const s = this.story(storyId);
+      if (!s) return;
+      s.visibility = hidden ? 'hidden' : 'published';
+      db.audit.push({ at: new Date().toISOString(), action: hidden ? 'hide_story' : 'restore_story', target: storyId, by: db.session.userId });
+      touch();
+    },
+    updateConfig(patch) {
+      Object.assign(db.config, patch);
+      db.audit.push({ at: new Date().toISOString(), action: 'config', target: JSON.stringify(patch), by: db.session.userId });
+      touch();
+    },
+    ledgerTransactions() {
+      return db.ledger.transactions.slice().sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+    },
+    accountLabel(accountId) {
+      const acc = db.ledger.accounts.find((a) => a.id === accountId);
+      if (!acc) return '?';
+      const names = {
+        reader_wallet: 'Ví độc giả', author_pending: 'Tác giả · đang giữ', author_available: 'Tác giả · khả dụng',
+        platform_revenue: 'Nền tảng · doanh thu', gateway_fee_expense: 'Phí cổng thanh toán',
+        payout_in_transit: 'Đang chuyển khoản', cash_in: 'Tiền vào từ cổng', cash_out: 'Tiền ra ngân hàng'
+      };
+      let who = '';
+      if (acc.ownerType === 'user') who = (this.user(acc.ownerId) || {}).name || '';
+      if (acc.ownerType === 'author') who = (this.author(acc.ownerId) || {}).penName || '';
+      return (names[acc.code] || acc.code) + (who ? ' · ' + who : '');
+    }
+  };
+
+  /* ---------------- dữ liệu mẫu của sổ cái ---------------- */
+  function seedLedger() {
+    const rand = mulberry(20261120);
+    const readers = db.users.filter((u) => u.role === 'reader');
+    const spenders = readers.filter((u) => u.id !== 'u-reader');
+    const authors = db.authors.map((a) => a.userId);
+    const at = (daysAgo, hour) => {
+      const d = new Date();
+      d.setDate(d.getDate() - daysAgo);
+      d.setHours(hour || 9, Math.floor(rand() * 59), 0, 0);
+      return d.toISOString();
+    };
+
+    readers.forEach((r, i) => {
+      const amount = 200000 + i * 50000;
+      const fee = round(amount * db.config.gatewayFee);
+      post('topup', 'seed-topup:' + r.id, [
+        { account: A.cashIn(), amount: -amount },
+        { account: A.wallet(r.id), amount: amount - fee },
+        { account: A.gatewayFee(), amount: fee }
+      ], { at: at(30 - i, 8), memo: 'Nạp tiền ban đầu (mô phỏng)' });
+    });
+
+    const paid = db.chapters.filter((c) => c.price > 0 && c.status === 'published');
+    let n = 0;
+    for (let d = 13; d >= 0; d--) {
+      const perDay = 3 + Math.floor(rand() * 4);
+      for (let k = 0; k < perDay; k++) {
+        const ch = paid[Math.floor(rand() * paid.length)];
+        const reader = spenders[Math.floor(rand() * spenders.length)];
+        const price = ch.price;
+        const share = db.config.authorShare;
+        const story = api.story(ch.storyId);
+        const cut = round(price * share);
+        const key = 'seed-unlock:' + (++n);
+        const when = at(d, 10 + Math.floor(rand() * 11));
+        post('chapter_unlock', key, [
+          { account: A.wallet(reader.id), amount: -price },
+          { account: A.pending(story.authorId), amount: cut },
+          { account: A.revenue(), amount: price - cut }
+        ], { at: when, memo: 'Mở khoá “' + ch.title + '” — ' + story.title, ref: ch.id, shareRate: share });
+        db.unlocks.push({ userId: reader.id, chapterId: ch.id, price, at: when });
+      }
+    }
+
+    ['a-havu', 'a-moc'].forEach((authorId, i) => {
+      post('tip', 'seed-tip:' + authorId, [
+        { account: A.wallet('u-3'), amount: -50000 },
+        { account: A.pending(authorId), amount: 47500 },
+        { account: A.revenue(), amount: 2500 }
+      ], { at: at(9 - i, 20), memo: 'Ủng hộ ' + api.author(authorId).penName, shareRate: 0.95 });
+      db.tips.push({ id: 'tip-seed-' + i, from: 'u-3', authorId, amount: 50000, message: 'Cảm ơn bạn đã viết.', at: at(9 - i, 20) });
+    });
+
+    /* Doanh thu lịch sử để số dư khả dụng đủ mức rút tối thiểu. */
+    const older = paid.filter((c) => ['s1', 's2', 's3', 's5', 's7'].includes(c.storyId));
+    for (let i = 0; i < 160; i++) {
+      const ch = older[Math.floor(rand() * older.length)];
+      const reader = spenders[Math.floor(rand() * spenders.length)];
+      const story = api.story(ch.storyId);
+      const cut = round(ch.price * db.config.authorShare);
+      const when = at(14 + Math.floor(rand() * 21), 9 + Math.floor(rand() * 12));
+      post('chapter_unlock', 'seed-extra:' + i, [
+        { account: A.wallet(reader.id), amount: -ch.price },
+        { account: A.pending(story.authorId), amount: cut },
+        { account: A.revenue(), amount: ch.price - cut }
+      ], { at: when, memo: 'Mở khoá “' + ch.title + '” — ' + story.title, ref: ch.id, shareRate: db.config.authorShare });
+      db.unlocks.push({ userId: reader.id, chapterId: ch.id, price: ch.price, at: when });
+    }
+
+    /* Tiền của các giao dịch cũ hơn thời gian giữ đã được giải phóng. */
+    authors.forEach((authorId) => {
+      const profile = api.author(authorId);
+      if (!profile || profile.kyc !== 'approved') return;
+      const pendingTx = db.ledger.transactions.filter((t) => {
+        return t.entries.some((e) => {
+          const acc = db.ledger.accounts.find((a) => a.id === e.accountId);
+          return acc && acc.code === 'author_pending' && acc.ownerId === authorId;
+        }) && Date.parse(t.at) < now() - db.config.holdingDays * day;
+      });
+      if (!pendingTx.length) return;
+      const amount = pendingTx.reduce((s, t) => s + t.entries.reduce((x, e) => {
+        const acc = db.ledger.accounts.find((a) => a.id === e.accountId);
+        return acc && acc.code === 'author_pending' && acc.ownerId === authorId ? x + e.amount : x;
+      }, 0), 0);
+      if (amount > 0) {
+        post('release', 'seed-release:' + authorId, [
+          { account: A.pending(authorId), amount: -amount },
+          { account: A.available(authorId), amount: amount }
+        ], { at: at(db.config.holdingDays - 1, 2), memo: 'Giải phóng tiền sau thời gian giữ (seed)' });
+      }
+    });
+
+    /* Một lệnh rút đang chờ để admin duyệt trong bản demo. */
+    if (api.available('a-moc') >= db.config.minPayout) {
+      post('payout_request', 'seed-payout:a-moc', [
+        { account: A.available('a-moc'), amount: -db.config.minPayout },
+        { account: A.transit(), amount: db.config.minPayout }
+      ], { at: at(1, 16), memo: 'Yêu cầu rút tiền về Techcombank •••• 7734' });
+      db.payouts.push({
+        id: 'po-seed', authorId: 'a-moc', amount: db.config.minPayout,
+        status: 'requested', at: at(1, 16), key: 'seed-payout:a-moc'
+      });
+    }
+  }
+
+  window.Store = api;
+})();
+
+</script>
+<script>
+(function () {
+  const ICONS = {
+    search: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
+    bell: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>',
+    settings: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 8.9 19a1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 5 8.9a1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+    lock: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>',
+    back: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>',
+    arrow: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>',
+    close: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>',
+    book: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 18.5V21h16"/></svg>'
+  };
+
+  const UI = {
+    icon(name) { return ICONS[name] || ''; },
+    esc(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    },
+    money(n) {
+      return Math.round(n || 0).toLocaleString('vi-VN') + 'đ';
+    },
+    compact(n) {
+      if (n >= 1000000) return (n / 1000000).toFixed(n >= 10000000 ? 0 : 1).replace('.', ',') + 'tr';
+      if (n >= 1000) return Math.round(n / 1000) + 'k';
+      return String(n);
+    },
+    date(iso) {
+      if (!iso) return '';
+      const d = new Date(iso);
+      return d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    },
+    dateTime(iso) {
+      if (!iso) return '';
+      const d = new Date(iso);
+      return d.toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    },
+    cover(story, cls) {
+      return '<div class="cover ' + (cls || '') + '" style="--c1:' + story.c1 + ';--c2:' + story.c2 + '">' +
+        '<div class="cover__glyph">' + UI.esc(story.glyph) + '</div>' +
+        '<div><div class="cover__title">' + UI.esc(story.title) + '</div>' +
+        '<div class="cover__author">' + UI.esc((Store.author(story.authorId) || {}).penName || '') + '</div></div></div>';
+    },
+    avatar(user, size) {
+      const s = size || 34;
+      const initials = (user && user.name ? user.name : '?').split(' ').map((w) => w[0]).slice(0, 2).join('');
+      return '<div class="avatar" style="width:' + s + 'px;height:' + s + 'px;background:' + (user ? user.hue : '#666') + ';font-size:' + Math.round(s * 0.36) + 'px">' + UI.esc(initials) + '</div>';
+    },
+    roleLabel(role) {
+      return { reader: 'Độc giả', author: 'Tác giả', admin: 'Quản trị' }[role] || role;
+    }
+  };
+
+  UI.header = function (active) {
+    const me = Store.currentUser();
+    const nav = [
+      { href: '#/', label: 'Khám phá', key: 'home' },
+      { href: '#/tu-sach', label: 'Tủ sách', key: 'library' },
+      { href: '#/studio', label: 'Studio tác giả', key: 'studio', show: me.role === 'author' || me.role === 'admin' },
+      { href: '#/quan-tri', label: 'Kiểm duyệt', key: 'admin', show: me.role === 'admin' },
+      { href: '#/so-cai', label: 'Sổ cái', key: 'ledger', show: me.role === 'admin' || me.role === 'author' }
+    ].filter((n) => n.show !== false);
+
+    const money = me.role === 'author' ? Store.available(me.id) : Store.wallet(me.id);
+    const unread = Store.db.notifications.filter((n) => n.userId === me.id).length;
+
+    return '<header class="site-header"><div class="wrap site-header__inner">' +
+      '<a class="brand" href="#/"><span class="brand__mark">N</span><span>Nét Chữ<small>Đọc · Viết · Ủng hộ</small></span></a>' +
+      '<nav class="nav">' + nav.map((n) =>
+        '<a href="' + n.href + '" class="' + (active === n.key ? 'is-active' : '') + '">' + n.label + '</a>').join('') +
+      '</nav>' +
+      '<div class="header-tools">' +
+        '<form class="search" data-form="search">' + UI.icon('search') +
+          '<input name="q" placeholder="Tìm truyện, tác giả, tag…" aria-label="Tìm kiếm">' +
+        '</form>' +
+        '<div class="search-wrap" style="position:relative">' +
+          '<button class="btn btn--ghost btn--sm" data-action="notifications" style="height:36px;width:36px;padding:0" aria-label="Thông báo">' +
+            UI.icon('bell') + (unread ? '<span style="position:absolute;top:7px;right:7px;width:6px;height:6px;border-radius:50%;background:var(--accent)"></span>' : '') +
+          '</button>' +
+        '</div>' +
+        (me.role === 'admin' ? '' : '<span class="chip mono" title="Số dư">' + UI.money(money) + '</span>') +
+        '<button class="user-chip" data-action="account">' + UI.avatar(me, 30) +
+          '<span class="user-chip__meta"><strong>' + UI.esc(me.name) + '</strong><span>' + UI.roleLabel(me.role) + '</span></span>' +
+        '</button>' +
+      '</div></div></header>';
+  };
+
+  UI.footer = function () {
+    return '<footer class="site-footer"><div class="wrap row">' +
+      '<span>Nét Chữ · bản demo giao diện và luồng tiền. Dữ liệu lưu trong trình duyệt của bạn.</span>' +
+      '<span class="row-gap"><span class="chip chip--demo">Thanh toán mô phỏng</span>' +
+      '<button class="btn btn--ghost btn--sm" data-action="reset-demo">Đặt lại dữ liệu</button></span>' +
+      '</div></footer>';
+  };
+
+  UI.shell = function (active, inner) {
+    return UI.header(active) + '<main>' + inner + '</main>' + UI.footer();
+  };
+
+  UI.storyCard = function (s) {
+    const a = Store.author(s.authorId);
+    return '<a class="story-card" href="#/truyen/' + s.slug + '">' + UI.cover(s, 'cover--card') +
+      '<div><h3 class="story-card__title">' + UI.esc(s.title) + '</h3>' +
+      '<div class="story-card__sub">' + UI.esc(a.penName) + ' · ' + UI.compact(s.reads) + ' lượt đọc</div></div>' +
+      '<div class="story-card__tags">' + s.tags.slice(0, 2).map((t) => '<span class="tag">' + UI.esc(t) + '</span>').join('') + '</div></a>';
+  };
+
+  UI.toast = function (msg, kind) {
+    const root = document.getElementById('toast-root');
+    const el = document.createElement('div');
+    el.className = 'toast' + (kind ? ' toast--' + kind : '');
+    el.textContent = msg;
+    root.appendChild(el);
+    setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity .3s'; }, 2600);
+    setTimeout(() => el.remove(), 3000);
+  };
+
+  UI.modal = function (opts) {
+    const root = document.getElementById('overlay-root');
+    const wrap = document.createElement('div');
+    wrap.className = 'modal-backdrop';
+    wrap.innerHTML = '<div class="modal" role="dialog" aria-modal="true">' +
+      '<div class="modal__head"><h3>' + UI.esc(opts.title) + '</h3>' +
+      '<button class="btn btn--ghost btn--sm" data-close style="padding:0;width:30px">' + UI.icon('close') + '</button></div>' +
+      '<div class="modal__body">' + opts.body + '</div>' +
+      (opts.footer === null ? '' : '<div class="modal__foot">' + (opts.footer || '<button class="btn" data-close>Đóng</button>') + '</div>') +
+      '</div>';
+    root.appendChild(wrap);
+    const close = () => wrap.remove();
+    wrap.addEventListener('click', (e) => {
+      if (e.target === wrap || e.target.closest('[data-close]')) close();
+    });
+    document.addEventListener('keydown', function onKey(e) {
+      if (e.key === 'Escape') { close(); document.removeEventListener('keydown', onKey); }
+    });
+    return { close, root: wrap };
+  };
+
+  UI.confirmUnlock = function (chapter) {
+    const me = Store.currentUser();
+    const story = Store.story(chapter.storyId);
+    const author = Store.author(story.authorId);
+    const share = Store.db.config.authorShare;
+    const m = UI.modal({
+      title: 'Mở khoá chương',
+      body: '<p style="margin-top:0">Chương <strong>' + chapter.index + ': ' + UI.esc(chapter.title) + '</strong> của truyện <em>' + UI.esc(story.title) + '</em>.</p>' +
+        '<div class="spread" style="padding:14px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)">' +
+          '<div><div class="eyebrow">Giá chương</div><div class="display" style="font-size:24px">' + UI.money(chapter.price) + '</div></div>' +
+          '<div style="text-align:right"><div class="eyebrow">Số dư ví</div><div class="mono" style="font-size:15px">' + UI.money(Store.wallet(me.id)) + '</div></div>' +
+        '</div>' +
+        '<p class="small" style="margin-bottom:6px">Phân chia: tác giả <strong>' + Math.round(share * 100) + '%</strong> (' + UI.money(chapter.price * share) + '), nền tảng ' + Math.round((1 - share) * 100) + '% (' + UI.money(chapter.price * (1 - share)) + ').</p>' +
+        '<p class="small muted" style="margin-top:0">Tiền của tác giả (' + UI.esc(author.penName) + ') vào sổ <em>đang giữ</em> ' + Store.db.config.holdingDays + ' ngày rồi mới thành khả dụng.</p>',
+      footer: '<button class="btn" data-close>Huỷ</button><button class="btn btn--primary" data-pay>Thanh toán ' + UI.money(chapter.price) + '</button>'
+    });
+    m.root.querySelector('[data-pay]').addEventListener('click', () => {
+      const res = Store.unlock(chapter.id);
+      m.close();
+      if (!res.ok) { UI.toast(res.message, 'err'); return; }
+      UI.toast('Đã mở khoá — ghi sổ 3 bút toán cân bằng', 'ok');
+      Router.render();
+    });
+  };
+
+  UI.topupModal = function () {
+    const me = Store.currentUser();
+    const m = UI.modal({
+      title: 'Nạp tiền vào ví',
+      body: '<p class="small muted" style="margin-top:0">Đây là bản demo: nút bên dưới mô phỏng webhook đã xác thực của VNPay và ghi sổ ngay lập tức.</p>' +
+        '<div class="row-gap" style="margin:16px 0">' +
+        [50000, 100000, 200000, 500000].map((v) => '<button class="btn" data-amount="' + v + '">' + UI.money(v) + '</button>').join('') + '</div>' +
+        '<div class="pill-note">Ví hiện tại: <strong>' + UI.money(Store.wallet(me.id)) + '</strong>. Phí cổng ' + (Store.db.config.gatewayFee * 100).toFixed(2) + '% trừ vào khoản nạp và được ghi thành một bút toán riêng.</div>',
+      footer: null
+    });
+    m.root.querySelectorAll('[data-amount]').forEach((b) => b.addEventListener('click', () => {
+      const res = Store.topup(Number(b.dataset.amount));
+      m.close();
+      UI.toast('Đã cộng ' + UI.money(res.credited) + ' (phí cổng ' + UI.money(res.fee) + ')', 'ok');
+      Router.render();
+    }));
+  };
+
+  UI.tipModal = function (authorId, storyId) {
+    const me = Store.currentUser();
+    const a = Store.author(authorId);
+    const m = UI.modal({
+      title: 'Ủng hộ ' + a.penName,
+      body: '<p class="small muted" style="margin-top:0">Tiền vào sổ “đang giữ” của tác giả, sau ' + Store.db.config.holdingDays + ' ngày mới rút được.</p>' +
+        '<div class="row-gap" style="margin:14px 0">' +
+        [20000, 50000, 100000].map((v) => '<button class="btn" data-amount="' + v + '">' + UI.money(v) + '</button>').join('') + '</div>' +
+        '<div class="field"><label>Lời nhắn (không bắt buộc)</label><input id="tip-msg" maxlength="140" placeholder="Cảm ơn bạn đã viết…"></div>',
+      footer: '<button class="btn" data-close>Đóng</button><button class="btn btn--primary" data-confirm>Gửi</button>'
+    });
+    let amount = 50000;
+    m.root.querySelectorAll('[data-amount]').forEach((b) => b.addEventListener('click', () => {
+      amount = Number(b.dataset.amount);
+      m.root.querySelectorAll('[data-amount]').forEach((x) => x.classList.remove('btn--dark'));
+      b.classList.add('btn--dark');
+    }));
+    m.root.querySelector('[data-confirm]').addEventListener('click', () => {
+      if (Store.wallet(me.id) < amount) { UI.toast('Số dư không đủ, nạp thêm nhé.', 'err'); return; }
+      const msg = m.root.querySelector('#tip-msg').value.trim();
+      Store.tip(authorId, amount, msg, storyId);
+      m.close();
+      UI.toast('Đã gửi ' + UI.money(amount) + ' tới ' + a.penName, 'ok');
+      Router.render();
+    });
+  };
+
+  UI.memberModal = function (authorId) {
+    const a = Store.author(authorId);
+    const price = 49000;
+    const m = UI.modal({
+      title: 'Hội viên ' + a.penName,
+      body: '<p style="margin-top:0">Đọc sớm mọi chương mới và toàn bộ chương trả phí của tác giả trong 30 ngày.</p>' +
+        '<div class="spread" style="padding:16px;border:1px solid var(--line);border-radius:12px"><div><div class="eyebrow">Gói 30 ngày</div><div class="display" style="font-size:26px">' + UI.money(price) + '</div></div>' +
+        '<div class="small muted" style="text-align:right">Tác giả nhận ' + Math.round(Store.db.config.authorShare * 100) + '%<br>' + UI.money(price * Store.db.config.authorShare) + '</div></div>' +
+        '<p class="small muted">Đang là hội viên? Quyền đọc áp dụng ngay cho mọi chương của tác giả này.</p>',
+      footer: '<button class="btn" data-close>Đóng</button><button class="btn btn--primary" data-buy>Đăng ký</button>'
+    });
+    m.root.querySelector('[data-buy]').addEventListener('click', () => {
+      const res = Store.subscribe(authorId, price, 30);
+      if (!res.ok) { UI.toast(res.message, 'err'); return; }
+      m.close();
+      UI.toast('Đã đăng ký hội viên 30 ngày', 'ok');
+      Router.render();
+    });
+  };
+
+  UI.accountModal = function () {
+    const me = Store.currentUser();
+    const rows = Store.db.users.map((u) => {
+      const sub = u.role === 'author' ? 'Tác giả · kiếm tiền từ truyện' : u.role === 'admin' ? 'Kiểm duyệt · đối soát' : 'Độc giả';
+      return '<button class="ledger-entry" style="grid-template-columns:34px 1fr auto;width:100%;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 0;text-align:left;cursor:pointer" data-user="' + u.id + '">' +
+        UI.avatar(u, 32) + '<span><strong style="display:block;font-size:14px">' + UI.esc(u.name) + (u.id === me.id ? ' · đang dùng' : '') + '</strong>' +
+        '<span class="small muted">' + sub + '</span></span>' +
+        '<span class="small mono">' + (u.role === 'author' ? UI.money(Store.available(u.id)) : u.role === 'reader' ? UI.money(Store.wallet(u.id)) : '') + '</span></button>';
+    }).join('');
+    const m = UI.modal({
+      title: 'Đổi tài khoản demo',
+      body: '<p class="small muted" style="margin-top:0">Bản demo cho phép vào thẳng từng vai trò để xem cùng một dữ liệu từ ba góc nhìn.</p>' + rows,
+      footer: '<button class="btn" data-close>Đóng</button>'
+    });
+    m.root.querySelectorAll('[data-user]').forEach((b) => b.addEventListener('click', () => {
+      Store.setUser(b.dataset.user);
+      m.close();
+      const u = Store.currentUser();
+      location.hash = u.role === 'admin' ? '#/quan-tri' : u.role === 'author' ? '#/studio' : '#/';
+      Router.render();
+    }));
+  };
+
+  UI.notificationsModal = function () {
+    const me = Store.currentUser();
+    const list = Store.db.notifications.filter((n) => n.userId === me.id);
+    const m = UI.modal({
+      title: 'Thông báo',
+      body: list.length ? list.map((n) =>
+        '<a href="' + n.href + '" data-close style="display:block;padding:12px 0;border-bottom:1px solid var(--line)">' +
+        '<div style="font-size:13.5px">' + UI.esc(n.text) + '</div><div class="small muted" style="margin-top:2px">' + UI.esc(n.at) + '</div></a>').join('')
+        : '<div class="empty">Chưa có thông báo. Theo dõi tác giả để nhận tin chương mới.</div>',
+      footer: '<button class="btn" data-close>Đóng</button>'
+    });
+    m.root.querySelectorAll('a[data-close]').forEach((a) => a.addEventListener('click', () => m.close()));
+  };
+
+  window.UI = UI;
+})();
+
+</script>
+<script>
+(function () {
+  const V = (window.Views = window.Views || {});
+
+  function heroStory() {
+    return Store.stories().find((s) => s.featured) || Store.stories()[0];
+  }
+
+  V.home = function () {
+    const stories = Store.stories();
+    const featured = heroStory();
+    const author = Store.author(featured.authorId);
+    const trending = stories.filter((s) => s.featured).slice(0, 4);
+    const updated = stories.slice().sort((a, b) => Date.parse(b.updated) - Date.parse(a.updated)).slice(0, 6);
+    const authors = Store.db.authors.filter((a) => a.featured);
+    const genres = [...new Set(stories.map((s) => s.genre))];
+    const totalReads = stories.reduce((s, x) => s + x.reads, 0);
+
+    const genresHtml = genres.map((g) =>
+      '<a class="chip" href="#/tim-kiem?q=' + encodeURIComponent(g) + '">' + UI.esc(g) + '</a>').join('');
+
+    const html = UI.shell('home',
+      '<div class="wrap hero"><div class="hero__grid">' +
+        '<div>' +
+          '<div class="eyebrow">Nền tảng đọc truyện của tác giả Việt</div>' +
+          '<h1 class="display">Chuyện hay,<br>đến thẳng từ người viết.</h1>' +
+          '<p class="hero__lede">Đọc miễn phí những chương đầu, mở khoá phần còn lại bằng một cú nhấn. ' +
+            'Tác giả nhận ' + Math.round(Store.db.config.authorShare * 100) + '% mỗi giao dịch, thấy từng đồng trong sổ cái minh bạch.</p>' +
+          '<div class="hero__meta">' +
+            '<div><strong>' + UI.compact(totalReads) + '</strong>lượt đọc</div>' +
+            '<div><strong>' + Store.db.authors.length + '</strong>tác giả đang viết</div>' +
+            '<div><strong>' + Math.round(Store.db.config.authorShare * 100) + '%</strong>doanh thu về tác giả</div>' +
+          '</div>' +
+          '<div class="hero__actions">' +
+            '<a class="btn btn--primary" href="#/truyen/' + featured.slug + '">Đọc “' + UI.esc(featured.title) + '”</a>' +
+            '<a class="btn" href="#/tim-kiem?q=">Khám phá thư viện</a>' +
+          '</div>' +
+        '</div>' +
+        '<div class="hero__art">' +
+          '<a href="#/truyen/' + featured.slug + '">' + UI.cover(featured, 'cover--hero') + '</a>' +
+          '<div style="position:absolute;left:-8px;bottom:22px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 14px;box-shadow:var(--shadow)">' +
+            '<div class="eyebrow">Đang thịnh hành</div>' +
+            '<div style="font-size:13px;font-weight:600;margin-top:2px">' + UI.esc(author.penName) + ' · ' + UI.compact(featured.reads) + ' lượt đọc</div>' +
+          '</div>' +
+        '</div>' +
+      '</div></div>' +
+
+      '<div class="wrap" style="padding-bottom:8px"><div class="row-gap">' +
+        '<span class="eyebrow" style="margin-right:6px">Thể loại</span>' + genresHtml +
+      '</div></div>' +
+
+      '<section class="wrap section">' +
+        '<div class="section-head"><div><h2 class="section-title">Đang thịnh hành</h2>' +
+          '<p>Những truyện được đọc nhiều nhất tuần này, cập nhật mỗi giờ.</p></div>' +
+          '<a class="btn btn--ghost btn--sm" href="#/tim-kiem?q=">Xem tất cả' + UI.icon('arrow') + '</a></div>' +
+        '<div class="grid-stories">' + trending.map(UI.storyCard).join('') + '</div>' +
+      '</section>' +
+
+      '<section class="wrap section">' +
+        '<div class="section-head"><div><h2 class="section-title">Vừa cập nhật</h2>' +
+          '<p>Chương mới nhất từ các tác giả bạn có thể theo dõi.</p></div></div>' +
+        '<div class="list-updates">' + updated.map((s) => {
+          const last = Store.chapters(s.id).filter((c) => c.status === 'published').slice(-1)[0];
+          return '<a class="update-row" href="#/truyen/' + s.slug + '">' + UI.cover(s, '') +
+            '<div class="update-row__body"><div class="update-row__title">' + UI.esc(s.title) + '</div>' +
+            '<div class="update-row__meta">' + UI.esc(Store.author(s.authorId).penName) + ' · Ch.' + (last ? last.index + ' “' + last.title + '”' : 'đang cập nhật') + '</div></div>' +
+            '<span class="small muted mono">' + UI.date(s.updated) + '</span></a>';
+        }).join('') + '</div>' +
+      '</section>' +
+
+      '<section class="wrap section">' +
+        '<div class="section-head"><div><h2 class="section-title">Tác giả nổi bật</h2>' +
+          '<p>Người viết đang được đọc nhiều, và giữ phần lớn doanh thu từ truyện của mình.</p></div></div>' +
+        '<div class="grid-stories" style="grid-template-columns:repeat(3,minmax(0,1fr))">' + authors.map((a) => {
+          const u = Store.user(a.userId);
+          return '<div class="author-card">' + UI.avatar(u, 44) +
+            '<div class="author-card__body"><div class="author-card__name">' + UI.esc(a.penName) + '</div>' +
+            '<div class="small muted">' + UI.compact(a.followers) + ' người theo dõi · ' + Store.storiesByAuthor(a.userId).length + ' truyện</div>' +
+            '<div class="small" style="margin-top:6px;color:var(--ink-2)">' + UI.esc(a.bio) + '</div></div></div>';
+        }).join('') + '</div>' +
+      '</section>' +
+
+      '<section class="wrap" style="padding:14px 0 40px"><div class="panel" style="padding:32px;display:grid;grid-template-columns:1.3fr .7fr;gap:24px;align-items:center;background:linear-gradient(135deg,#241d16,#171310);border-color:#2b2118;color:#f4ecdf">' +
+        '<div><div class="eyebrow" style="color:#b7a691">Dành cho người viết</div>' +
+          '<h2 class="display" style="font-size:32px;margin:10px 0 8px;color:#fbf6ec">Bạn viết. Bạn giữ ' + Math.round(Store.db.config.authorShare * 100) + '%.</h2>' +
+          '<p style="margin:0;color:#c9b9a6;max-width:52ch">Đăng truyện, hẹn giờ ra chương, đặt giá từng chương hoặc mở hội viên. Số dư đang giữ, khả dụng và từng lệnh rút đều hiện rõ trong Studio.</p></div>' +
+        '<div style="display:flex;justify-content:flex-end"><a class="btn" href="#/studio" style="background:#f6efe3;border-color:#f6efe3;color:#1a1613">Mở Studio tác giả' + UI.icon('arrow') + '</a></div>' +
+      '</div></section>');
+
+    return { html };
+  };
+
+  V.search = function (params) {
+    const q = params.get('q') || '';
+    const results = q ? Store.search(q) : Store.stories();
+    const html = UI.shell('home',
+      '<div class="wrap" style="padding:38px 0 10px">' +
+        '<div class="eyebrow">Thư viện</div>' +
+        '<h1 class="display" style="font-size:38px;margin:8px 0 6px">' + (q ? 'Kết quả cho “' + UI.esc(q) + '”' : 'Tất cả truyện') + '</h1>' +
+        '<p class="muted small">' + results.length + ' truyện · tìm theo tên, tác giả, thể loại hoặc tag</p>' +
+      '</div>' +
+      '<section class="wrap section" style="padding-top:22px">' +
+        (results.length ? '<div class="grid-stories">' + results.map(UI.storyCard).join('') + '</div>'
+          : '<div class="empty">Không tìm thấy truyện nào khớp “' + UI.esc(q) + '”. Thử “trinh thám”, “lãng mạn” hoặc tên tác giả.</div>') +
+      '</section>');
+    return { html };
+  };
+
+  V.library = function () {
+    const me = Store.currentUser();
+    const marks = Store.bookmarks();
+    const following = Store.db.follows.filter((f) => f.userId === me.id).map((f) => Store.author(f.authorId)).filter(Boolean);
+    const memberships = Store.db.memberships.filter((m) => m.userId === me.id && Date.parse(m.expiresAt) > Date.now());
+
+    const rows = marks.map(({ story, p }) => {
+      const ch = Store.chapter(p.chapterId);
+      return '<a class="update-row" href="#/doc/' + story.slug + '/' + (ch ? ch.index : 1) + '">' + UI.cover(story, '') +
+        '<div class="update-row__body"><div class="update-row__title">' + UI.esc(story.title) + '</div>' +
+        '<div class="update-row__meta">Đang đọc chương ' + (ch ? ch.index : 1) + ' · ' + Math.round((p.ratio || 0) * 100) + '%</div></div>' +
+        '<span class="btn btn--sm">Đọc tiếp</span></a>';
+    }).join('');
+
+    const html = UI.shell('library',
+      '<div class="wrap" style="padding:38px 0 10px"><div class="spread" style="align-items:flex-end">' +
+        '<div><div class="eyebrow">Tủ sách của ' + UI.esc(me.name) + '</div>' +
+        '<h1 class="display" style="font-size:38px;margin:8px 0 6px">Đọc tiếp từ chỗ đã dừng</h1>' +
+        '<p class="muted small">Tiến độ được lưu theo tài khoản, mở trên thiết bị khác vẫn đúng chỗ.</p></div>' +
+        '<div class="row-gap"><span class="chip mono">Ví: ' + UI.money(Store.wallet(me.id)) + '</span>' +
+        '<button class="btn btn--primary btn--sm" data-action="topup">Nạp tiền</button></div>' +
+      '</div></div>' +
+      '<section class="wrap" style="padding:24px 0 10px">' +
+        '<div class="panel"><div class="panel__head"><h3>Đang đọc</h3><span class="small muted">' + marks.length + ' truyện</span></div>' +
+        '<div class="panel__body">' + (rows || '<div class="empty">Chưa có truyện nào. Mở một chương để tiến độ xuất hiện ở đây.</div>') + '</div></div>' +
+      '</section>' +
+      '<section class="wrap section" style="padding-top:18px"><div class="grid-stories" style="grid-template-columns:1fr 1fr;gap:20px">' +
+        '<div class="panel"><div class="panel__head"><h3>Tác giả đang theo dõi</h3></div><div class="panel__body">' +
+          (following.length ? following.map((a) => {
+            const u = Store.user(a.userId);
+            return '<div class="row-gap" style="padding:10px 0;border-bottom:1px solid var(--line)">' + UI.avatar(u, 34) +
+              '<div style="flex:1"><strong style="font-size:14px">' + UI.esc(a.penName) + '</strong>' +
+              '<div class="small muted">' + UI.compact(a.followers) + ' người theo dõi</div></div>' +
+              '<button class="btn btn--sm" data-action="unfollow" data-id="' + a.userId + '">Bỏ theo dõi</button></div>';
+          }).join('') : '<div class="empty">Bạn chưa theo dõi tác giả nào.</div>') +
+        '</div></div>' +
+        '<div class="panel"><div class="panel__head"><h3>Hội viên tác giả</h3></div><div class="panel__body">' +
+          (memberships.length ? memberships.map((m) => {
+            const a = Store.author(m.authorId);
+            return '<div class="row-gap" style="padding:10px 0;border-bottom:1px solid var(--line)">' + UI.avatar(Store.user(a.userId), 34) +
+              '<div style="flex:1"><strong style="font-size:14px">' + UI.esc(a.penName) + '</strong>' +
+              '<div class="small muted">Còn hiệu lực đến ' + UI.date(m.expiresAt) + '</div></div><span class="badge badge--live">Đang hoạt động</span></div>';
+          }).join('') : '<div class="empty">Chưa có gói hội viên. Mở trang một tác giả để đăng ký đọc sớm.</div>') +
+        '</div></div>' +
+      '</div></section>');
+
+    return { html };
+  };
+})();
+
+</script>
+<script>
+(function () {
+  const V = (window.Views = window.Views || {});
+
+  V.comments = function (key, title) {
+    const me = Store.currentUser();
+    const items = Store.commentsFor(key);
+    const roots = items.filter((c) => !c.parentId);
+    const row = (c, isReply) => {
+      const u = Store.user(c.userId) || { name: 'Ẩn danh', hue: '#888' };
+      const liked = (c.likedBy || []).includes(me.id);
+      return '<div class="comment ' + (isReply ? 'comment--reply' : '') + '">' + UI.avatar(u, 32) +
+        '<div class="comment__body"><div class="comment__head"><span class="comment__name">' + UI.esc(u.name) + '</span><span>' + UI.esc(c.at || '') + '</span></div>' +
+        '<div class="comment__text">' + UI.esc(c.body) + '</div>' +
+        '<div class="comment__actions"><button data-action="like-comment" data-id="' + c.id + '">' + (liked ? '♥' : '♡') + ' ' + c.likes + '</button>' +
+        '<button data-action="reply-comment" data-id="' + c.id + '">Trả lời</button></div></div></div>';
+    };
+    return '<div class="reader-comments"><h3>' + UI.esc(title || 'Bình luận') + ' <span class="muted" style="font-size:13px;font-family:var(--font-ui)">' + items.length + '</span></h3>' +
+      '<form class="comment-form" data-form="comment" data-key="' + key + '">' +
+        UI.avatar(me, 32) +
+        '<input name="body" placeholder="Chia sẻ cảm nhận của bạn…" maxlength="2000" autocomplete="off">' +
+        '<button class="btn btn--sm btn--primary" type="submit">Gửi</button>' +
+      '</form>' +
+      (roots.length ? roots.map((c) => row(c, false) + items.filter((r) => r.parentId === c.id).map((r) => row(r, true)).join('')).join('')
+        : '<div class="empty" style="padding:24px 0">Chưa có bình luận. Hãy là người đầu tiên.</div>') +
+      '</div>';
+  };
+
+  V.story = function (slug) {
+    const story = Store.story(slug);
+    if (!story) return { html: UI.shell('home', '<div class="wrap empty">Không tìm thấy truyện.</div>') };
+    const author = Store.author(story.authorId);
+    const authorUser = Store.user(story.authorId);
+    const chapters = Store.chapters(story.id);
+    const me = Store.currentUser();
+    const isOwner = me.id === story.authorId;
+    const progress = Store.progress(story.id);
+    const progressChapter = progress ? Store.chapter(progress.chapterId) : null;
+    const first = chapters[0];
+    const following = Store.isFollowing(story.authorId);
+    const member = Store.hasMembership(story.authorId);
+    const visible = chapters.filter((c) => c.status === 'published' || isOwner);
+    const freeCount = chapters.filter((c) => c.price === 0).length;
+
+    const chaptersHtml = visible.map((c) => {
+      const can = Store.canRead(c);
+      const badge = c.status !== 'published'
+        ? '<span class="badge badge--draft">Hẹn giờ</span>'
+        : c.price === 0 ? '<span class="badge badge--free">Miễn phí</span>'
+          : can.ok ? '<span class="badge badge--free">Đã mở</span>'
+            : '<span class="badge badge--lock">' + UI.icon('lock') + ' ' + UI.money(c.price) + '</span>';
+      return '<a class="chapter-row" href="#/doc/' + story.slug + '/' + c.index + '">' +
+        '<span class="chapter-row__no">Ch. ' + c.index + '</span>' +
+        '<span class="chapter-row__title">' + UI.esc(c.title) + '</span>' + badge +
+        '<span class="chapter-row__date small muted">' + (c.status === 'published' ? UI.date(c.publishedAt) : 'chưa đăng') + '</span></a>';
+    }).join('');
+
+    const storyComments = V.comments('s:' + story.id, 'Bình luận về truyện');
+
+    const html = UI.shell('home',
+      '<div class="wrap story-hero">' +
+        UI.cover(story, 'cover--card') +
+        '<div>' +
+          '<div class="row-gap"><span class="eyebrow">' + UI.esc(story.genre) + '</span>' +
+            '<span class="badge ' + (story.status === 'completed' ? 'badge--live' : 'badge--free') + '">' + (story.status === 'completed' ? 'Hoàn thành' : 'Đang ra') + '</span>' +
+            (member ? '<span class="badge badge--live">Hội viên</span>' : '') +
+            (story.visibility === 'hidden' ? '<span class="badge badge--draft">Đang bị ẩn</span>' : '') + '</div>' +
+          '<h1>' + UI.esc(story.title) + '</h1>' +
+          '<div class="row-gap" style="margin-bottom:4px">' + UI.avatar(authorUser, 28) +
+            '<a href="#/tim-kiem?q=' + encodeURIComponent(author.penName) + '" style="font-weight:600;font-size:14px">' + UI.esc(author.penName) + '</a>' +
+            '<span class="small muted">' + UI.compact(author.followers) + ' người theo dõi</span>' +
+            '<button class="btn btn--sm ' + (following ? '' : 'btn--primary') + '" data-action="follow" data-id="' + story.authorId + '">' + (following ? 'Đang theo dõi' : 'Theo dõi') + '</button>' +
+          '</div>' +
+          '<div class="story-stats">' +
+            '<div><strong>' + visible.length + '</strong>chương</div>' +
+            '<div><strong>' + UI.compact(story.reads) + '</strong>lượt đọc</div>' +
+            '<div><strong>' + story.rating.toFixed(1) + ' ★</strong>' + story.ratingCount + ' đánh giá</div>' +
+            '<div><strong>' + freeCount + '</strong>chương miễn phí</div>' +
+          '</div>' +
+          '<div class="story-actions">' +
+            '<a class="btn btn--primary" href="#/doc/' + story.slug + '/' + (progressChapter ? progressChapter.index : (first ? first.index : 1)) + '">' +
+              (progress && progressChapter ? 'Đọc tiếp chương ' + progressChapter.index : 'Đọc từ chương 1') + '</a>' +
+            '<button class="btn" data-action="tip" data-id="' + story.authorId + '" data-story="' + story.id + '">Ủng hộ tác giả</button>' +
+            '<button class="btn" data-action="membership" data-id="' + story.authorId + '">Hội viên</button>' +
+            '<button class="btn btn--ghost" data-action="report" data-id="' + story.id + '">Báo cáo vi phạm</button>' +
+          '</div>' +
+          '<p class="synopsis" style="margin-top:22px">' + UI.esc(story.synopsis) + '</p>' +
+          '<div class="row-gap" style="margin-top:14px">' + story.tags.map((t) => '<span class="tag">' + UI.esc(t) + '</span>').join('') + '</div>' +
+        '</div>' +
+      '</div>' +
+
+      '<div class="wrap" style="display:grid;grid-template-columns:1.6fr .9fr;gap:26px;padding-bottom:46px;align-items:start">' +
+        '<div class="panel"><div class="panel__head"><h3>Mục lục</h3>' +
+          '<span class="small muted">' + freeCount + ' chương miễn phí · từ chương ' + (freeCount + 1) + ' mở khoá ' + UI.money(story.price) + '</span></div>' +
+          '<div class="panel__body">' + (chaptersHtml || '<div class="empty">Tác giả chưa đăng chương nào.</div>') + '</div></div>' +
+        '<div class="stack">' +
+          '<div class="panel"><div class="panel__head"><h3>Về tác giả</h3></div><div class="panel__body">' +
+            '<div class="row-gap" style="margin-bottom:10px">' + UI.avatar(authorUser, 42) +
+            '<div><strong>' + UI.esc(author.penName) + '</strong>' +
+            '<div class="small muted">' + (author.kyc === 'approved' ? 'Đã xác minh danh tính' : 'Chưa xác minh KYC') + '</div></div></div>' +
+            '<p class="small" style="margin:0;color:var(--ink-2)">' + UI.esc(author.bio) + '</p></div></div>' +
+          '<div class="panel" style="padding:20px">' +
+            '<div class="eyebrow">Hội viên tác giả</div>' +
+            '<div class="display" style="font-size:24px;margin:6px 0 4px">49.000đ <span style="font-size:13px;font-family:var(--font-ui);font-weight:400;color:var(--muted)">/ 30 ngày</span></div>' +
+            '<p class="small muted" style="margin:0 0 12px">Đọc sớm và mở toàn bộ chương trả phí của ' + UI.esc(author.penName) + '.</p>' +
+            '<button class="btn btn--primary btn--wide" data-action="membership" data-id="' + story.authorId + '">' + (member ? 'Gia hạn hội viên' : 'Đăng ký hội viên') + '</button>' +
+          '</div>' +
+          '<div class="pill-note"><p style="margin:0">Phát hiện nội dung sao chép? Báo cáo giúp tác giả được bảo vệ và tiền của truyện bị tạm giữ cho tới khi xử lý.</p></div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="wrap wrap--narrow" style="padding-bottom:40px">' + storyComments + '</div>');
+
+    return { html };
+  };
+})();
+
+</script>
+<script>
+(function () {
+  const V = (window.Views = window.Views || {});
+
+  const THEMES = [
+    { id: 'light', label: 'Sáng', bg: '#f7f2e8', cls: '' },
+    { id: 'sepia', label: 'Vàng', bg: '#efe2c9', cls: 'reader--sepia' },
+    { id: 'dark', label: 'Tối', bg: '#14110f', cls: 'reader--dark' },
+    { id: 'night', label: 'Đêm', bg: '#0b0a09', cls: 'reader--night' }
+  ];
+
+  function hash(s) {
+    let h = 2166136261;
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return h >>> 0;
+  }
+
+  function watermark(token, seed) {
+    let n = 0;
+    const out = [];
+    let r = hash(seed);
+    for (let i = 0; i < 14; i++) {
+      r = (r * 1664525 + 1013904223) >>> 0;
+      const top = (r % 97) + 1;
+      const left = ((r >> 7) % 78) + 2;
+      out.push('<span style="top:' + top + '%;left:' + left + '%">' + UI.esc(token) + '</span>');
+      n++;
+    }
+    return '<div class="watermark" aria-hidden="true">' + out.join('') + '</div>';
+  }
+
+  V.reader = function (slug, chapterIndex) {
+    const story = Store.story(slug);
+    if (!story) return { html: UI.shell('home', '<div class="wrap empty">Không tìm thấy truyện.</div>') };
+    const chapters = Store.chapters(story.id).filter((c) => c.status === 'published' || c.status === 'scheduled');
+    const chapter = chapters.find((c) => c.index === Number(chapterIndex)) || chapters[0];
+    if (!chapter) return { html: UI.shell('home', '<div class="wrap empty">Truyện chưa có chương.</div>') };
+
+    const settings = Store.settings();
+    const can = Store.canRead(chapter);
+    const me = Store.currentUser();
+    const storyAuthor = Store.author(story.authorId);
+    const idx = chapters.indexOf(chapter);
+    const prev = chapters[idx - 1];
+    const next = chapters[idx + 1];
+    const theme = THEMES.find((t) => t.id === settings.theme) || THEMES[0];
+    const token = (me.handle || me.name).replace(/\s+/g, '') + ' · ' + Store.db.session.sessionId.slice(-6);
+
+    const prose = (chapter.body || []).map((p, i) =>
+      '<p class="' + (i === 0 ? 'opening' : '') + '">' + UI.esc(p) + '</p>').join('');
+
+    const lockedBody = '<div class="prose" style="filter:blur(4px);opacity:.55;pointer-events:none">' +
+      '<p>' + UI.esc((chapter.body && chapter.body[0] ? chapter.body[0] : '') + ' ' + ((chapter.body && chapter.body[1]) || '') + ' ' + (chapter.body && chapter.body[2] ? chapter.body[2].slice(0, 160) : '')) + '</p></div>';
+
+    const contentHtml = can.ok
+      ? '<div class="prose" id="prose">' + prose + '</div>' + watermark(token, chapter.id) +
+        '<div class="tipbar"><p>Bạn đang đọc bản hợp lệ của chương này. Nếu thấy hay, ủng hộ ' + UI.esc(storyAuthor.penName) + ' một ly cà phê?</p>' +
+        '<button class="btn btn--sm" data-action="tip" data-id="' + story.authorId + '" data-story="' + story.id + '">Ủng hộ</button></div>'
+      : '<div class="lockwall">' +
+          '<div class="lockwall__blur">' + lockedBody + '</div><div class="lockwall__fade"></div>' +
+          '<div class="lockwall__body">' +
+            '<span class="badge badge--lock">' + UI.icon('lock') + ' Chương trả phí</span>' +
+            '<h3>' + (can.reason === 'scheduled' ? 'Chương này chưa mở' : 'Mở khoá để đọc tiếp') + '</h3>' +
+            '<p>' + (can.reason === 'scheduled'
+              ? 'Tác giả đã hẹn giờ đăng chương này. Bạn sẽ nhận thông báo khi chương mở.'
+              : 'Chương ' + chapter.index + ' thuộc phần trả phí. Một lần mở khoá, đọc lại mãi mãi trên mọi thiết bị.') + '</p>' +
+            (can.reason === 'scheduled' ? '' :
+              '<div class="lockwall__price">' + UI.money(chapter.price) + '</div>' +
+              '<div class="lockwall__foot" style="margin-top:0;margin-bottom:16px">Ví của bạn: ' + UI.money(Store.wallet(me.id)) + '</div>' +
+              '<div class="lockwall__actions">' +
+                '<button class="btn btn--primary" data-action="unlock" data-id="' + chapter.id + '">Mở khoá chương</button>' +
+                '<button class="btn" data-action="topup">Nạp thêm tiền</button>' +
+                '<button class="btn btn--ghost" data-action="membership" data-id="' + story.authorId + '">Hội viên ' + UI.money(49000) + '/tháng</button>' +
+              '</div>') +
+            '<div class="lockwall__foot">Tác giả nhận ' + Math.round(Store.db.config.authorShare * 100) + '% · nền tảng ' + Math.round((1 - Store.db.config.authorShare) * 100) + '% · tiền được giữ ' + Store.db.config.holdingDays + ' ngày để xử lý khiếu nại</div>' +
+          '</div></div>';
+
+    const themesHtml = THEMES.map((t) =>
+      '<button data-theme="' + t.id + '" class="' + (settings.theme === t.id ? 'is-on' : '') + '" style="background:' + t.bg + '" title="' + t.label + '"></button>').join('');
+
+    const html =
+      '<div class="reader ' + theme.cls + '" id="reader">' +
+        '<div class="reader__top"><div class="wrap reader__top-inner">' +
+          '<a class="reader__back" href="#/truyen/' + story.slug + '">' + UI.icon('back') + ' Mục lục</a>' +
+          '<div class="reader__title">' + UI.esc(story.title) + ' <span>· Ch. ' + chapter.index + '</span></div>' +
+          '<div class="reader__tools">' +
+            '<button class="reader__tool" data-action="reader-settings" aria-label="Tuỳ chỉnh đọc">' + UI.icon('settings') + '</button>' +
+            '<button class="reader__tool" data-action="report" data-id="' + story.id + '" aria-label="Báo cáo">' + UI.icon('book') + '</button>' +
+          '</div>' +
+        '</div><div class="reader__progress"><span></span></div></div>' +
+
+        '<div class="reader__body"><div class="reader__col">' +
+          '<div class="reader__chapter-head">' +
+            '<div class="reader__chapter-kicker">' + UI.esc(story.genre) + ' · Chương ' + chapter.index + '</div>' +
+            '<h1 class="reader__chapter-title">' + UI.esc(chapter.title) + '</h1>' +
+            '<div class="reader__chapter-sub">' + UI.esc(storyAuthor.penName) + ' · ' + (chapter.publishedAt ? UI.date(chapter.publishedAt) : 'hẹn giờ') + ' · ' + (chapter.body ? chapter.body.join(' ').split(/\s+/).length : 0) + ' chữ</div>' +
+          '</div>' +
+          contentHtml +
+          '<div class="reader__foot">' +
+            (prev ? '<a class="reader__nav-btn" href="#/doc/' + story.slug + '/' + prev.index + '"><small>Chương trước</small><strong>' + UI.esc(prev.title) + '</strong></a>' : '<div style="flex:1"></div>') +
+            (next ? '<a class="reader__nav-btn reader__nav-btn--next" href="#/doc/' + story.slug + '/' + next.index + '"><small>Chương tiếp</small><strong>' + UI.esc(next.title) + '</strong></a>' : '<div style="flex:1"></div>') +
+          '</div>' +
+          V.comments(chapter.id, 'Bình luận chương') +
+        '</div></div>' +
+      '</div>';
+
+    return {
+      html,
+      title: chapter.title + ' — ' + story.title,
+      mount(root) {
+        const self = this;
+        const readerEl = root.querySelector('.reader');
+        const bar = root.querySelector('.reader__progress span');
+        const apply = () => {
+          const s = Store.settings();
+          const th = THEMES.find((t) => t.id === s.theme) || THEMES[0];
+          readerEl.className = 'reader ' + th.cls;
+          readerEl.style.setProperty('--r-size', s.fontSize + 'px');
+          readerEl.style.setProperty('--r-lh', s.lineHeight);
+          readerEl.style.setProperty('--r-measure', s.measure + 'ch');
+          const proseEl = root.querySelector('#prose');
+          if (proseEl) proseEl.style.textAlign = s.justify ? 'justify' : 'left';
+        };
+
+        const holder = document.createElement('div');
+        holder.innerHTML = self.settingsPanel();
+        const panel = holder.firstElementChild;
+        panel.style.display = 'none';
+        readerEl.appendChild(panel);
+
+        const rebuild = () => {
+          const tmp = document.createElement('div');
+          tmp.innerHTML = self.settingsPanel();
+          panel.innerHTML = tmp.firstElementChild.innerHTML;
+        };
+        const toggleSettings = () => {
+          panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+        };
+        readerEl.addEventListener('toggle-settings', toggleSettings);
+
+        panel.addEventListener('click', (e) => {
+          const b = e.target.closest('button');
+          if (!b) return;
+          const s = Store.settings();
+          if (b.dataset.size) {
+            s.fontSize = Math.min(26, Math.max(16, s.fontSize + Number(b.dataset.size) * 1));
+          } else if (b.dataset.lh) {
+            s.lineHeight = Number(b.dataset.lh);
+          } else if (b.dataset.measure) {
+            s.measure = Number(b.dataset.measure);
+          } else if (b.dataset.theme) {
+            s.theme = b.dataset.theme;
+          } else if (b.hasAttribute('data-justify')) {
+            s.justify = !s.justify;
+          } else {
+            return;
+          }
+          Store.saveSettings(s);
+          apply();
+          rebuild();
+        });
+
+        const saved = Store.progress(story.id);
+        if (saved && saved.chapterId === chapter.id && saved.ratio > 0.02) {
+          requestAnimationFrame(() => {
+            window.scrollTo({ top: saved.ratio * (document.body.scrollHeight - window.innerHeight), behavior: 'auto' });
+          });
+        }
+
+        let lastSave = 0;
+        const onScroll = () => {
+          const max = document.body.scrollHeight - window.innerHeight;
+          const ratio = max > 0 ? Math.min(1, window.scrollY / max) : 0;
+          if (bar) bar.style.width = (ratio * 100).toFixed(1) + '%';
+          const t = Date.now();
+          if (t - lastSave > 700) { lastSave = t; Store.saveProgress(story.id, chapter.id, ratio); }
+        };
+        window.addEventListener('scroll', onScroll, { passive: true });
+        onScroll();
+
+        const onKey = (e) => {
+          if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+          if (e.key === 'ArrowLeft' && prev) location.hash = '#/doc/' + story.slug + '/' + prev.index;
+          if (e.key === 'ArrowRight' && next) location.hash = '#/doc/' + story.slug + '/' + next.index;
+        };
+        document.addEventListener('keydown', onKey);
+
+        return () => {
+          window.removeEventListener('scroll', onScroll);
+          document.removeEventListener('keydown', onKey);
+          readerEl.removeEventListener('toggle-settings', toggleSettings);
+          const max = document.body.scrollHeight - window.innerHeight;
+          Store.saveProgress(story.id, chapter.id, max > 0 ? Math.min(1, window.scrollY / max) : 0);
+        };
+      },
+      settingsPanel() {
+        return '<div class="rsettings" id="rsettings">' +
+          '<h4>Tuỳ chỉnh đọc</h4>' +
+          '<div class="rsettings__row"><span>Cỡ chữ</span><div class="rsettings__seg">' +
+            '<button data-size="-1">A−</button><span style="padding:0 6px;font-size:12px;color:var(--r-muted)">' + settings.fontSize + '</span><button data-size="1">A+</button></div></div>' +
+          '<div class="rsettings__row"><span>Giãn dòng</span><div class="rsettings__seg">' +
+            [1.6, 1.85, 2.1].map((v) => '<button data-lh="' + v + '" class="' + (Math.abs(settings.lineHeight - v) < 0.01 ? 'is-on' : '') + '">' + (v === 1.6 ? 'Gọn' : v === 1.85 ? 'Vừa' : 'Rộng') + '</button>').join('') + '</div></div>' +
+          '<div class="rsettings__row"><span>Độ rộng</span><div class="rsettings__seg">' +
+            [52, 66, 78].map((v) => '<button data-measure="' + v + '" class="' + (settings.measure === v ? 'is-on' : '') + '">' + (v === 52 ? 'Hẹp' : v === 66 ? 'Vừa' : 'Rộng') + '</button>').join('') + '</div></div>' +
+          '<div class="rsettings__row"><span>Nền</span><div class="rsettings__themes">' + themesHtml + '</div></div>' +
+          '<div class="rsettings__row" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--r-line)"><span class="small">Canh đều hai bên</span>' +
+            '<button class="chip" data-justify style="height:26px;font-size:11.5px">' + (settings.justify ? 'Đang bật' : 'Đang tắt') + '</button></div>' +
+          '<div class="small" style="color:var(--r-muted);margin-top:12px;line-height:1.5">Tiến độ và tuỳ chỉnh được lưu cho tài khoản này. Nội dung có watermark phiên đọc để truy vết khi bị phát tán.</div>' +
+        '</div>';
+      },
+      applySettings: function () {}
+    };
+  };
+})();
+
+</script>
+<script>
+(function () {
+  const V = (window.Views = window.Views || {});
+
+  function authorContext() {
+    const me = Store.currentUser();
+    const authorId = me.role === 'author' ? me.id : 'a-havu';
+    return { me, authorId, profile: Store.author(authorId) };
+  }
+
+  function storyRevenue(storyId) {
+    return Store.db.ledger.transactions.reduce((sum, t) => {
+      if (t.kind !== 'chapter_unlock') return sum;
+      const ch = Store.chapter(t.ref);
+      if (!ch || ch.storyId !== storyId) return sum;
+      return sum + (-t.entries[0].amount);
+    }, 0);
+  }
+
+  V.studio = function () {
+    const { me, authorId, profile } = authorContext();
+    const stats = Store.stats(authorId);
+    const pending = Store.pending(authorId);
+    const available = Store.available(authorId);
+    const frozen = Store.frozen(authorId);
+    const stories = Store.storiesByAuthor(authorId);
+    const week = stats.series.reduce((s, x) => s + x.amount, 0);
+    const max = Math.max(1, ...stats.series.map((s) => s.amount));
+    const payouts = Store.db.payouts.filter((p) => p.authorId === authorId);
+
+    const chart = stats.series.map((s) =>
+      '<div class="bar-chart__col"><div class="bar-chart__bar" style="height:' + Math.max(3, (s.amount / max) * 100) + '%" title="' + UI.money(s.amount) + '"></div>' +
+      '<div class="bar-chart__label">' + s.label + '</div></div>').join('');
+
+    const rows = stories.map((s) => {
+      const chs = Store.chapters(s.id);
+      return '<tr><td class="title"><a href="#/truyen/' + s.slug + '">' + UI.esc(s.title) + '</a>' +
+        '<div class="small muted">' + UI.esc(s.genre) + ' · ' + ({ ongoing: 'Đang ra', completed: 'Hoàn thành', hiatus: 'Tạm dừng' }[s.status] || s.status) + '</div></td>' +
+        '<td><span class="badge ' + (s.visibility === 'published' ? 'badge--free' : 'badge--draft') + '">' + (s.visibility === 'published' ? 'Đang đăng' : 'Bản nháp') + '</span></td>' +
+        '<td class="num">' + chs.length + '</td>' +
+        '<td class="num">' + UI.compact(s.reads) + '</td>' +
+        '<td class="num">' + UI.money(storyRevenue(s.id)) + '</td>' +
+        '<td style="text-align:right"><a class="btn btn--sm" href="#/studio/truyen/' + s.id + '">Quản lý chương</a></td></tr>';
+    }).join('');
+
+    const payoutRows = payouts.length ? payouts.map((p) =>
+      '<div class="row-gap" style="padding:10px 0;border-bottom:1px solid var(--line)">' +
+      '<div style="flex:1"><strong class="mono">' + UI.money(p.amount) + '</strong>' +
+      '<div class="small muted">' + UI.dateTime(p.at) + ' · ' + (p.status === 'paid' ? 'đã chuyển khoản' : 'chờ duyệt') + '</div></div>' +
+      (p.status === 'paid' ? '<span class="badge badge--free">Hoàn tất</span>'
+        : '<span class="badge badge--lock">Đang xử lý</span>') + '</div>').join('')
+      : '<div class="empty" style="padding:22px 0">Chưa có lệnh rút tiền nào.</div>';
+
+    const canPayout = available >= Store.db.config.minPayout && profile.kyc === 'approved';
+
+    const kycNote = profile.kyc === 'approved'
+      ? '<div class="pill-note pill-note--good">KYC đã xác minh · tài khoản nhận tiền ' + UI.esc(profile.bank) + '</div>'
+      : '<div class="pill-note">Chưa xác minh KYC. Bạn vẫn theo dõi doanh thu được, nhưng cần xác minh danh tính và tài khoản ngân hàng chính chủ trước khi rút tiền.</div>';
+
+    const html = UI.shell('studio',
+      '<div class="wrap" style="padding:34px 0 10px"><div class="spread" style="align-items:flex-end">' +
+        '<div><div class="eyebrow">Studio tác giả</div>' +
+          '<h1 class="display" style="font-size:36px;margin:8px 0 6px">' + UI.esc(profile.penName) + '</h1>' +
+          '<p class="muted small" style="margin:0">Doanh thu cập nhật theo từng giao dịch, không phải số ước tính cuối tháng.</p></div>' +
+        '<div class="row-gap"><button class="btn" data-action="new-story">Tạo truyện mới</button>' +
+        '<a class="btn btn--ghost" href="#/so-cai">Xem sổ cái</a></div>' +
+      '</div></div>' +
+
+      '<section class="wrap" style="padding:20px 0 0"><div class="kpi-row">' +
+        '<div class="kpi"><div class="kpi__label">Đang giữ</div><div class="kpi__value mono">' + UI.money(pending) + '</div>' +
+          '<div class="kpi__foot">Giữ ' + Store.db.config.holdingDays + ' ngày để xử lý khiếu nại</div></div>' +
+        '<div class="kpi kpi--accent"><div class="kpi__label">Khả dụng</div><div class="kpi__value mono">' + UI.money(available) + '</div>' +
+          '<div class="kpi__foot">Rút tối thiểu ' + UI.money(Store.db.config.minPayout) + '</div></div>' +
+        '<div class="kpi"><div class="kpi__label">7 ngày gần nhất</div><div class="kpi__value mono">' + UI.money(week) + '</div>' +
+          '<div class="kpi__foot">' + stats.unlocks + ' lượt mở khoá · ' + stats.chapters + ' chương</div></div>' +
+        '<div class="kpi"><div class="kpi__label">Ủng hộ nhận được</div><div class="kpi__value mono">' + UI.money(stats.tips) + '</div>' +
+          '<div class="kpi__foot">Tác giả nhận ' + Math.round(Store.db.config.tipAuthorShare * 100) + '% mỗi lần ủng hộ</div></div>' +
+      '</div></section>' +
+
+      '<section class="wrap" style="padding:22px 0 0;display:grid;grid-template-columns:1.5fr 1fr;gap:20px;align-items:start">' +
+        '<div class="panel"><div class="panel__head"><h3>Doanh thu 7 ngày</h3><span class="small muted">Sau khi trừ phí nền tảng</span></div>' +
+          '<div class="panel__body"><div class="bar-chart">' + chart + '</div></div></div>' +
+        '<div class="panel"><div class="panel__head"><h3>Rút tiền</h3>' +
+          (frozen ? '<span class="badge badge--lock">Đang đóng băng</span>' : '') + '</div>' +
+          '<div class="panel__body"><div style="padding:4px 0 12px">' + kycNote + '</div>' +
+            '<form data-form="payout"><div class="field"><label>Số tiền rút</label>' +
+              '<input type="number" name="amount" value="' + Math.max(Store.db.config.minPayout, Math.min(available, 200000)) + '" step="10000" min="' + Store.db.config.minPayout + '">' +
+              '<span class="hint">Khả dụng ' + UI.money(available) + ' · tối thiểu ' + UI.money(Store.db.config.minPayout) + '</span></div>' +
+              '<button class="btn btn--primary btn--wide" type="submit"' + (canPayout ? '' : ' disabled') + '>Tạo lệnh rút</button>' +
+              (canPayout ? '' : '<div class="hint" style="margin-top:8px;text-align:center">Cần đạt mức tối thiểu ' + UI.money(Store.db.config.minPayout) + ' và KYC đã xác minh để tạo lệnh.</div>') +
+            '</form>' +
+            '<button class="btn btn--ghost btn--sm btn--wide" data-action="release" style="margin-top:8px">Mô phỏng job giải phóng tiền sau ' + Store.db.config.holdingDays + ' ngày</button>' +
+            '<div class="hr"></div><div class="eyebrow" style="margin-bottom:6px">Lịch sử</div>' + payoutRows +
+          '</div></div>' +
+      '</section>' +
+
+      '<section class="wrap" style="padding:22px 0 46px"><div class="panel">' +
+        '<div class="panel__head"><h3>Truyện của bạn</h3><span class="small muted">' + stories.length + ' truyện</span></div>' +
+        '<div class="panel__body" style="padding-top:0"><table class="table"><thead><tr>' +
+          '<th>Truyện</th><th>Trạng thái</th><th class="num">Chương</th><th class="num">Lượt đọc</th><th class="num">Doanh thu</th><th></th>' +
+        '</tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      '</div></section>');
+
+    return { html };
+  };
+
+  V.studioStory = function (storyId) {
+    const { authorId } = authorContext();
+    const story = Store.story(storyId);
+    if (!story || (story.authorId !== authorId && Store.currentUser().role !== 'admin')) {
+      return { html: UI.shell('studio', '<div class="wrap empty">Không tìm thấy truyện trong Studio.</div>') };
+    }
+    const chapters = Store.chapters(story.id);
+    const rows = chapters.map((c) =>
+      '<tr><td class="num" style="width:60px">' + c.index + '</td>' +
+      '<td class="title">' + UI.esc(c.title) + '</td>' +
+      '<td><span class="badge ' + (c.status === 'published' ? 'badge--free' : c.status === 'scheduled' ? 'badge--live' : 'badge--draft') + '">' +
+        (c.status === 'published' ? 'Đã đăng' : c.status === 'scheduled' ? 'Hẹn giờ' : 'Nháp') + '</span></td>' +
+      '<td class="num">' + (c.price ? UI.money(c.price) : 'Miễn phí') + '</td>' +
+      '<td class="num">' + (c.body ? c.body.join(' ').split(/\s+/).length : 0) + '</td>' +
+      '<td style="text-align:right"><a class="btn btn--sm" href="#/studio/chuong/' + c.id + '">Sửa</a></td></tr>').join('');
+
+    const html = UI.shell('studio',
+      '<div class="wrap" style="padding:34px 0 10px">' +
+        '<a href="#/studio" class="small muted">← Studio</a>' +
+        '<div class="spread" style="margin-top:10px;align-items:flex-end">' +
+          '<div><div class="eyebrow">' + UI.esc(story.genre) + '</div>' +
+            '<h1 class="display" style="font-size:34px;margin:6px 0">' + UI.esc(story.title) + '</h1>' +
+            '<div class="row-gap"><span class="badge ' + (story.visibility === 'published' ? 'badge--free' : 'badge--draft') + '">' + (story.visibility === 'published' ? 'Đang đăng' : 'Bản nháp') + '</span>' +
+            '<span class="small muted">' + UI.compact(story.reads) + ' lượt đọc · ' + UI.money(storyRevenue(story.id)) + ' doanh thu</span></div></div>' +
+          '<div class="row-gap">' +
+            (story.visibility === 'draft' ? '<button class="btn" data-action="publish-story" data-id="' + story.id + '">Đăng truyện</button>' : '') +
+            '<button class="btn btn--primary" data-action="new-chapter" data-id="' + story.id + '">Viết chương mới</button></div>' +
+        '</div>' +
+      '</div>' +
+      '<section class="wrap" style="padding:22px 0 46px"><div class="panel">' +
+        '<div class="panel__head"><h3>Danh sách chương</h3><span class="small muted">' + story.freeCount + ' chương đầu miễn phí</span></div>' +
+        '<div class="panel__body" style="padding-top:0"><table class="table"><thead><tr><th>#</th><th>Tên chương</th><th>Trạng thái</th><th class="num">Giá</th><th class="num">Số chữ</th><th></th></tr></thead>' +
+        '<tbody>' + (rows || '<tr><td colspan="6" class="empty">Chưa có chương. Viết chương đầu tiên.</td></tr>') + '</tbody></table></div>' +
+      '</div></section>');
+    return { html };
+  };
+
+  V.editor = function (chapterId) {
+    const ch = Store.chapter(chapterId);
+    if (!ch) return { html: UI.shell('studio', '<div class="wrap empty">Không tìm thấy chương.</div>') };
+    const story = Store.story(ch.storyId);
+    const words = (ch.body || []).join(' ').split(/\s+/).filter(Boolean).length;
+
+    const html = UI.shell('studio',
+      '<div class="wrap" style="padding:30px 0 60px;max-width:920px">' +
+        '<a href="#/studio/truyen/' + story.id + '" class="small muted">← ' + UI.esc(story.title) + '</a>' +
+        '<div class="spread" style="margin:12px 0 18px">' +
+          '<h1 class="display" style="font-size:30px;margin:0">Soạn chương ' + ch.index + '</h1>' +
+          '<div class="row-gap"><span class="chip mono" id="wordcount">' + words + ' chữ</span>' +
+          '<span class="badge ' + (ch.status === 'published' ? 'badge--free' : 'badge--draft') + '">' + (ch.status === 'published' ? 'Đã đăng' : ch.status === 'scheduled' ? 'Hẹn giờ' : 'Bản nháp') + '</span></div>' +
+        '</div>' +
+        '<div class="panel"><div class="panel__body" style="padding-top:18px">' +
+          '<form data-form="chapter" data-id="' + ch.id + '">' +
+            '<div class="field"><label>Tên chương</label><input name="title" value="' + UI.esc(ch.title) + '" maxlength="300"></div>' +
+            '<div class="field"><label>Nội dung</label>' +
+              '<textarea name="body" id="chapter-body" style="min-height:340px;font-family:var(--font-read);font-size:16px">' + UI.esc((ch.body || []).join('\n\n')) + '</textarea>' +
+              '<span class="hint">Mỗi dòng trống ngăn cách một đoạn. Nội dung thật sẽ được lưu trên object storage và phục vụ qua CDN, không nằm trong bảng chapters.</span></div>' +
+            '<div class="field-row">' +
+              '<div class="field"><label>Giá mở khoá (đồng)</label><input type="number" name="price" step="500" min="0" value="' + ch.price + '">' +
+                '<span class="hint">0 = miễn phí. ' + story.freeCount + ' chương đầu luôn miễn phí.</span></div>' +
+              '<div class="field"><label>Trạng thái</label><select name="status">' +
+                '<option value="draft"' + (ch.status === 'draft' ? ' selected' : '') + '>Bản nháp</option>' +
+                '<option value="scheduled"' + (ch.status === 'scheduled' ? ' selected' : '') + '>Hẹn giờ đăng</option>' +
+                '<option value="published"' + (ch.status === 'published' ? ' selected' : '') + '>Đăng ngay</option>' +
+              '</select></div>' +
+            '</div>' +
+            '<div class="row-gap" style="justify-content:flex-end;margin-top:6px">' +
+              '<a class="btn" href="#/studio/truyen/' + story.id + '">Huỷ</a>' +
+              '<button class="btn btn--primary" type="submit">Lưu chương</button>' +
+            '</div>' +
+          '</form>' +
+        '</div></div>' +
+      '</div>');
+    return { html };
+  };
+})();
+
+</script>
+<script>
+(function () {
+  const V = (window.Views = window.Views || {});
+
+  function accBalance(code, ownerId) {
+    const acc = Store.db.ledger.accounts.find((a) => a.code === code && a.ownerId === (ownerId || null));
+    if (!acc) return 0;
+    return Store.db.ledger.transactions.reduce((sum, tx) =>
+      sum + tx.entries.reduce((s, e) => (e.accountId === acc.id ? s + e.amount : s), 0), 0);
+  }
+
+  function txTotal(tx) {
+    return tx.entries.reduce((s, e) => s + e.amount, 0);
+  }
+
+  V.admin = function () {
+    const me = Store.currentUser();
+    if (me.role !== 'admin') {
+      return { html: UI.shell('home', '<div class="wrap empty" style="padding:100px 0">Trang này dành cho quản trị viên. Chuyển tài khoản để xem.<br><button class="btn" data-action="account" style="margin-top:14px">Đổi tài khoản</button></div>') };
+    }
+    const open = Store.db.reports.filter((r) => r.status === 'open' || r.status === 'reviewing');
+    const hidden = Store.db.stories.filter((s) => s.visibility === 'hidden');
+    const payouts = Store.db.payouts.filter((p) => p.status === 'requested');
+    const platform = accBalance('platform_revenue');
+    const breaks = [
+      { provider: 'VNPay', date: '2026-11-19', kind: 'amount_mismatch', expected: 1250000, actual: 1246500, ref: 'VNP-88123' },
+      { provider: 'MoMo', date: '2026-11-19', kind: 'missing_in_db', expected: 300000, actual: 300000, ref: 'MMO-4471' }
+    ];
+
+    const reportRows = Store.db.reports.map((r) => {
+      const story = Store.story(r.storyId);
+      const closed = r.status === 'upheld' || r.status === 'dismissed';
+      return '<tr><td class="title">' + (story ? UI.esc(story.title) : '—') +
+        '<div class="small muted">' + UI.esc(r.detail) + '</div></td>' +
+        '<td>' + (r.reason === 'copyright' ? 'Bản quyền' : r.reason === 'other' ? 'Khác' : r.reason) + '</td>' +
+        '<td class="small muted">' + UI.esc(r.at) + '</td>' +
+        '<td><span class="badge ' + (r.status === 'open' ? 'badge--lock' : r.status === 'upheld' ? 'badge--draft' : 'badge--free') + '">' +
+          (r.status === 'open' ? 'Chờ xử lý' : r.status === 'upheld' ? 'Đã xử lý' : r.status === 'dismissed' ? 'Bỏ qua' : 'Đang xem') + '</span></td>' +
+        '<td style="text-align:right;white-space:nowrap">' +
+          (closed ? '<span class="small muted">—</span>' :
+            '<button class="btn btn--sm" data-action="report-upheld" data-id="' + r.id + '">Ẩn truyện</button> ' +
+            '<button class="btn btn--sm btn--ghost" data-action="report-dismissed" data-id="' + r.id + '">Bỏ qua</button>') +
+        '</td></tr>';
+    }).join('');
+
+    const payoutRows = payouts.length ? payouts.map((p) => {
+      const a = Store.author(p.authorId);
+      return '<div class="row-gap" style="padding:12px 0;border-bottom:1px solid var(--line)">' +
+        UI.avatar(Store.user(p.authorId), 34) +
+        '<div style="flex:1"><strong style="font-size:14px">' + UI.esc(a.penName) + '</strong>' +
+        '<div class="small muted">' + UI.money(p.amount) + ' · ' + UI.dateTime(p.at) + ' · ' + UI.esc(a.bank || 'chưa có tài khoản') + '</div></div>' +
+        '<button class="btn btn--sm btn--primary" data-action="payout-paid" data-id="' + p.id + '">Duyệt chuyển khoản</button></div>';
+    }).join('') : '<div class="empty" style="padding:18px 0">Không có lệnh rút nào đang chờ.</div>';
+
+    const html = UI.shell('admin',
+      '<div class="wrap" style="padding:34px 0 6px">' +
+        '<div class="eyebrow">Kiểm duyệt & vận hành</div>' +
+        '<h1 class="display" style="font-size:36px;margin:8px 0 6px">Bảng điều khiển</h1>' +
+        '<p class="muted small" style="margin:0">Khiếu nại bản quyền, đối soát thanh toán và cấu hình chia sẻ doanh thu.</p>' +
+      '</div>' +
+      '<section class="wrap" style="padding:20px 0 0"><div class="kpi-row">' +
+        '<div class="kpi"><div class="kpi__label">Báo cáo mở</div><div class="kpi__value">' + open.length + '</div><div class="kpi__foot">Ưu tiên bản quyền</div></div>' +
+        '<div class="kpi"><div class="kpi__label">Truyện đang ẩn</div><div class="kpi__value">' + hidden.length + '</div><div class="kpi__foot">Tiền của tác giả bị giữ</div></div>' +
+        '<div class="kpi"><div class="kpi__label">Lệnh rút chờ</div><div class="kpi__value">' + payouts.length + '</div><div class="kpi__foot">Cần duyệt tay</div></div>' +
+        '<div class="kpi kpi--accent"><div class="kpi__label">Doanh thu nền tảng</div><div class="kpi__value mono">' + UI.money(platform) + '</div><div class="kpi__foot">Sau chia sẻ tác giả</div></div>' +
+      '</div></section>' +
+
+      '<section class="wrap" style="padding:22px 0 0"><div class="panel">' +
+        '<div class="panel__head"><h3>Báo cáo vi phạm</h3><span class="small muted">Ẩn truyện sẽ đóng băng tiền đang giữ của tác giả</span></div>' +
+        '<div class="panel__body" style="padding-top:0"><table class="table"><thead><tr><th>Truyện / nội dung</th><th>Lý do</th><th>Thời điểm</th><th>Trạng thái</th><th></th></tr></thead>' +
+        '<tbody>' + (reportRows || '<tr><td colspan="5" class="empty">Không có báo cáo nào.</td></tr>') + '</tbody></table></div></div>' +
+      '</section>' +
+
+      '<section class="wrap" style="padding:20px 0 0;display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start">' +
+        '<div class="panel"><div class="panel__head"><h3>Đối soát với cổng thanh toán</h3><span class="small muted">19/11/2026</span></div>' +
+          '<div class="panel__body" style="padding-top:0"><table class="table"><thead><tr><th>Cổng</th><th>Loại lệch</th><th class="num">Chênh lệch</th><th>Tham chiếu</th></tr></thead><tbody>' +
+          breaks.map((b) => '<tr><td>' + b.provider + '</td><td>' + (b.kind === 'amount_mismatch' ? 'Sai số tiền' : 'Có ở cổng, thiếu trong DB') + '</td>' +
+            '<td class="num" style="color:var(--accent-dark)">' + UI.money(b.actual - b.expected) + '</td><td class="small muted">' + b.ref + '</td></tr>').join('') +
+          '</tbody></table><p class="small muted" style="margin:12px 0 0">Không tự sửa số dư. Mỗi lệch tạo một bản ghi để người vận hành xử lý và ghi audit.</p></div></div>' +
+        '<div class="panel"><div class="panel__head"><h3>Duyệt lệnh rút</h3></div><div class="panel__body">' + payoutRows + '</div></div>' +
+      '</section>' +
+
+      '<section class="wrap" style="padding:20px 0 46px"><div class="panel">' +
+        '<div class="panel__head"><h3>Cấu hình chia sẻ doanh thu</h3><span class="small muted">Chỉ áp dụng cho giao dịch mới</span></div>' +
+        '<div class="panel__body"><form data-form="config"><div class="field-row" style="grid-template-columns:repeat(4,1fr)">' +
+          '<div class="field"><label>Tác giả nhận (%)</label><input type="number" name="share" min="50" max="100" value="' + Math.round(Store.db.config.authorShare * 100) + '"></div>' +
+          '<div class="field"><label>Giữ tiền (ngày)</label><input type="number" name="holding" min="0" max="60" value="' + Store.db.config.holdingDays + '"></div>' +
+          '<div class="field"><label>Rút tối thiểu (đ)</label><input type="number" name="minPayout" step="10000" value="' + Store.db.config.minPayout + '"></div>' +
+          '<div class="field"><label>Phí cổng (%)</label><input type="number" name="fee" step="0.01" value="' + (Store.db.config.gatewayFee * 100).toFixed(2) + '"></div>' +
+        '</div><div class="row-gap" style="justify-content:flex-end"><button class="btn btn--primary" type="submit">Lưu cấu hình</button></div></form>' +
+        '<div class="pill-note" style="margin-top:6px">Mỗi transaction lưu tỷ lệ chia tại thời điểm phát sinh, nên đổi cấu hình không làm sai lịch sử doanh thu đã ghi.</div>' +
+        '</div></div></section>');
+    return { html };
+  };
+
+  V.ledger = function () {
+    const txs = Store.ledgerTransactions();
+    const revenue = accBalance('platform_revenue');
+    const pending = Store.db.authors.reduce((s, a) => s + Store.pending(a.userId), 0);
+    const available = Store.db.authors.reduce((s, a) => s + Store.available(a.userId), 0);
+    const cashIn = accBalance('cash_in');
+
+    const rows = txs.slice(0, 60).map((tx) => {
+      const total = txTotal(tx);
+      const story = tx.ref && Store.chapter(tx.ref) ? Store.story(Store.chapter(tx.ref).storyId) : null;
+      const entries = tx.entries.map((e) => {
+        const acc = Store.db.ledger.accounts.find((a) => a.id === e.accountId) || {};
+        return '<div class="ledger-entry"><span>' + UI.esc(Store.accountLabel(e.accountId)) + '</span>' +
+          '<span class="amt ' + (e.amount > 0 ? 'amt--pos' : 'amt--neg') + '">' + (e.amount > 0 ? '+' : '') + UI.money(e.amount) + '</span></div>';
+      }).join('');
+      const kindLabel = {
+        topup: 'Nạp tiền', chapter_unlock: 'Mở khoá', tip: 'Ủng hộ', membership: 'Hội viên',
+        payout_request: 'Yêu cầu rút', payout_paid: 'Đã chuyển khoản', release: 'Giải phóng tiền'
+      }[tx.kind] || tx.kind;
+      return '<details class="ledger-tx"><summary class="ledger-tx__head">' +
+        '<span class="ledger-tx__kind">' + UI.esc(kindLabel) + '</span>' +
+        '<span>' + UI.esc(tx.memo || '—') + '</span>' +
+        '<span class="small muted hide-sm">' + UI.dateTime(tx.at) + '</span>' +
+        '<span class="mono small" style="text-align:right;color:' + (total === 0 ? 'var(--ok)' : 'var(--accent-dark)') + '">Σ ' + total + '</span>' +
+        '<span class="small muted">›</span></summary>' +
+        '<div class="ledger-entries">' + entries +
+        '<div class="ledger-entry" style="border-top:1px solid var(--line);margin-top:4px;padding-top:8px"><span class="small muted">Tổng (phải bằng 0)</span>' +
+        '<span class="amt mono small">' + total + '</span></div></div></details>';
+    }).join('');
+
+    const html = UI.shell('ledger',
+      '<div class="wrap" style="padding:34px 0 10px">' +
+        '<div class="eyebrow">Minh bạch tài chính</div>' +
+        '<h1 class="display" style="font-size:36px;margin:8px 0 6px">Sổ cái</h1>' +
+        '<p class="muted small" style="max-width:70ch;margin:0">Mỗi giao dịch là một bộ bút toán ghi nợ và ghi có có tổng bằng 0. Không có cột số dư nào được cập nhật trực tiếp — số dư luôn là tổng của các bút toán.</p>' +
+      '</div>' +
+      '<section class="wrap" style="padding:20px 0 0"><div class="kpi-row">' +
+        '<div class="kpi"><div class="kpi__label">Tiền nạp vào</div><div class="kpi__value mono">' + UI.money(-cashIn) + '</div><div class="kpi__foot">Qua cổng thanh toán (mô phỏng)</div></div>' +
+        '<div class="kpi"><div class="kpi__label">Đang giữ của tác giả</div><div class="kpi__value mono">' + UI.money(pending) + '</div><div class="kpi__foot">Chưa rút được</div></div>' +
+        '<div class="kpi"><div class="kpi__label">Khả dụng của tác giả</div><div class="kpi__value mono">' + UI.money(available) + '</div><div class="kpi__foot">Có thể tạo lệnh rút</div></div>' +
+        '<div class="kpi kpi--accent"><div class="kpi__label">Doanh thu nền tảng</div><div class="kpi__value mono">' + UI.money(revenue) + '</div><div class="kpi__foot">' + txs.length + ' transaction</div></div>' +
+      '</div></section>' +
+      '<section class="wrap" style="padding:22px 0 46px"><div class="panel"><div class="panel__head"><h3>Giao dịch gần nhất</h3>' +
+        '<span class="small muted">Bấm để xem các bút toán</span></div>' +
+        '<div style="padding:0 0 4px">' + rows + '</div></div>' +
+        '<p class="small muted" style="margin-top:14px">Trong bản thật: transaction chạy ở isolation SERIALIZABLE, khoá idempotency unique, và trigger deferred từ chối COMMIT nếu tổng bút toán khác 0.</p></section>');
+    return { html };
+  };
+})();
+
+</script>
+<script>
+(function () {
+  const app = document.getElementById('app');
+  let cleanup = null;
+  let currentKey = 'home';
+
+  function parse() {
+    const raw = location.hash.replace(/^#\/?/, '');
+    const [pathPart, queryPart] = raw.split('?');
+    const segments = pathPart.split('/').filter(Boolean);
+    return { segments, params: new URLSearchParams(queryPart || '') };
+  }
+
+  const Router = {
+    render() {
+      const { segments, params } = parse();
+      let view, key = 'home', title = 'Nét Chữ';
+
+      const as = params.get('as');
+      if (as && Store.user(as) && Store.currentUser().id !== as) Store.setUser(as);
+
+      if (segments[0] === 'tim-kiem') { view = Views.search(params); key = 'home'; }
+      else if (segments[0] === 'truyen' && segments[1]) { view = Views.story(segments[1]); key = 'home'; }
+      else if (segments[0] === 'doc' && segments[1]) { view = Views.reader(segments[1], segments[2] || 1); key = 'reader'; }
+      else if (segments[0] === 'tu-sach') { view = Views.library(); key = 'library'; }
+      else if (segments[0] === 'studio' && segments[1] === 'truyen') { view = Views.studioStory(segments[2]); key = 'studio'; }
+      else if (segments[0] === 'studio' && segments[1] === 'chuong') { view = Views.editor(segments[2]); key = 'studio'; }
+      else if (segments[0] === 'studio') { view = Views.studio(); key = 'studio'; }
+      else if (segments[0] === 'quan-tri') { view = Views.admin(); key = 'admin'; }
+      else if (segments[0] === 'so-cai') { view = Views.ledger(); key = 'ledger'; }
+      else { view = Views.home(); key = 'home'; }
+
+      if (cleanup) { try { cleanup(); } catch (e) { console.warn(e); } cleanup = null; }
+      app.innerHTML = view.html;
+      if (view.mount) cleanup = view.mount(app);
+      if (key !== 'reader') window.scrollTo(0, 0);
+      currentKey = key;
+      document.title = view.title ? view.title + ' · Nét Chữ' : 'Nét Chữ — đọc truyện của tác giả Việt';
+    }
+  };
+
+  /* ---------------- báo cáo vi phạm ---------------- */
+  function reportModal(storyId) {
+    const story = Store.story(storyId);
+    const m = UI.modal({
+      title: 'Báo cáo nội dung',
+      body: '<p class="small muted" style="margin-top:0">Truyện: <strong>' + UI.esc(story ? story.title : '') + '</strong>. Báo cáo bản quyền sẽ tạm giữ tiền của truyện cho tới khi quản trị xử lý.</p>' +
+        '<div class="field"><label>Lý do</label><select id="report-reason">' +
+          '<option value="copyright">Vi phạm bản quyền</option>' +
+          '<option value="sexual">Nội dung không phù hợp</option>' +
+          '<option value="violence">Bạo lực</option>' +
+          '<option value="spam">Spam / quảng cáo</option>' +
+          '<option value="other">Khác</option>' +
+        '</select></div>' +
+        '<div class="field"><label>Chi tiết</label><textarea id="report-detail" rows="4" maxlength="600" placeholder="Mô tả cụ thể để quản trị kiểm tra nhanh hơn…"></textarea></div>',
+      footer: '<button class="btn" data-close>Huỷ</button><button class="btn btn--primary" data-send>Gửi báo cáo</button>'
+    });
+    m.root.querySelector('[data-send]').addEventListener('click', () => {
+      const reason = m.root.querySelector('#report-reason').value;
+      const detail = m.root.querySelector('#report-detail').value.trim() || 'Không có mô tả thêm.';
+      Store.fileReport(storyId, reason, detail);
+      m.close();
+      UI.toast('Đã gửi báo cáo tới hàng đợi kiểm duyệt', 'ok');
+      Router.render();
+    });
+  }
+
+  function newStoryModal() {
+    const m = UI.modal({
+      title: 'Tạo truyện mới',
+      body: '<form id="new-story-form">' +
+        '<div class="field"><label>Tên truyện</label><input name="title" required maxlength="120" placeholder="Ví dụ: Người Giữ Đèn Biển"></div>' +
+        '<div class="field-row"><div class="field"><label>Thể loại</label><input name="genre" placeholder="Trinh thám"></div>' +
+        '<div class="field"><label>Tags (cách nhau bởi dấu phẩy)</label><input name="tags" placeholder="Đô thị, Bí ẩn"></div></div>' +
+        '<div class="field"><label>Tóm tắt</label><textarea name="synopsis" rows="3" maxlength="500"></textarea></div>' +
+        '<div class="field-row"><div class="field"><label>Số chương miễn phí</label><input type="number" name="freeCount" value="3" min="0" max="50"></div>' +
+        '<div class="field"><label>Giá mỗi chương (đ)</label><input type="number" name="price" value="2000" step="500" min="0"></div></div>' +
+        '</form>',
+      footer: '<button class="btn" data-close>Huỷ</button><button class="btn btn--primary" data-create>Tạo truyện</button>'
+    });
+    m.root.querySelector('[data-create]').addEventListener('click', () => {
+      const f = m.root.querySelector('#new-story-form');
+      const data = Object.fromEntries(new FormData(f).entries());
+      if (!data.title || !data.title.trim()) { UI.toast('Cần nhập tên truyện', 'err'); return; }
+      const story = Store.createStory(data);
+      m.close();
+      UI.toast('Đã tạo truyện ở dạng nháp', 'ok');
+      location.hash = '#/studio/truyen/' + story.id;
+      Router.render();
+    });
+  }
+
+  /* ---------------- actions ---------------- */
+  const Actions = {
+    topup: () => UI.topupModal(),
+    tip: (el) => UI.tipModal(el.dataset.id, el.dataset.story),
+    membership: (el) => UI.memberModal(el.dataset.id),
+    account: () => UI.accountModal(),
+    notifications: () => UI.notificationsModal(),
+    report: (el) => reportModal(el.dataset.id),
+    'reader-settings': () => {
+      const r = document.getElementById('reader');
+      if (r) r.dispatchEvent(new CustomEvent('toggle-settings'));
+    },
+    unlock: (el) => {
+      const ch = Store.chapter(el.dataset.id);
+      const me = Store.currentUser();
+      if (!ch) return;
+      if (Store.wallet(me.id) < ch.price) {
+        UI.toast('Số dư không đủ — ví còn ' + UI.money(Store.wallet(me.id)) + '. Nạp thêm nhé.', 'err');
+        UI.topupModal();
+        return;
+      }
+      UI.confirmUnlock(ch);
+    },
+    follow: (el) => {
+      const now = Store.toggleFollow(el.dataset.id);
+      UI.toast(now ? 'Đã theo dõi tác giả' : 'Đã bỏ theo dõi', 'ok');
+      Router.render();
+    },
+    unfollow: (el) => {
+      Store.toggleFollow(el.dataset.id);
+      Router.render();
+    },
+    release: () => {
+      const me = Store.currentUser();
+      const authorId = me.role === 'author' ? me.id : 'a-havu';
+      const res = Store.releaseHoldings(authorId);
+      if (!res.ok) { UI.toast(res.message, 'err'); return; }
+      UI.toast('Đã giải phóng ' + UI.money(res.amount) + ' sang số dư khả dụng', 'ok');
+      Router.render();
+    },
+    'payout-paid': (el) => {
+      Store.markPayoutPaid(el.dataset.id);
+      UI.toast('Đã xác nhận chuyển khoản, ghi 2 bút toán', 'ok');
+      Router.render();
+    },
+    'report-upheld': (el) => {
+      Store.setReport(el.dataset.id, 'upheld');
+      UI.toast('Đã ẩn truyện và đóng băng tiền của tác giả', 'ok');
+      Router.render();
+    },
+    'report-dismissed': (el) => {
+      Store.setReport(el.dataset.id, 'dismissed');
+      UI.toast('Đã bỏ qua báo cáo, khôi phục trạng thái', 'ok');
+      Router.render();
+    },
+    'new-story': () => newStoryModal(),
+    'new-chapter': (el) => {
+      const ch = Store.createChapter(el.dataset.id, 'Chương mới');
+      location.hash = '#/studio/chuong/' + ch.id;
+      Router.render();
+    },
+    'publish-story': (el) => {
+      Store.publishStory(el.dataset.id);
+      UI.toast('Truyện đã hiển thị công khai', 'ok');
+      Router.render();
+    },
+    'like-comment': (el) => { Store.likeComment(el.dataset.id); Router.render(); },
+    'reply-comment': (el) => {
+      const form = document.querySelector('form[data-form="comment"]');
+      if (!form) return;
+      const input = form.querySelector('input[name="body"]');
+      input.value = '';
+      input.placeholder = 'Trả lời bình luận…';
+      input.focus();
+      form.dataset.parent = el.dataset.id;
+    },
+    'reset-demo': () => {
+      const m = UI.modal({
+        title: 'Đặt lại dữ liệu demo',
+        body: '<p style="margin-top:0">Mọi giao dịch, mở khoá và bình luận bạn tạo trong trình duyệt này sẽ bị xoá và nạp lại dữ liệu mẫu.</p>',
+        footer: '<button class="btn" data-close>Huỷ</button><button class="btn btn--primary" data-ok>Đặt lại</button>'
+      });
+      m.root.querySelector('[data-ok]').addEventListener('click', () => {
+        Store.reset();
+        m.close();
+        location.hash = '#/';
+        Router.render();
+        UI.toast('Đã nạp lại dữ liệu mẫu', 'ok');
+      });
+    }
+  };
+
+  document.addEventListener('click', (e) => {
+    const el = e.target.closest('[data-action]');
+    if (!el) return;
+    const fn = Actions[el.dataset.action];
+    if (!fn) return;
+    e.preventDefault();
+    fn(el, e);
+  });
+
+  document.addEventListener('submit', (e) => {
+    const form = e.target;
+    if (!form.dataset.form) return;
+    e.preventDefault();
+    const data = Object.fromEntries(new FormData(form).entries());
+
+    if (form.dataset.form === 'search') {
+      location.hash = '#/tim-kiem?q=' + encodeURIComponent(data.q || '');
+      Router.render();
+    }
+    if (form.dataset.form === 'comment') {
+      const body = (data.body || '').trim();
+      if (!body) return;
+      Store.addComment(form.dataset.key, body, form.dataset.parent || null);
+      form.reset();
+      form.dataset.parent = '';
+      Router.render();
+    }
+    if (form.dataset.form === 'payout') {
+      const res = Store.requestPayout(Number(data.amount));
+      if (!res.ok) { UI.toast(res.message, 'err'); return; }
+      UI.toast('Đã tạo lệnh rút — chờ quản trị duyệt', 'ok');
+      Router.render();
+    }
+    if (form.dataset.form === 'chapter') {
+      const body = (data.body || '').split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
+      Store.saveChapter(form.dataset.id, {
+        title: data.title, price: Number(data.price), status: data.status,
+        body: body, publishedAt: data.status === 'published' ? new Date().toISOString() : null
+      });
+      UI.toast(data.status === 'published' ? 'Đã đăng chương' : 'Đã lưu chương', 'ok');
+      const ch = Store.chapter(form.dataset.id);
+      location.hash = '#/studio/truyen/' + ch.storyId;
+      Router.render();
+    }
+    if (form.dataset.form === 'config') {
+      Store.updateConfig({
+        authorShare: Math.min(1, Math.max(0.5, Number(data.share) / 100)),
+        holdingDays: Number(data.holding),
+        minPayout: Number(data.minPayout),
+        gatewayFee: Number(data.fee) / 100
+      });
+      UI.toast('Đã lưu cấu hình (chỉ áp dụng cho giao dịch mới)', 'ok');
+      Router.render();
+    }
+  });
+
+  document.addEventListener('input', (e) => {
+    if (e.target.id === 'chapter-body') {
+      const words = e.target.value.split(/\s+/).filter(Boolean).length;
+      const c = document.getElementById('wordcount');
+      if (c) c.textContent = words + ' chữ';
+    }
+  });
+
+  /* chặn sao chép nội dung đọc */
+  document.addEventListener('copy', (e) => {
+    const prose = e.target.closest && e.target.closest('.prose');
+    if (prose) { e.preventDefault(); UI.toast('Nội dung được bảo vệ — vui lòng không sao chép.'); }
+  });
+  document.addEventListener('contextmenu', (e) => {
+    if (e.target.closest && e.target.closest('.prose')) e.preventDefault();
+  });
+
+  window.addEventListener('hashchange', () => Router.render());
+
+  Store.init();
+  if (!location.hash) location.hash = '#/';
+  Router.render();
+  window.Router = Router;
+})();
+
+</script>
+</body>
+</html>
