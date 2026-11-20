@@ -10,12 +10,13 @@ const NAV_TOP := DESIGN.y - NAV_BOTTOM - NAV_H
 
 const TAB_TITLES := {
 	"explore": "Khám phá",
-	"library": "Tủ sách & Pass",
+	"library": "Tủ sách",
 	"studio": "Sáng tác",
-	"wallet": "Ví & Thưởng"
+	"wallet": "Ví",
+	"profile": "Hồ sơ"
 }
 
-const TAB_NUMBERS := {"explore": "01", "library": "02", "studio": "03", "wallet": "04"}
+const TAB_NUMBERS := {"explore": "01", "library": "02", "studio": "03", "wallet": "04", "profile": "05"}
 
 var store := NetStore.new()
 
@@ -242,7 +243,8 @@ func _build_nav() -> void:
 	row.add_child(_tab_item("explore", "Khám phá", "compass"))
 	row.add_child(_tab_item("library", "Tủ sách", "library"))
 	row.add_child(_tab_item("studio", "Sáng tác", "pen"))
-	row.add_child(_tab_item("wallet", "Ví & Thưởng", "wallet"))
+	row.add_child(_tab_item("wallet", "Ví", "wallet"))
+	row.add_child(_tab_item("profile", "Hồ sơ", "user"))
 	_set_tab_active(active_tab)
 
 
@@ -380,6 +382,7 @@ func go_tab(key: String) -> void:
 		"library": show_library()
 		"studio": show_studio()
 		"wallet": show_wallet_tab()
+		"profile": show_profile()
 		_: show_explore()
 
 
@@ -405,10 +408,118 @@ func show_studio() -> void:
 	_swap(view, "tab", "studio")
 
 
+func show_translator_center(p_section: String = "overview", project_id: String = "") -> void:
+	var view := MTranslatorView.new()
+	view.build(self, p_section, project_id)
+	_swap(view, "detail")
+
+
+func open_translator_center(p_section: String = "overview") -> void:
+	show_translator_center(p_section)
+
+
+func open_translator_application(_app_id: String) -> void:
+	show_translator_center("applications")
+
+
+func open_translation_workspace(project_id: String) -> void:
+	show_translator_center("workspace", project_id)
+
+
+func open_translator_review(app_id: String) -> void:
+	show_translator_center("review")
+	if current_view != null and current_view.has_method("open_review"):
+		current_view.call("open_review", app_id)
+
+
+func open_translator_apply(story_slug: String) -> void:
+	show_story(story_slug)
+	if current_view != null and current_view.has_method("open_application_flow"):
+		current_view.call("open_application_flow")
+
+
+func translator_demo_reset() -> void:
+	store.translator_reset_demo()
+	show_translator_center("overview")
+	toast("Đã đặt lại dữ liệu Trung tâm Dịch giả")
+
+
+func open_author_join() -> void:
+	if current_view == null or not current_view.has_method("open_author_join"):
+		show_studio()
+	if current_view != null and current_view.has_method("open_author_join"):
+		current_view.call("open_author_join")
+
+
+func open_author_center() -> void:
+	if current_view == null or not current_view.has_method("open_author_escrow"):
+		studio_section = "dashboard"
+		show_studio()
+	if current_view != null and current_view.has_method("open_author_escrow"):
+		current_view.call("open_author_escrow")
+
+
+func open_author_withdraw() -> void:
+	if current_view == null or not current_view.has_method("open_withdraw"):
+		studio_section = "dashboard"
+		show_studio()
+	if current_view != null and current_view.has_method("open_withdraw"):
+		current_view.call("open_withdraw")
+
+
+func author_demo_reset() -> void:
+	store.author_reset_demo()
+	studio_section = "dashboard"
+	show_studio()
+	toast("Đã đưa tài khoản về trạng thái người đọc mới")
+
+
+func author_demo_seed() -> void:
+	store.author_restore_seed()
+	studio_section = "dashboard"
+	show_studio()
+	toast("Đã khôi phục trạng thái mẫu · 7/10 chương · 32/45 ngày")
+
+
+func author_demo_eligible() -> void:
+	store.author_simulate_eligible()
+	studio_section = "dashboard"
+	show_studio()
+	toast("Đã mô phỏng đủ 10 chương và 45 ngày")
+
+
+func author_demo_light() -> void:
+	store.author_light_violation("Chậm cập nhật chương", 7)
+	open_author_center()
+	toast("Đã ghi nhận vi phạm nhẹ · lùi 7 ngày")
+
+
+func author_demo_severe() -> void:
+	var result: Dictionary = store.author_severe_violation("Đạo văn truyện từ nền tảng khác", 50.0, false)
+	studio_section = "dashboard"
+	show_studio()
+	if current_view != null and current_view.has_method("open_slash_result"):
+		current_view.call("open_slash_result", result)
+
+
+func author_demo_severe_full() -> void:
+	var result: Dictionary = store.author_severe_violation("Đăng lại toàn bộ tác phẩm của người khác", 100.0, true)
+	studio_section = "dashboard"
+	show_studio()
+	if current_view != null and current_view.has_method("open_slash_result"):
+		current_view.call("open_slash_result", result)
+
+
 func show_wallet_tab() -> void:
 	var view := MWalletView.new()
 	view.build(self)
 	_swap(view, "tab", "wallet")
+
+
+func show_profile() -> void:
+	var view := MProfileView.new()
+	view.build(self)
+	_swap(view, "tab", "profile")
 
 
 func show_settings() -> void:
@@ -536,7 +647,7 @@ func open_sheet(title_text: String, height: float = 560.0) -> Dictionary:
 	panel.anchor_bottom = 1.0
 	panel.offset_left = 10
 	panel.offset_right = -10
-	panel.offset_top = -height + 40.0
+	panel.offset_top = -height + 30.0
 	panel.offset_bottom = -10
 	overlay.add_child(panel)
 
@@ -590,13 +701,16 @@ func _fit_sheet(panel: Control, scroll: ScrollContainer, body: VBoxContainer, di
 		return
 	var chrome := maxf(0.0, panel.size.y - scroll.size.y)
 	var target := clampf(body.size.y + chrome + 14.0, 240.0, max_height)
-	panel.offset_top = -target + 40.0
+	panel.offset_top = -target + 30.0
 	var tw := panel.create_tween()
 	tw.set_parallel(true)
 	tw.tween_property(panel, "modulate:a", 1.0, 0.16)
-	tw.tween_property(panel, "offset_top", -target, 0.24).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(panel, "offset_top", -target - 10.0, 0.24).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	var dim_tw := dim.create_tween()
 	dim_tw.tween_property(dim, "color", Color(0.06, 0.045, 0.03, 0.56), 0.2)
+
+
+
 
 
 func _close_sheets() -> void:

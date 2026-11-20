@@ -115,6 +115,12 @@ func _balance_card() -> Control:
 	sep.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	chips.add_child(sep)
 	chips.add_child(_balance_stat("VÍ MUA CHƯƠNG", UiKit.money(app.store.wallet), UiKit.GOLD_BRIGHT))
+	var sep_pi := ColorRect.new()
+	sep_pi.color = Color(1, 1, 1, 0.14)
+	sep_pi.custom_minimum_size = Vector2(1, 26)
+	sep_pi.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	chips.add_child(sep_pi)
+	chips.add_child(_balance_stat("PI", MobileUi.pi_text(float(app.store.tokens.get("PI", 0.0))), UiKit.GOLD_BRIGHT))
 	col.add_child(chips)
 
 	var spacer := Control.new()

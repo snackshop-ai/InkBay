@@ -58,6 +58,30 @@ static func avatar(name: String, color: Color, diameter: int = 38, font_size: in
 	return p
 
 
+static func verified_badge(text: String = "TÁC GIẢ XÁC THỰC", size: int = 7) -> Control:
+	var badge := UiKit.panel(UiKit.PINE, 999, Color(UiKit.GOLD_BRIGHT.r, UiKit.GOLD_BRIGHT.g, UiKit.GOLD_BRIGHT.b, 0.55), 1, Vector4(7, 3, 8, 3))
+	badge.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 4)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var mark := UiKit.label("✓", size + 1, UiKit.GOLD_BRIGHT, true)
+	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(mark)
+	var label := UiKit.tracked(text, size, UiKit.GOLD_BRIGHT, 1)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(label)
+	badge.add_child(row)
+	return badge
+
+
+static func pi_text(value: float) -> String:
+	if absf(value - roundf(value)) < 0.001:
+		return str(int(roundf(value)))
+	return ("%.2f" % value).replace(".", ",")
+
+
 static func circle_button(glyph: String, callback: Callable, diameter: int = 34, fg: Color = UiKit.CREAM, bg: Color = UiKit.ACCENT) -> Button:
 	var b := UiKit.button(glyph, false, 16)
 	b.custom_minimum_size = Vector2(diameter, diameter)

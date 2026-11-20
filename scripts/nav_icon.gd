@@ -52,6 +52,9 @@ func _draw() -> void:
 			draw_line(c + Vector2(-9, -2), c + Vector2(9, -2), color, w, true)
 			draw_circle(c + Vector2(4.2, 2), 1.7, color)
 			draw_line(c + Vector2(-9, -6), c + Vector2(-3, -9), color, w, true)
+		"user":
+			draw_arc(c + Vector2(0, -5.0), 3.6, 0.0, TAU, 28, color, w, true)
+			draw_arc(c + Vector2(0, 9.0), 7.3, PI, TAU, 28, color, w, true)
 		"search":
 			draw_arc(c + Vector2(-1.5, -1.5), 6.2, 0.0, TAU, 32, color, w, true)
 			draw_line(c + Vector2(3.4, 3.4), c + Vector2(8.5, 8.5), color, w, true)

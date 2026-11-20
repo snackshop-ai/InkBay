@@ -227,6 +227,12 @@ func _build_scroll() -> void:
 		var gap3 := Control.new()
 		gap3.custom_minimum_size = Vector2(0, 30)
 		col.add_child(gap3)
+		var translation := _build_translation_card()
+		if translation != null:
+			col.add_child(translation)
+			var gap4 := Control.new()
+			gap4.custom_minimum_size = Vector2(0, 22)
+			col.add_child(gap4)
 		col.add_child(_build_comments())
 
 
@@ -637,3 +643,132 @@ func _toast(text: String) -> void:
 	tw.tween_interval(1.8)
 	tw.tween_property(panel, "modulate:a", 0.0, 0.4)
 	tw.tween_callback(panel.queue_free)
+
+
+func _build_translation_card() -> Control:
+	var entries: Array = []
+	for entry in app.store.translator_languages_for_story(str(story.get("id", ""))):
+		if str(entry.get("code", "")) != "vi":
+			entries.append(entry)
+	if entries.is_empty():
+		return null
+	var card := UiKit.panel(UiKit.SURFACE, 14, UiKit.LINE, 1, Vector4(13, 11, 13, 11))
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 7)
+	card.add_child(box)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 7)
+	head.add_child(UiKit.tracked("BẢN DỊCH CỘNG ĐỒNG", 7, UiKit.GOLD, 1))
+	var fill := Control.new()
+	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(fill)
+	head.add_child(UiKit.badge("HẬU KIỂM", UiKit.OK, UiKit.OK_SOFT))
+	box.add_child(head)
+	var chips := HFlowContainer.new()
+	chips.add_theme_constant_override("h_separation", 5)
+	chips.add_theme_constant_override("v_separation", 5)
+	for entry in entries:
+		var status := str(entry.get("status", ""))
+		var fg := UiKit.OK if status == "Đã xuất bản" else UiKit.GOLD
+		var bg := UiKit.OK_SOFT if status == "Đã xuất bản" else UiKit.WARN_BG
+		chips.add_child(UiKit.badge("%s · %s" % [str(entry.get("name", "")), status], fg, bg))
+	box.add_child(chips)
+	var first := str(entries[0].get("code", "en"))
+	var report := UiKit.button("Bôi đen & báo lỗi bản dịch", true, 10)
+	report.custom_minimum_size = Vector2(0, 34)
+	report.pressed.connect(func() -> void: _open_translation_report(first))
+	box.add_child(report)
+	box.add_child(UiKit.label("Báo lỗi hợp lệ được ghi nhận +1 điểm đóng góp cho độc giả.", 8, UiKit.MUTED))
+	return card
+
+
+func _open_translation_report(code: String) -> void:
+	var lang_names := {"en": "English", "ja": "日本語", "ko": "한국어", "es": "Español", "fr": "Français", "zh": "中文"}
+	var lang_name := str(lang_names.get(code, code.to_upper()))
+	var sheet: Dictionary = app.open_sheet("Báo lỗi bản dịch · %s" % lang_name, 640.0)
+	var box: VBoxContainer = sheet["box"]
+	var footer: VBoxContainer = sheet["footer"]
+	box.add_child(UiKit.wrap("Bôi đen đúng câu sai trên bản dịch, bấm “Lấy câu đã chọn”, rồi mô tả lỗi. Khi dịch giả xác nhận hoặc nhiều độc giả đồng thuận, bản dịch được cập nhật.", 9, UiKit.MUTED))
+	var translated := UiKit.panel(UiKit.PAPER_2, 10, UiKit.LINE, 1, Vector4(9, 8, 9, 8))
+	var translated_box := VBoxContainer.new()
+	translated_box.add_theme_constant_override("separation", 4)
+	translated.add_child(translated_box)
+	translated_box.add_child(UiKit.tracked("BẢN DỊCH · CHƯƠNG %d" % index, 6, UiKit.MUTED, 1))
+	var text_scroll := ScrollContainer.new()
+	text_scroll.custom_minimum_size = Vector2(0, 150)
+	text_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	text_scroll.get_v_scroll_bar().modulate = Color(1, 1, 1, 0)
+	translated_box.add_child(text_scroll)
+	var body_text := RichTextLabel.new()
+	body_text.bbcode_enabled = false
+	body_text.fit_content = true
+	body_text.scroll_active = false
+	body_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body_text.selection_enabled = true
+	body_text.context_menu_enabled = true
+	body_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body_text.add_theme_font_override("normal_font", UiKit.serif_font())
+	body_text.add_theme_font_size_override("normal_font_size", 11)
+	body_text.add_theme_color_override("default_color", UiKit.INK_2)
+	body_text.text = str(app.store.translator_demo.get("sample_target", ""))
+	text_scroll.add_child(body_text)
+	box.add_child(translated)
+	box.add_child(UiKit.label("Câu cần sửa", 9, UiKit.MUTED))
+	var quote_row := HBoxContainer.new()
+	quote_row.add_theme_constant_override("separation", 6)
+	var quote := LineEdit.new()
+	quote.placeholder_text = "Chọn câu ở trên hoặc nhập tay"
+	quote.custom_minimum_size = Vector2(0, 38)
+	quote.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	quote.add_theme_font_override("font", UiKit.ui_font())
+	quote.add_theme_font_size_override("font_size", 10)
+	quote.add_theme_stylebox_override("normal", UiKit.box(UiKit.SURFACE, 9, UiKit.LINE, 1, Vector4(9, 6, 9, 6)))
+	quote.add_theme_stylebox_override("focus", UiKit.box(UiKit.SURFACE, 9, UiKit.ACCENT, 1, Vector4(9, 6, 9, 6)))
+	quote_row.add_child(quote)
+	var grab := UiKit.ghost_button("Lấy câu đã chọn", 9)
+	grab.custom_minimum_size = Vector2(0, 38)
+	grab.pressed.connect(func() -> void:
+		var picked := body_text.get_selected_text().strip_edges()
+		if picked.is_empty():
+			app.toast("Bôi đen một câu trên bản dịch trước")
+			return
+		quote.text = picked.left(140)
+	)
+	quote_row.add_child(grab)
+	box.add_child(quote_row)
+	box.add_child(UiKit.label("Mô tả lỗi", 9, UiKit.MUTED))
+	var note := TextEdit.new()
+	note.custom_minimum_size = Vector2(0, 74)
+	note.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	note.placeholder_text = "Sai nghĩa, sai xưng hô, lỗi chính tả, không đúng glossary…"
+	note.add_theme_font_override("font", UiKit.ui_font())
+	note.add_theme_font_size_override("font_size", 10)
+	note.add_theme_stylebox_override("normal", UiKit.box(UiKit.SURFACE, 9, UiKit.LINE, 1, Vector4(9, 6, 9, 6)))
+	note.add_theme_stylebox_override("focus", UiKit.box(UiKit.SURFACE, 9, UiKit.ACCENT, 1, Vector4(9, 6, 9, 6)))
+	box.add_child(note)
+	box.add_child(UiKit.label("Người báo lỗi đúng nhận +1 điểm đóng góp khi dịch giả xác nhận.", 8, UiKit.MUTED))
+	var send := UiKit.button("Gửi báo lỗi", true, 11)
+	send.custom_minimum_size = Vector2(0, 40)
+	var story_id := str(story.get("id", ""))
+	var chapter_index := index
+	var lang_code := code
+	send.pressed.connect(func() -> void:
+		var picked := quote.text.strip_edges()
+		if picked.is_empty():
+			var sample := str(app.store.translator_demo.get("sample_target", "")).strip_edges()
+			picked = sample.split(".")[0] + "."
+		if note.text.strip_edges().length() < 5:
+			app.toast("Mô tả lỗi ngắn giúp dịch giả sửa đúng")
+			return
+		var result: Dictionary = app.store.translator_report_error(story_id, chapter_index, lang_code, picked, note.text.strip_edges())
+		if not bool(result.get("ok", false)):
+			app.toast(str(result.get("message", "Chưa gửi được báo lỗi")))
+			return
+		app._close_sheets()
+		_toast("Đã gửi báo lỗi · +1 điểm đóng góp khi lỗi được xác nhận")
+	)
+	footer.add_child(send)
+	var cancel := UiKit.ghost_button("Huỷ", 10)
+	cancel.pressed.connect(func() -> void: app._close_sheets())
+	footer.add_child(cancel)
