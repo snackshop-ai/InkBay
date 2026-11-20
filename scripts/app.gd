@@ -573,14 +573,30 @@ func open_sheet(title_text: String, height: float = 560.0) -> Dictionary:
 	body.add_theme_constant_override("separation", 10)
 	scroll.add_child(body)
 
+	var footer := VBoxContainer.new()
+	footer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	footer.add_theme_constant_override("separation", 8)
+	col.add_child(footer)
+
+	panel.offset_top = -height
 	panel.modulate.a = 0.0
+	_fit_sheet.call_deferred(panel, scroll, body, dim, height)
+	return {"overlay": overlay, "box": body, "panel": panel, "footer": footer}
+
+
+func _fit_sheet(panel: Control, scroll: ScrollContainer, body: VBoxContainer, dim: ColorRect, max_height: float) -> void:
+	await get_tree().process_frame
+	if not is_instance_valid(panel):
+		return
+	var chrome := maxf(0.0, panel.size.y - scroll.size.y)
+	var target := clampf(body.size.y + chrome + 14.0, 240.0, max_height)
+	panel.offset_top = -target + 40.0
 	var tw := panel.create_tween()
 	tw.set_parallel(true)
 	tw.tween_property(panel, "modulate:a", 1.0, 0.16)
-	tw.tween_property(panel, "offset_top", -height, 0.24).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(panel, "offset_top", -target, 0.24).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	var dim_tw := dim.create_tween()
 	dim_tw.tween_property(dim, "color", Color(0.06, 0.045, 0.03, 0.56), 0.2)
-	return {"overlay": overlay, "box": body, "panel": panel}
 
 
 func _close_sheets() -> void:

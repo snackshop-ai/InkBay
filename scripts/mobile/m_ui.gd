@@ -126,7 +126,7 @@ static func compact(n: int) -> String:
 
 static func followers(n: int) -> String:
 	if n >= 1000:
-		return "%.1fk" % (float(n) / 1000.0)
+		return ("%.1fk" % (float(n) / 1000.0)).replace(".", ",")
 	return str(n)
 
 
