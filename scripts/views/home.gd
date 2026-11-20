@@ -3,256 +3,230 @@ extends Control
 
 var app: Control
 var grid: GridContainer
-var search: LineEdit
-var empty_hint: Label
-var chip_row: Container
-var updates_grid: GridContainer
-var active_genre := ""
 
 
 func build(p_app: Control) -> void:
 	app = p_app
 	var scroll := ScrollContainer.new()
 	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	scroll.get_v_scroll_bar().modulate = Color(1, 1, 1, 0)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	add_child(scroll)
 
 	var margin := MarginContainer.new()
 	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	margin.add_theme_constant_override("margin_left", 48)
-	margin.add_theme_constant_override("margin_right", 48)
-	margin.add_theme_constant_override("margin_top", 26)
-	margin.add_theme_constant_override("margin_bottom", 44)
+	margin.add_theme_constant_override("margin_left", 18)
+	margin.add_theme_constant_override("margin_right", 18)
+	margin.add_theme_constant_override("margin_top", 16)
+	margin.add_theme_constant_override("margin_bottom", 26)
 	scroll.add_child(margin)
 
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 34)
+	col.add_theme_constant_override("separation", 24)
 	margin.add_child(col)
 
-	col.add_child(_build_hero())
-	col.add_child(_build_library())
-	col.add_child(_build_updates())
+	var greet := VBoxContainer.new()
+	greet.add_theme_constant_override("separation", 2)
+	greet.add_child(UiKit.label("Chào Minh Anh,", 22, UiKit.INK, true))
+	greet.add_child(UiKit.label("Hôm nay bạn muốn đọc gì?", 12, UiKit.MUTED))
+	col.add_child(greet)
 
-	var footer := UiKit.label("Nét Chữ · client Godot · dữ liệu mẫu, ví và thanh toán mô phỏng", 11, UiKit.MUTED)
-	col.add_child(footer)
+	var continue_card := _build_continue()
+	if continue_card != null:
+		col.add_child(_section("Đang đọc", continue_card))
 
-
-func _build_hero() -> Control:
-	var hero := HFlowContainer.new()
-	hero.add_theme_constant_override("h_separation", 44)
-	hero.add_theme_constant_override("v_separation", 22)
-
-	var left := VBoxContainer.new()
-	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left.custom_minimum_size = Vector2(430, 0)
-	left.add_theme_constant_override("separation", 14)
-	hero.add_child(left)
-
-	left.add_child(UiKit.label("NỀN TẢNG ĐỌC TRUYỆN CỦA TÁC GIẢ VIỆT", 10, UiKit.MUTED))
-
-	var headline := UiKit.label("Chuyện hay,\nđến thẳng từ người viết.", 34, UiKit.INK, true)
-	headline.add_theme_constant_override("line_spacing", 2)
-	left.add_child(headline)
-
-	var lede := UiKit.wrap("Đọc miễn phí những chương đầu, mở khoá phần còn lại bằng một cú nhấn. Tác giả nhận 88% mỗi giao dịch, thấy từng đồng trong sổ cái minh bạch.", 15, UiKit.INK_2)
-	lede.custom_minimum_size = Vector2(520, 0)
-	left.add_child(lede)
-
-	var stats := HBoxContainer.new()
-	stats.add_theme_constant_override("separation", 40)
-	var total_reads := 0
-	for story in app.store.stories:
-		total_reads += int(story.get("reads", 0))
-	for pair in [[_compact(total_reads), "lượt đọc"], [str(app.store.stories.size()), "truyện đang mở"], ["88%", "doanh thu về tác giả"]]:
-		var item := VBoxContainer.new()
-		item.add_theme_constant_override("separation", 0)
-		item.add_child(UiKit.label(str(pair[0]), 22, UiKit.INK, true))
-		item.add_child(UiKit.label(str(pair[1]), 11, UiKit.MUTED))
-		stats.add_child(item)
-	left.add_child(stats)
-
-	var actions := HBoxContainer.new()
-	actions.add_theme_constant_override("separation", 10)
 	var featured: Dictionary = app.store.stories[0]
-	var read_button := UiKit.button("Đọc “%s”" % str(featured.get("title", "")), true)
-	read_button.pressed.connect(func() -> void: app.show_story(str(featured.get("slug", ""))))
-	actions.add_child(read_button)
-	var browse := UiKit.ghost_button("Khám phá thư viện")
-	browse.pressed.connect(func() -> void: search.grab_focus())
-	actions.add_child(browse)
-	left.add_child(actions)
+	col.add_child(_build_featured(featured))
+	col.add_child(_build_updates())
+	col.add_child(_build_suggestions())
+	col.add_child(UiKit.label("Nét Chữ · bản demo · ví và thanh toán mô phỏng", 10, UiKit.MUTED))
+
+
+func _section(title: String, body: Control) -> Control:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 10)
+	box.add_child(UiKit.label(title, 18, UiKit.INK, true))
+	box.add_child(body)
+	return box
+
+
+func _build_continue() -> Control:
+	for story in app.store.stories:
+		var saved: Dictionary = app.store.progress_of(str(story.get("id", "")))
+		if saved.is_empty():
+			continue
+		var chapter_index := int(saved.get("chapter", 1))
+		var ratio := float(saved.get("ratio", 0.0))
+		if ratio < 0.05 and chapter_index <= 1:
+			continue
+		var card := UiKit.panel(UiKit.SURFACE, 14, UiKit.LINE, 1, Vector4(12, 12, 12, 12))
+		card.mouse_filter = Control.MOUSE_FILTER_STOP
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		card.add_child(row)
+
+		var cover := Cover.new()
+		cover.custom_minimum_size = Vector2(44, 58)
+		cover.setup(story, 16, 10, false)
+		row.add_child(cover)
+
+		var info := VBoxContainer.new()
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		info.add_theme_constant_override("separation", 4)
+		info.add_child(UiKit.label(str(story.get("title", "")), 14, UiKit.INK, true))
+		info.add_child(UiKit.label("Chương %d · %d%%" % [chapter_index, int(round(ratio * 100.0))], 11, UiKit.MUTED))
+		var bar := ProgressBar.new()
+		bar.custom_minimum_size = Vector2(0, 4)
+		bar.max_value = 100.0
+		bar.value = clampf(ratio * 100.0, 2.0, 100.0)
+		bar.show_percentage = false
+		bar.add_theme_stylebox_override("background", UiKit.box(UiKit.LINE, 2, Color(0, 0, 0, 0), 0, Vector4(0, 0, 0, 0)))
+		bar.add_theme_stylebox_override("fill", UiKit.box(UiKit.ACCENT, 2, Color(0, 0, 0, 0), 0, Vector4(0, 0, 0, 0)))
+		info.add_child(bar)
+		row.add_child(info)
+
+		var go := UiKit.button("Đọc tiếp", true, 12)
+		go.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var slug := str(story.get("slug", ""))
+		go.pressed.connect(func() -> void: app.show_reader(slug, chapter_index))
+		row.add_child(go)
+
+		card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		card.gui_input.connect(func(event: InputEvent) -> void:
+			if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+				app.show_reader(slug, chapter_index)
+		)
+		return card
+	return null
+
+
+func _build_featured(story: Dictionary) -> Control:
+	var card := UiKit.panel(UiKit.SURFACE, 16, UiKit.LINE, 1, Vector4(12, 12, 12, 12))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	card.add_child(row)
 
 	var cover := Cover.new()
-	cover.custom_minimum_size = Vector2(256, 341)
-	cover.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	cover.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	cover.setup(featured, 96, 24, true)
-	UiKit.clickable(cover, func() -> void: app.show_story(str(featured.get("slug", ""))))
-	var cover_wrap := CenterContainer.new()
-	cover_wrap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	cover_wrap.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	cover_wrap.add_child(cover)
-	hero.add_child(cover_wrap)
-	return hero
+	cover.custom_minimum_size = Vector2(96, 126)
+	cover.setup(story, 34, 13, true)
+	row.add_child(cover)
+
+	var info := VBoxContainer.new()
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info.add_theme_constant_override("separation", 5)
+	row.add_child(info)
+
+	var badge_row := HBoxContainer.new()
+	badge_row.add_theme_constant_override("separation", 6)
+	badge_row.add_child(UiKit.badge("Nổi bật", UiKit.ACCENT_DARK, UiKit.ACCENT_SOFT))
+	badge_row.add_child(UiKit.badge(str(story.get("genre", "")), UiKit.MUTED, Color(1, 1, 1, 0.7)))
+	info.add_child(badge_row)
+
+	var title := UiKit.label(str(story.get("title", "")), 19, UiKit.INK, true)
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	info.add_child(title)
+	info.add_child(UiKit.label("%s · %s lượt đọc" % [str(story.get("author", "")), _compact(int(story.get("reads", 0)))], 11, UiKit.MUTED))
+
+	var synopsis := UiKit.wrap(str(story.get("synopsis", "")).split("\n")[0], 12, UiKit.INK_2)
+	synopsis.custom_minimum_size = Vector2(0, 36)
+	info.add_child(synopsis)
+
+	var actions := HBoxContainer.new()
+	actions.add_theme_constant_override("separation", 8)
+	var read := UiKit.button("Đọc ngay", true, 12)
+	var slug := str(story.get("slug", ""))
+	read.pressed.connect(func() -> void: app.show_story(slug))
+	actions.add_child(read)
+	var detail := UiKit.ghost_button("Chi tiết", 12)
+	detail.pressed.connect(func() -> void: app.show_story(slug))
+	actions.add_child(detail)
+	info.add_child(actions)
+	return card
 
 
-func _build_library() -> Control:
-	var section := VBoxContainer.new()
-	section.add_theme_constant_override("separation", 16)
+func _build_updates() -> Control:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
 
 	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 14)
-	var titles := VBoxContainer.new()
-	titles.add_theme_constant_override("separation", 2)
-	titles.add_child(UiKit.label("Thư viện truyện", 24, UiKit.INK, true))
-	titles.add_child(UiKit.label("Sắp theo lượt đọc tuần này", 12, UiKit.MUTED))
-	titles.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	head.add_child(titles)
-
+	head.add_child(UiKit.label("Mới cập nhật", 18, UiKit.INK, true))
 	var fill := Control.new()
 	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(fill)
+	var all := UiKit.ghost_button("Xem tất cả", 11)
+	all.pressed.connect(func() -> void: app.show_discover())
+	head.add_child(all)
+	box.add_child(head)
 
-	search = LineEdit.new()
-	search.placeholder_text = "Tìm truyện, tác giả, thể loại…"
-	search.custom_minimum_size = Vector2(300, 38)
-	search.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	search.add_theme_font_override("font", UiKit.ui_font())
-	search.add_theme_font_size_override("font_size", 13)
-	search.add_theme_color_override("font_color", UiKit.INK)
-	search.add_theme_color_override("font_placeholder_color", UiKit.MUTED)
-	search.add_theme_stylebox_override("normal", UiKit.box(UiKit.SURFACE, 10, UiKit.LINE_STRONG, 1, Vector4(14, 8, 14, 8)))
-	search.add_theme_stylebox_override("focus", UiKit.box(UiKit.SURFACE, 10, UiKit.ACCENT, 1, Vector4(14, 8, 14, 8)))
-	search.text_changed.connect(func(_text: String) -> void: _refresh_grid())
-	head.add_child(search)
-	section.add_child(head)
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation", 2)
+	box.add_child(list)
 
-	var chips := HFlowContainer.new()
-	chips.add_theme_constant_override("h_separation", 8)
-	chips.add_theme_constant_override("v_separation", 8)
-	chip_row = chips
-	var genres := []
 	for story in app.store.stories:
-		var genre := str(story.get("genre", ""))
-		if not genres.has(genre):
-			genres.append(genre)
-	_add_chip("Tất cả", "")
-	for genre in genres:
-		_add_chip(str(genre), str(genre))
-	section.add_child(chip_row)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		var cover := Cover.new()
+		cover.custom_minimum_size = Vector2(38, 50)
+		cover.setup(story, 14, 9, false)
+		row.add_child(cover)
+		var text := VBoxContainer.new()
+		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		text.add_theme_constant_override("separation", 1)
+		text.add_child(UiKit.label(str(story.get("title", "")), 13, UiKit.INK, true))
+		var chapters: Array = story.get("chapters", [])
+		text.add_child(UiKit.label("%s · Ch. %d" % [str(story.get("author", "")), chapters.size()], 10, UiKit.MUTED))
+		row.add_child(text)
+		row.add_child(UiKit.label(str(story.get("updated", "")), 10, UiKit.MUTED))
+		var slug := str(story.get("slug", ""))
+		_make_clickable(row, func() -> void: app.show_story(slug))
+		list.add_child(row)
+	return box
+
+
+func _build_suggestions() -> Control:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 10)
+	box.add_child(UiKit.label("Có thể bạn thích", 18, UiKit.INK, true))
 
 	grid = GridContainer.new()
-	grid.columns = 4
-	grid.add_theme_constant_override("h_separation", 20)
-	grid.add_theme_constant_override("v_separation", 26)
-	section.add_child(grid)
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 16)
+	box.add_child(grid)
+
+	for story in app.store.stories:
+		grid.add_child(_story_card(story))
+
 	resized.connect(_on_resized)
 	_on_resized.call_deferred()
-
-	empty_hint = UiKit.label("Không tìm thấy truyện nào khớp.", 13, UiKit.MUTED)
-	empty_hint.visible = false
-	section.add_child(empty_hint)
-
-	_refresh_grid()
-	return section
-
-
-func _add_chip(text: String, genre: String) -> void:
-	var chip := UiKit.ghost_button(text, 12)
-	chip.add_theme_stylebox_override("normal", UiKit.box(UiKit.SURFACE, 999, UiKit.LINE, 1, Vector4(14, 6, 14, 6)))
-	chip.add_theme_stylebox_override("hover", UiKit.box(UiKit.PAPER_2, 999, UiKit.LINE_STRONG, 1, Vector4(14, 6, 14, 6)))
-	chip.pressed.connect(func() -> void:
-		active_genre = genre
-		if search:
-			search.text = ""
-		_refresh_grid()
-	)
-	chip_row.add_child(chip)
-
-
-func _refresh_grid() -> void:
-	if grid == null:
-		return
-	for child in grid.get_children():
-		child.queue_free()
-	var query := search.text.strip_edges().to_lower() if search else ""
-	var shown := 0
-	var list: Array = app.store.stories.duplicate()
-	list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		return int(a.get("reads", 0)) > int(b.get("reads", 0))
-	)
-	for story in list:
-		var hay := (str(story.get("title", "")) + " " + str(story.get("author", "")) + " " + str(story.get("genre", "")) + " " + " ".join(story.get("tags", []))).to_lower()
-		if not query.is_empty() and not hay.contains(query):
-			continue
-		if not active_genre.is_empty() and str(story.get("genre", "")) != active_genre:
-			continue
-		grid.add_child(_story_card(story))
-		shown += 1
-	empty_hint.visible = shown == 0
+	return box
 
 
 func _story_card(story: Dictionary) -> Control:
 	var card := VBoxContainer.new()
-	card.custom_minimum_size = Vector2(200, 0)
+	card.custom_minimum_size = Vector2(140, 0)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	card.add_theme_constant_override("separation", 9)
-	var frame := AspectRatioContainer.new()
-	frame.ratio = 0.75
-	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.add_theme_constant_override("separation", 6)
 	var cover := Cover.new()
-	cover.setup(story, 60, 17, true)
-	frame.add_child(cover)
-	card.add_child(frame)
-	var title := UiKit.label(str(story.get("title", "")), 15, UiKit.INK, true)
+	cover.custom_minimum_size = Vector2(0, 200)
+	cover.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cover.setup(story, 40, 13, true)
+	card.add_child(cover)
+	var title := UiKit.label(str(story.get("title", "")), 12, UiKit.INK, true)
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	card.add_child(title)
-	card.add_child(UiKit.label("%s · %s lượt đọc" % [str(story.get("author", "")), _compact(int(story.get("reads", 0)))], 11, UiKit.MUTED))
-	_make_clickable(card, func() -> void: app.show_story(str(story.get("slug", ""))))
+	card.add_child(UiKit.label(str(story.get("author", "")), 10, UiKit.MUTED))
+	var slug := str(story.get("slug", ""))
+	_make_clickable(card, func() -> void: app.show_story(slug))
 	return card
 
 
 func _on_resized() -> void:
 	if grid == null:
 		return
-	var width := size.x
-	if width <= 1.0:
-		width = float(get_window().size.x)
-	grid.columns = clampi(int((width - 96.0) / 210.0), 2, 4)
-	if updates_grid != null:
-		updates_grid.columns = 2 if width >= 1000.0 else 1
-
-
-func _build_updates() -> Control:
-	var section := VBoxContainer.new()
-	section.add_theme_constant_override("separation", 6)
-	section.add_child(UiKit.label("Vừa cập nhật", 22, UiKit.INK, true))
-
-	updates_grid = GridContainer.new()
-	updates_grid.columns = 2
-	updates_grid.add_theme_constant_override("h_separation", 40)
-	updates_grid.add_theme_constant_override("v_separation", 4)
-	section.add_child(updates_grid)
-
-	for story in app.store.stories:
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 14)
-		var cover := Cover.new()
-		cover.custom_minimum_size = Vector2(46, 64)
-		cover.setup(story, 18, 10, false)
-		row.add_child(cover)
-		var text := VBoxContainer.new()
-		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		text.add_theme_constant_override("separation", 2)
-		text.add_child(UiKit.label(str(story.get("title", "")), 14, UiKit.INK, true))
-		var chapters: Array = story.get("chapters", [])
-		text.add_child(UiKit.label("%s · Ch. %d “%s”" % [str(story.get("author", "")), chapters.size(), str(chapters[chapters.size() - 1])], 11, UiKit.MUTED))
-		row.add_child(text)
-		row.add_child(UiKit.label(str(story.get("updated", "")), 11, UiKit.MUTED))
-		_make_clickable(row, func() -> void: app.show_story(str(story.get("slug", ""))))
-		updates_grid.add_child(row)
-	return section
+	grid.columns = 2 if size.x < 520.0 else 3
 
 
 func _make_clickable(node: Control, callback: Callable) -> void:
@@ -263,8 +237,6 @@ func _make_clickable(node: Control, callback: Callable) -> void:
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 			callback.call()
 	)
-	node.mouse_entered.connect(func() -> void: node.modulate = Color(0.95, 0.92, 0.88))
-	node.mouse_exited.connect(func() -> void: node.modulate = Color.WHITE)
 
 
 func _ignore_mouse(node: Node) -> void:

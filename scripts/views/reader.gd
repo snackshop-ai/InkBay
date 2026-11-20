@@ -119,6 +119,7 @@ func _build_scroll() -> void:
 	scroll.anchor_bottom = 1.0
 	scroll.offset_top = 58.0
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.get_v_scroll_bar().modulate = Color(1, 1, 1, 0)
 	add_child(scroll)
 
 	var margin := MarginContainer.new()

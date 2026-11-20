@@ -15,14 +15,15 @@ func build(p_app: Control, p_slug: String) -> void:
 
 	var scroll := ScrollContainer.new()
 	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	scroll.get_v_scroll_bar().modulate = Color(1, 1, 1, 0)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	add_child(scroll)
 
 	var margin := MarginContainer.new()
 	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	margin.add_theme_constant_override("margin_left", 48)
-	margin.add_theme_constant_override("margin_right", 48)
-	margin.add_theme_constant_override("margin_top", 26)
+	margin.add_theme_constant_override("margin_left", 18)
+	margin.add_theme_constant_override("margin_right", 18)
+	margin.add_theme_constant_override("margin_top", 12)
 	margin.add_theme_constant_override("margin_bottom", 48)
 	scroll.add_child(margin)
 
@@ -30,9 +31,9 @@ func build(p_app: Control, p_slug: String) -> void:
 	col.add_theme_constant_override("separation", 28)
 	margin.add_child(col)
 
-	var back := UiKit.ghost_button("<  Khám phá")
+	var back := UiKit.ghost_button("<  Quay lại")
 	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	back.pressed.connect(func() -> void: app.show_home())
+	back.pressed.connect(func() -> void: app.back_to_tab())
 	col.add_child(back)
 
 	col.add_child(_build_header(story))
@@ -41,11 +42,12 @@ func build(p_app: Control, p_slug: String) -> void:
 
 func _build_header(story: Dictionary) -> Control:
 	var box := HBoxContainer.new()
-	box.add_theme_constant_override("separation", 34)
+	box.add_theme_constant_override("separation", 16)
 
 	var cover := Cover.new()
-	cover.custom_minimum_size = Vector2(200, 267)
-	cover.setup(story, 64, 17, true)
+	cover.custom_minimum_size = Vector2(140, 187)
+	cover.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	cover.setup(story, 40, 12, true)
 	box.add_child(cover)
 
 	var info := VBoxContainer.new()
@@ -59,7 +61,7 @@ func _build_header(story: Dictionary) -> Control:
 	badges.add_child(UiKit.badge(str(story.get("status", "")), UiKit.OK, UiKit.OK_SOFT))
 	info.add_child(badges)
 
-	var title := UiKit.label(str(story.get("title", "")), 34, UiKit.INK, true)
+	var title := UiKit.label(str(story.get("title", "")), 25, UiKit.INK, true)
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.add_child(title)
 
@@ -107,7 +109,7 @@ func _build_header(story: Dictionary) -> Control:
 	actions.add_child(wallet_button)
 	info.add_child(actions)
 
-	var synopsis := UiKit.wrap(str(story.get("synopsis", "")), 14, UiKit.INK_2)
+	var synopsis := UiKit.wrap(str(story.get("synopsis", "")), 13, UiKit.INK_2)
 	info.add_child(synopsis)
 
 	var tags := HBoxContainer.new()

@@ -5,6 +5,7 @@ var story: Dictionary
 
 func setup(p_story: Dictionary, glyph_size: int = 58, title_size: int = 16, show_author: bool = true) -> Cover:
 	story = p_story
+	var compact := custom_minimum_size.x > 0.0 and custom_minimum_size.x < 130.0
 	var c1 := Color.from_string(str(story.get("c1", "#445566")), Color("#445566"))
 	var c2 := Color.from_string(str(story.get("c2", "#1a1f26")), Color("#1a1f26"))
 
@@ -22,7 +23,7 @@ func setup(p_story: Dictionary, glyph_size: int = 58, title_size: int = 16, show
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = c2
 	sb.shadow_color = Color(0.1, 0.08, 0.06, 0.28)
-	sb.shadow_size = 14
+	sb.shadow_size = 0 if compact else 14
 	sb.shadow_offset = Vector2(0, 6)
 	back.add_theme_stylebox_override("panel", sb)
 	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -37,7 +38,7 @@ func setup(p_story: Dictionary, glyph_size: int = 58, title_size: int = 16, show
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
 
-	if custom_minimum_size.x > 0.0 and custom_minimum_size.x < 90.0:
+	if compact:
 		var compact_margin := MarginContainer.new()
 		compact_margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		compact_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE

@@ -203,3 +203,30 @@ func add_comment(chapter_id: String, text: String) -> void:
 	list.append({"name": "Minh Anh", "text": text, "at": "vừa xong"})
 	comments[chapter_id] = list
 	_save()
+
+
+func chapter_by_id(id: String) -> Dictionary:
+	for chapter in chapters:
+		if str(chapter.get("id", "")) == id:
+			return chapter
+	return {}
+
+func unlocked_chapters() -> Array:
+	var out: Array = []
+	for id in unlocks.keys():
+		var chapter: Dictionary = chapter_by_id(str(id))
+		if not chapter.is_empty():
+			out.append(chapter)
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return int(a.get("index", 0)) < int(b.get("index", 0)))
+	return out
+
+func reset_all() -> void:
+	wallet = 160000
+	unlocks.clear()
+	progress.clear()
+	comments.clear()
+	ledger.clear()
+	settings = {"theme": "light", "size": 18, "spacing": 1.8}
+	_seed_comments()
+	_save()
