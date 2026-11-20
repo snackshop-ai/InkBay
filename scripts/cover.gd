@@ -73,6 +73,6 @@ func setup(p_story: Dictionary, glyph_size: int = 58, title_size: int = 16, show
 	box.add_child(title)
 
 	if show_author:
-		var author := UiKit.label(str(story.get("author", "")), maxi(10, int(title_size * 0.68)), Color(1, 1, 1, 0.75))
+		var author := UiKit.label(str(story.get("author", "")), maxi(12, int(title_size * 0.68)), Color(1, 1, 1, 0.75))
 		box.add_child(author)
 	return self

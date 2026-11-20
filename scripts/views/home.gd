@@ -21,7 +21,7 @@ func build(p_app: Control) -> void:
 	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	margin.add_theme_constant_override("margin_left", 48)
 	margin.add_theme_constant_override("margin_right", 48)
-	margin.add_theme_constant_override("margin_top", 34)
+	margin.add_theme_constant_override("margin_top", 26)
 	margin.add_theme_constant_override("margin_bottom", 44)
 	scroll.add_child(margin)
 
@@ -50,7 +50,7 @@ func _build_hero() -> Control:
 
 	left.add_child(UiKit.label("NỀN TẢNG ĐỌC TRUYỆN CỦA TÁC GIẢ VIỆT", 10, UiKit.MUTED))
 
-	var headline := UiKit.label("Chuyện hay,\nđến thẳng từ người viết.", 40, UiKit.INK, true)
+	var headline := UiKit.label("Chuyện hay,\nđến thẳng từ người viết.", 34, UiKit.INK, true)
 	headline.add_theme_constant_override("line_spacing", 2)
 	left.add_child(headline)
 
@@ -83,7 +83,7 @@ func _build_hero() -> Control:
 	left.add_child(actions)
 
 	var cover := Cover.new()
-	cover.custom_minimum_size = Vector2(288, 384)
+	cover.custom_minimum_size = Vector2(256, 341)
 	cover.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	cover.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	cover.setup(featured, 96, 24, true)
