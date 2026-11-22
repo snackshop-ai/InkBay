@@ -66,8 +66,9 @@ func _render() -> void:
 	_verdict_anchor = AssessmentComponents.verdict_card(app, self)
 	col.add_child(_verdict_anchor)
 	col.add_child(AssessmentComponents.bank_card(app))
-	col.add_child(AssessmentComponents.simulator_card(app, self))
-	col.add_child(UiKit.wrap("Ẩn danh tuyệt đối: đề và phiếu chấm chỉ hiển thị mã LA-XXX, không lộ tên hay ID tài khoản. Bậc thẩm định không phát INK thưởng; mọi quỹ chia trong hệ thống vẫn lấy từ cọc thật (100 INK = 1 Pi).", 8, UiKit.MUTED))
+	col.add_child(UI.rule_note("Ẩn danh tuyệt đối: đề và phiếu chỉ hiện mã LA-XXX. Bậc thẩm định không phát INK thưởng."))
+	UI.add_rule_link(col, app, "assessment")
+	app.set_sim_groups(self, AssessmentComponents.simulator_groups(app))
 	_refresh_part_progress()
 	if keep > 0:
 		_restore_scroll.call_deferred(keep)

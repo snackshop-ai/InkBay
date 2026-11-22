@@ -14,7 +14,7 @@ func _init(p_app: Control) -> void:
 
 # ---------------------------------------------------------------- header
 
-func header_card(accounts: Array, on_switch: Callable, on_toggle: Callable, on_ledger: Callable) -> Control:
+func header_card(on_toggle: Callable, on_ledger: Callable) -> Control:
 	var profile := state.profile()
 	var card := UiKit.panel(UiKit.PINE, 20, Color("#3b4c43"), 1, Vector4(14, 13, 14, 13))
 	var box := VBoxContainer.new()
@@ -71,8 +71,8 @@ func header_card(accounts: Array, on_switch: Callable, on_toggle: Callable, on_l
 		var locked_box := VBoxContainer.new()
 		locked_box.add_theme_constant_override("separation", 2)
 		locked.add_child(locked_box)
-		locked_box.add_child(UiKit.tracked("KHÓA KIỂM DUYỆT", 6, Color("#ffd3c6"), 1))
-		locked_box.add_child(UiKit.wrap(lock_reason, 8, Color("#ffe8e0")))
+		locked_box.add_child(UiKit.tracked("KHÓA KIỂM DUYỆT · XUNG ĐỘT LỢI ÍCH", 6, Color("#ffd3c6"), 1))
+		locked_box.add_child(UiKit.wrap("Không nhận ca mới · ca đang mở vẫn được hoàn tất.", 8, Color("#ffe8e0")))
 		box.add_child(locked)
 	else:
 		var eligible := UiKit.panel(Color(0.35, 0.55, 0.44, 0.2), 10, Color(0.6, 0.78, 0.66, 0.32), 1, Vector4(9, 7, 9, 7))
@@ -117,22 +117,6 @@ func header_card(accounts: Array, on_switch: Callable, on_toggle: Callable, on_l
 		result_row.add_child(UiKit.label("+%s INK" % UiKit.token(payout_ink) if payout_ink > 0.0 else "không có khoản nhận", 9, UiKit.GOLD_BRIGHT if payout_ink > 0.0 else Color(0.96, 0.92, 0.85, 0.62), true))
 		box.add_child(result_row)
 
-	var account_strip := UiKit.hscroll(30)
-	var account_row := HBoxContainer.new()
-	account_row.add_theme_constant_override("separation", 5)
-	account_strip.add_child(account_row)
-	var chip_label := UiKit.label("Đổi vai thử:", 7, Color(0.96, 0.92, 0.85, 0.55))
-	chip_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	account_row.add_child(chip_label)
-	for account in accounts:
-		var account_id := str(account[1])
-		var account_name := str(account[0])
-		var active := account_id == str(app.current_user_id)
-		var chip := _dark_chip(account_name, active)
-		chip.pressed.connect(func() -> void: on_switch.call(account_id, account_name))
-		account_row.add_child(chip)
-	box.add_child(account_strip)
-
 	var ledger_link := UiKit.ghost_light("Mở sổ cái INK  ›", 8)
 	ledger_link.pressed.connect(on_ledger)
 	box.add_child(ledger_link)
@@ -149,21 +133,6 @@ func _dark_stat(title: String, value: String, sub: String, value_color: Color) -
 	box.add_child(UiKit.label(value, 13, value_color, true))
 	box.add_child(UiKit.wrap(sub, 6, Color(0.96, 0.92, 0.85, 0.5)))
 	return tile
-
-
-func _dark_chip(text: String, active: bool) -> Button:
-	var chip := Button.new()
-	chip.text = text
-	chip.focus_mode = Control.FOCUS_NONE
-	chip.add_theme_font_override("font", UiKit.ui_font())
-	chip.add_theme_font_size_override("font_size", 7)
-	chip.add_theme_stylebox_override("normal", UiKit.box(UiKit.GOLD_BRIGHT if active else Color(1, 1, 1, 0.06), 999, UiKit.GOLD_BRIGHT if active else Color(1, 1, 1, 0.14), 1, Vector4(9, 4, 9, 4)))
-	chip.add_theme_stylebox_override("hover", UiKit.box(UiKit.GOLD_BRIGHT if active else Color(1, 1, 1, 0.12), 999, UiKit.GOLD_BRIGHT, 1, Vector4(9, 4, 9, 4)))
-	chip.add_theme_stylebox_override("pressed", UiKit.box(UiKit.GOLD_BRIGHT, 999, UiKit.GOLD_BRIGHT, 1, Vector4(9, 4, 9, 4)))
-	chip.add_theme_color_override("font_color", UiKit.PINE if active else UiKit.CREAM)
-	chip.add_theme_color_override("font_hover_color", UiKit.PINE if active else UiKit.CREAM)
-	chip.add_theme_color_override("font_pressed_color", UiKit.PINE)
-	return chip
 
 
 # ---------------------------------------------------------------- navigation
@@ -719,72 +688,71 @@ func _ledger_state_text(kind: String) -> String:
 	return "Đã tịch thu"
 
 
-func rules_block() -> Control:
-	var card := UiKit.panel(UiKit.PAPER_2, 13, UiKit.LINE, 1, Vector4(11, 10, 11, 10))
-	var list := VBoxContainer.new()
-	list.add_theme_constant_override("separation", 5)
-	card.add_child(list)
-	list.add_child(UiKit.label("Quy tắc phân xử & kinh tế khép kín", 12, UiKit.INK, true))
-	var rules := [
-		"Cọc tố cáo 20 INK (0,20 Pi). Mỗi tài khoản một lượt độc lập cho mỗi vụ; gom trong 30 ngày.",
-		"Chỉ mở phễu khi đủ 5 độc giả khác nhau trong 30 ngày. Hết hạn mà chưa đủ 5: hoàn 100% cọc 20 INK cho từng người.",
-		"Phễu Cấp 1 chạy 48 giờ và cần ≥ 10 phiếu hợp lệ. Chưa đủ 10 phiếu: tự gia hạn đúng 1 lần 48 giờ, giữ phiếu cũ; vẫn thiếu thì gỡ vụ và hoàn cọc tố cáo + cọc kiểm duyệt.",
-		"Đồng thuận ủng hộ vi phạm ≥ 90% (trên nền ≥ 10 phiếu) là kết quả sơ bộ được chấp thuận; chưa đạt thì kết luận không vi phạm.",
-		"Cấp 1 chấp thuận: gửi hồ sơ cho tác giả. Tác giả khiếu nại bằng cọc 100 INK, mở xét lại bởi Cấp 2 & 3 hoặc 50% Cấp 1 ngẫu nhiên.",
-		"Vi phạm: tịch thu 1.100 INK (1.000 cọc tác phẩm + 100 cọc khiếu nại) hoặc 1.000 INK nếu không khiếu nại; 20% cho người tố cáo đúng, 80% chia theo trọng số cho phiếu đúng.",
-		"Người tố cáo đúng được hoàn 20 INK; phiếu kiểm duyệt đúng hoàn 100% cọc, phiếu sai mất cọc.",
-		"Khiếu nại được chấp nhận: cọc tác phẩm 1.000 INK tiếp tục chu kỳ 90 ngày, hoàn 100 INK cọc khiếu nại.",
-		"Chỉ độc giả thuần túy kiểm duyệt; người đã tố cáo chính vụ đó không được bỏ phiếu. Mã ẩn danh C1/C2/C3 bảo vệ danh tính. Không in thêm INK."
-	]
-	for rule in rules:
-		list.add_child(UiKit.wrap("· " + str(rule), 7, UiKit.INK_2))
-	return card
-
-
 # ---------------------------------------------------------------- simulator
 
-func simulator_panel(case_id: String, on_action: Callable) -> Control:
-	var card := UiKit.panel(UiKit.PINE, 14, Color("#3b4c43"), 1, Vector4(11, 10, 11, 10))
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 7)
-	card.add_child(box)
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 5)
-	head.add_child(UiKit.tracked("BẢNG MÔ PHỎNG KIỂM THỬ", 6, UiKit.GOLD_BRIGHT, 1))
-	var fill := Control.new()
-	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(fill)
-	head.add_child(UiKit.badge("Không in thêm INK", UiKit.PINE, UiKit.GOLD_BRIGHT))
-	box.add_child(head)
-	box.add_child(UiKit.wrap("Bấm từng bước để kiểm tra luồng thật: gom 5 độc giả trong 30 ngày → phễu 48h (gia hạn 1 lần nếu thiếu 10 phiếu) → ≥90% đồng thuận → khiếu nại 100 INK → xét lại và chia 20% / 80% trên 1.100 INK.", 7, Color(0.96, 0.92, 0.85, 0.66)))
-	var actions := [
-		["add_report", "+1 độc giả tố cáo"],
-		["fill_reports", "Đủ 5 độc giả"],
-		["expire", "Tua quá 30 ngày"],
-		["funnel_tick", "Tua 48h phễu"],
-		["funnel_dismiss", "Thiếu phiếu · gỡ vụ"],
-		["l1_violation", "Phễu ≥90% vi phạm"],
-		["l1_clean", "Phễu ≥90% không vi phạm"],
-		["appeal", "Tác giả khiếu nại 100 INK"],
-		["appeal_tier1", "Khiếu nại · 50% C1"],
-		["review_violation", "Xét lại: VI PHẠM"],
-		["review_clean", "Xét lại: KHÔNG VI PHẠM"],
-		["final_violation", "Chốt VI PHẠM · 20/80"],
-		["final_clean", "Chốt KHÔNG VI PHẠM"],
-		["scenario", "Chạy toàn bộ kịch bản"]
+## Trả về danh sách nhóm hành động cho SimDrawer dùng chung.
+## Màn hình không còn tự dựng bảng mô phỏng riêng.
+func simulator_groups(case_id: String, open_cases: Array, on_pick: Callable, on_action: Callable, on_reset: Callable) -> Array:
+	var pick_items: Array = []
+	for entry in open_cases:
+		var row: Dictionary = entry
+		var row_id := str(row.get("id", ""))
+		pick_items.append({
+			"label": _excerpt(str(row.get("story_title", "Tác phẩm")), 22),
+			"active": row_id == case_id,
+			"run": func() -> void: on_pick.call(row_id)
+		})
+	return [
+		{
+			"title": "Vụ đang chọn",
+			"tag": "%d vụ mở" % open_cases.size(),
+			"note": "Hồ sơ hiện tại: %s. Chọn vụ khác rồi chạy lại các bước bên dưới." % _case_title(case_id),
+			"items": pick_items
+		},
+		{
+			"title": "Gom tố cáo · 30 ngày",
+			"tag": "cọc 20 INK",
+			"note": "Đủ 5 độc giả khác nhau mới mở phễu. Quá 30 ngày mà thiếu thì hoàn 100% cọc 20 INK.",
+			"items": [
+				{"label": "+1 độc giả tố cáo", "run": func() -> void: on_action.call("add_report")},
+				{"label": "Đủ 5 độc giả", "run": func() -> void: on_action.call("fill_reports")},
+				{"label": "Tua quá 30 ngày", "run": func() -> void: on_action.call("expire")}
+			]
+		},
+		{
+			"title": "Phễu 48h · ≥ 10 phiếu",
+			"tag": "gia hạn 1 lần",
+			"note": "Thiếu 10 phiếu thì tự gia hạn đúng một lần 48h; hết gia hạn vẫn thiếu thì gỡ vụ và hoàn cọc.",
+			"items": [
+				{"label": "Tua 48h phễu", "run": func() -> void: on_action.call("funnel_tick")},
+				{"label": "Thiếu phiếu · gỡ vụ", "run": func() -> void: on_action.call("funnel_dismiss")},
+				{"label": "≥90% vi phạm", "run": func() -> void: on_action.call("l1_violation")},
+				{"label": "≥90% không vi phạm", "run": func() -> void: on_action.call("l1_clean")}
+			]
+		},
+		{
+			"title": "Khiếu nại 100 INK & xét lại",
+			"tag": "Cấp 2 & 3",
+			"note": "Kết quả Cấp 1 chưa chia INK. Tác giả cọc 100 INK để Cấp 2 & 3 xét lại, hoặc 50% Cấp 1 khi chưa có Cấp 2.",
+			"items": [
+				{"label": "Khiếu nại 100 INK", "run": func() -> void: on_action.call("appeal")},
+				{"label": "Khiếu nại · 50% C1", "run": func() -> void: on_action.call("appeal_tier1")},
+				{"label": "Xét lại: VI PHẠM", "run": func() -> void: on_action.call("review_violation")},
+				{"label": "Xét lại: KHÔNG VP", "run": func() -> void: on_action.call("review_clean")}
+			]
+		},
+		{
+			"title": "Kết luận & chia quỹ",
+			"tag": "20% / 80%",
+			"note": "Tịch thu 1.100 INK khi khiếu nại thất bại (hoặc 1.000 INK nếu không khiếu nại): 20% cho người tố cáo đúng, 80% chia theo trọng số cho phiếu đúng.",
+			"items": [
+				{"label": "Chốt VI PHẠM · 20/80", "run": func() -> void: on_action.call("final_violation")},
+				{"label": "Chốt KHÔNG VI PHẠM", "run": func() -> void: on_action.call("final_clean")},
+				{"label": "Chạy toàn bộ kịch bản", "run": func() -> void: on_action.call("scenario")}
+			],
+			"footer": {"label": "Đặt lại dữ liệu mẫu", "tone": "danger", "run": on_reset}
+		}
 	]
-	var grid := HFlowContainer.new()
-	grid.add_theme_constant_override("h_separation", 5)
-	grid.add_theme_constant_override("v_separation", 5)
-	for entry in actions:
-		var key := str(entry[0])
-		var chip := _dark_chip(str(entry[1]), false)
-		chip.add_theme_font_size_override("font_size", 8)
-		chip.pressed.connect(func() -> void: on_action.call(key))
-		grid.add_child(chip)
-	box.add_child(grid)
-	box.add_child(UiKit.label("Vụ đang chọn: %s" % _case_title(case_id), 6, Color(0.96, 0.92, 0.85, 0.55)))
-	return card
 
 
 func _case_title(case_id: String) -> String:

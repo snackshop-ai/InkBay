@@ -63,7 +63,7 @@ func _render() -> void:
 	var col: VBoxContainer = page["col"]
 	col.add_theme_constant_override("separation", 12)
 	col.add_child(_back_row())
-	col.add_child(components.header_card(app.demo_account_list(), _switch_account, _toggle_shifts, _open_ledger_tab))
+	col.add_child(components.header_card(_toggle_shifts, _open_ledger_tab))
 	col.add_child(components.tab_bar(tab, _set_tab))
 	if tab != "rank" and widget.has_banner():
 		col.add_child(widget.rank_change_banner(_queue_render))
@@ -76,6 +76,8 @@ func _render() -> void:
 			_render_ledger(col)
 		_:
 			_render_cases(col)
+	UI.add_rule_link(col, app, "moderation")
+	app.set_sim_groups(self, _sim_groups())
 	if keep > 0:
 		_restore_scroll.call_deferred(keep)
 
@@ -127,13 +129,7 @@ func _toggle_shifts() -> void:
 
 func _render_cases(col: VBoxContainer) -> void:
 	col.add_child(components.section_head("Trung tâm tố cáo", "%d hồ sơ" % state.cases.size(), "Gửi tố cáo · 20 INK", _open_submit_modal))
-	col.add_child(components.info_card(
-		"GOM 30 NGÀY · NGƯỠNG 5 ĐỘC GIẢ",
-		"Mỗi tố cáo khóa 20 INK (0,20 Pi). Đủ 5 độc giả khác nhau trong 30 ngày mới mở phễu 48h. Quá hạn mà chưa đủ, hệ thống hoàn 100% cọc 20 INK cho từng người gửi.",
-		UiKit.PAPER_2,
-		UiKit.LINE,
-		UiKit.ACCENT
-	))
+	col.add_child(UI.rule_note("Cọc 20 INK · đủ 5 độc giả khác nhau trong 30 ngày mới mở phễu; quá hạn thì hoàn 100% cọc.", "info"))
 	col.add_child(_filter_strip(STATUS_FILTERS_LOCAL, status_filter, func(key: String) -> void:
 		status_filter = key
 		_render()
@@ -142,7 +138,6 @@ func _render_cases(col: VBoxContainer) -> void:
 		reason_filter = key
 		_render()
 	))
-	_render_simulator(col)
 
 	var rows: Array = _filtered_cases()
 	col.add_child(components.section_head("Hồ sơ theo lưu trình", "%d vụ" % rows.size()))
@@ -229,7 +224,7 @@ func _appeal_open(case_data: Dictionary) -> bool:
 	return str(appeal.get("state", "")) == ReportCenterTypes.APPEAL_OPEN and deadline > int(Time.get_unix_time_from_system())
 
 
-func _render_simulator(col: VBoxContainer) -> void:
+func _sim_groups() -> Array:
 	var open_rows: Array = []
 	for case_data in state.cases:
 		if typeof(case_data) == TYPE_DICTIONARY and not ReportCenterTypes.is_resolved(case_data):
@@ -240,24 +235,36 @@ func _render_simulator(col: VBoxContainer) -> void:
 			sim_case_id = ""
 	if sim_case_id.is_empty() and not open_rows.is_empty():
 		sim_case_id = str(open_rows[0].get("id", ""))
-	col.add_child(components.section_head("Mô phỏng kiểm thử nhanh", "%d vụ đang mở" % open_rows.size(), "Đặt lại mẫu", _reset_demo))
+	var groups: Array
 	if open_rows.is_empty():
-		col.add_child(components.empty_state("Không còn vụ đang mở", "Các vụ đã chốt vẫn xem được kết luận và bảng chia 20% / 80% trong danh sách."))
-		return
-	var strip := UiKit.hscroll(32)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 5)
-	strip.add_child(row)
-	for case_data in open_rows:
-		var case_id := str(case_data.get("id", ""))
-		var chip := UiKit.chip(_short_title(str(case_data.get("story_title", "Tác phẩm")), 18), case_id == sim_case_id, 7)
-		chip.pressed.connect(func() -> void:
-			sim_case_id = case_id
-			_render()
-		)
-		row.add_child(chip)
-	col.add_child(strip)
-	col.add_child(components.simulator_panel(sim_case_id, _run_simulator_action))
+		groups = widget.simulator_groups(_queue_render)
+	else:
+		groups = components.simulator_groups(sim_case_id, open_rows, _pick_sim_case, _run_simulator_action, _reset_demo)
+	groups.append(_role_group())
+	return groups
+
+
+func _role_group() -> Dictionary:
+	var items: Array = []
+	for account in app.demo_account_list():
+		var account_id := str(account[1])
+		var account_name := str(account[0])
+		items.append({
+			"label": account_name,
+			"active": account_id == str(app.current_user_id),
+			"run": func() -> void: _switch_account(account_id, account_name)
+		})
+	return {
+		"title": "Vai thử nghiệm",
+		"tag": "PHÂN QUYỀN",
+		"note": "Đổi tài khoản để kiểm tra khóa xung đột lợi ích Tác giả / Dịch giả và quyền nhận ca.",
+		"items": items
+	}
+
+
+func _pick_sim_case(case_id: String) -> void:
+	sim_case_id = case_id
+	_render()
 
 
 func _short_title(text: String, max_chars: int) -> String:
@@ -391,19 +398,11 @@ func _render_shifts(col: VBoxContainer) -> void:
 # ---------------------------------------------------------------- tab: cấp bậc
 
 func _render_rank(col: VBoxContainer) -> void:
-	col.add_child(components.section_head("Cấp bậc & uy tín kiểm duyệt", "Cấp %d · %s" % [state.current_tier(), ReportCenterTypes.weight_x(state.current_tier())]))
+	col.add_child(components.section_head("Cấp bậc & uy tín kiểm duyệt"))
 	col.add_child(widget.rank_progression_card(false))
 	if widget.has_banner():
 		col.add_child(widget.rank_change_banner(_queue_render))
-	col.add_child(widget.simulator_panel(_queue_render))
-	col.add_child(components.info_card(
-		"XÉT LÊN CẤP TỪ KẾT QUẢ CẤP 1",
-		"Phiên Cấp 1 đạt ≥ 90% đồng thuận là căn cứ cập nhật độ chính xác. Cấp 1 → Cấp 2 cần 15 ca, độ chính xác ≥ 80%, trượt 15 ca ≥ 80%, đúng hạn ≥ 90%. Cấp 2 → Cấp 3 cần 35 ca (15 ca ở Cấp 2), ≥ 88%, trượt 15 ca ≥ 86%, đúng hạn ≥ 95%. Vùng nguy hiểm: Cấp 3 dưới 82% / 84%, Cấp 2 dưới 75% / 76%.",
-		UiKit.PAPER_2,
-		UiKit.LINE,
-		UiKit.MUTED
-	))
-	col.add_child(components.rules_block())
+	col.add_child(UI.rule_note("Cấp 1 → 2: 15 ca, ≥80% chính xác, ≥80% trượt 15 ca, ≥90% đúng hạn. Cấp 2 → 3: 35 ca (15 ca ở Cấp 2), ≥88%, ≥86% trượt 15 ca, ≥95% đúng hạn. Hạ cấp khi Cấp 3 dưới 82% / 84%, Cấp 2 dưới 75% / 76%.", "warning"))
 
 
 # ---------------------------------------------------------------- tab: sổ cái
@@ -429,7 +428,6 @@ func _render_ledger(col: VBoxContainer) -> void:
 			col.add_child(components.ledger_row(rows[index]))
 		if rows.size() > limit:
 			col.add_child(UiKit.label("Đang hiển thị %d dòng mới nhất trên %d dòng." % [limit, rows.size()], 7, UiKit.MUTED))
-	col.add_child(components.rules_block())
 
 
 func _report_position_text(case_data: Dictionary) -> String:
@@ -1059,12 +1057,6 @@ func _open_detail_modal(case_id: String) -> void:
 		var appeal_button := _submit_button("Khiếu nại · cọc 100 INK")
 		appeal_button.pressed.connect(func() -> void: _open_appeal_modal(case_id))
 		footer.add_child(appeal_button)
-	if not ReportCenterTypes.is_resolved(case_data):
-		var simulate_button := UiKit.ghost_button("Mô phỏng bước tiếp theo", 10)
-		simulate_button.pressed.connect(func() -> void: _run_detail_simulation(case_id))
-		footer.add_child(simulate_button)
-
-
 func _next_step_text(case_data: Dictionary) -> String:
 	match state.case_stage(case_data):
 		ReportCenterTypes.STAGE_COLLECT:
@@ -1098,26 +1090,3 @@ func _next_step_text(case_data: Dictionary) -> String:
 				return "Vụ đã bị gỡ vì thiếu phiếu sau 48h + 1 lần gia hạn; hoàn 20 INK cọc tố cáo và 100% cọc kiểm duyệt, cọc tác phẩm tiếp tục chu kỳ 90 ngày."
 			return "Kết luận cuối cùng đã chốt; bảng kê 20%% / 80%% và các dòng hoàn cọc nằm trong sổ cái."
 	return ""
-
-
-func _run_detail_simulation(case_id: String) -> void:
-	var case_data := state.get_case(case_id)
-	if case_data.is_empty():
-		return
-	var result: Dictionary = {}
-	match state.case_stage(case_data):
-		ReportCenterTypes.STAGE_COLLECT:
-			var progress := state.collection_progress(case_data)
-			result = state.simulate_add_reports(case_id, maxi(1, int(progress.get("missing", 1))))
-		ReportCenterTypes.STAGE_L1:
-			result = state.simulate_l1_consensus(case_id, ReportCenterTypes.VERDICT_VIOLATION)
-		ReportCenterTypes.STAGE_APPEAL:
-			result = state.simulate_appeal(case_id, "")
-		ReportCenterTypes.STAGE_REVIEW:
-			result = state.simulate_review(case_id, ReportCenterTypes.VERDICT_VIOLATION)
-		_:
-			app.toast("Vụ việc đã chốt kết luận cuối cùng.")
-			return
-	app.toast(str(result.get("message", "Đã chạy bước mô phỏng.")))
-	_render()
-	_open_detail_modal(case_id)

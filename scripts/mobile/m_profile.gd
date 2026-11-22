@@ -36,6 +36,7 @@ func build(p_app: Control) -> void:
 	col.add_child(_notification_settings_card())
 	col.add_child(_settings_card())
 	col.add_child(UiKit.wrap("Hồ sơ và tài sản là dữ liệu mô phỏng trên máy. Giao dịch on-chain trong bản demo không dùng tiền thật.", 8, UiKit.MUTED))
+	app.set_sim_groups(self, _sim_groups())
 	if restore_scroll >= 0:
 		var target := restore_scroll
 		restore_scroll = -1
@@ -63,6 +64,43 @@ func _refresh_keep_position() -> void:
 	if is_instance_valid(page_scroll):
 		restore_scroll = page_scroll.scroll_vertical
 	app.show_profile()
+
+
+func _sim_groups() -> Array:
+	var groups: Array = []
+	if app.moderator_rank != null:
+		var widget := ModeratorProfileWidget.new(app)
+		groups.append_array(widget.simulator_groups(_refresh_keep_position))
+	var status: Dictionary = app.store.translator_reviewer_status()
+	var assessment: Dictionary = status.get("assessment", {})
+	if str(assessment.get("status", "")) == "pending":
+		var verified: Array = status.get("verified", [])
+		var code := str(verified[0]) if not verified.is_empty() else "vi"
+		var country := str(assessment.get("country", ""))
+		groups.append({
+			"title": "Xác thực ngôn ngữ bản địa",
+			"tag": "hội đồng",
+			"note": "Bài làm đang chờ hội đồng bản ngữ. Chốt mô phỏng để mở quyền chấm phiên 3 ngày nếu đạt.",
+			"items": [
+				{"label": "Chốt hội đồng bản ngữ", "run": Callable(self, "_sim_native_verify").bind(code, country)}
+			]
+		})
+	groups.append({
+		"title": "Mở nhanh mô phỏng",
+		"tag": "điều hướng",
+		"note": "Bảng mô phỏng đầy đủ nằm trong từng module để tránh lặp lại trên hồ sơ.",
+		"items": [
+			{"label": "Mô phỏng bài thi ngôn ngữ", "run": func() -> void: app.open_language_assessment()},
+			{"label": "Mô phỏng kiểm duyệt", "run": func() -> void: app.open_report_center()}
+		]
+	})
+	return groups
+
+
+func _sim_native_verify(code: String, country: String) -> void:
+	var result: Dictionary = app.store.translator_simulate_native_peer_review(code, country)
+	app.toast(str(result.get("message", "Chưa thể chốt bài xác thực.")))
+	_refresh_keep_position()
 
 
 func _profile() -> Dictionary:
@@ -318,59 +356,22 @@ func _stat_rule() -> ColorRect:
 func _wallet_card() -> Control:
 	app.wallet_state.sync_pi_from_store()
 	var wallet: WalletState = app.wallet_state
-	var card := UiKit.panel(UiKit.PINE, 20, Color(UiKit.GOLD_BRIGHT.r, UiKit.GOLD_BRIGHT.g, UiKit.GOLD_BRIGHT.b, 0.24), 1, Vector4(15, 13, 15, 13))
-	var glow := TextureRect.new()
-	glow.texture = UiKit.radial_glow(Color(0.95, 0.75, 0.45, 0.28))
-	glow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	glow.stretch_mode = TextureRect.STRETCH_SCALE
-	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.add_child(glow)
+	var card := UI.dark_card(Vector4(15, 13, 15, 13))
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 8)
+	box.add_theme_constant_override("separation", UITokens.S_MD)
 	card.add_child(box)
 
-	var top := HBoxContainer.new()
-	top.add_child(UiKit.tracked("VÍ PI & INK", 7, UiKit.GOLD_BRIGHT, 2))
-	var fill := Control.new()
-	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(fill)
-	top.add_child(UiKit.badge("MÔ PHỎNG", UiKit.PINE, UiKit.OK_SOFT))
-	box.add_child(top)
-	box.add_child(UiKit.label("%s INK khả dụng" % UiKit.token(wallet.available_leaf), 24, UiKit.CREAM, true))
-	box.add_child(UiKit.label("Giá trị tham chiếu ≈ %.2f Pi · tỷ giá 100 INK = 1 Pi" % (wallet.available_leaf / WalletTypes.RATE_INK_PER_PI), 8, Color(0.96, 0.92, 0.85, 0.65)))
-
-	var chips := HBoxContainer.new()
-	chips.add_theme_constant_override("separation", 7)
-	chips.add_child(_asset_stat("SỐ DƯ PI", "%.2f Pi" % wallet.pi_balance))
-	chips.add_child(_asset_stat("ĐANG KHÓA", "%s INK" % UiKit.token(wallet.locked_leaf)))
-	chips.add_child(_asset_stat("KÝ QUỸ 90 NGÀY", "%s INK" % UiKit.token(wallet.story_escrow_locked_leaf)))
-	box.add_child(chips)
-
-	var lock_note := "Cọc đánh giá %s INK · bể dịch giả %s INK · ký quỹ tác phẩm %s INK" % [UiKit.token(wallet.review_locked_leaf), UiKit.token(wallet.translator_pool_locked_leaf + wallet.translator_application_locked_leaf + wallet.recruitment_pool_locked_leaf), UiKit.token(wallet.story_escrow_locked_leaf)]
-	box.add_child(UiKit.wrap(lock_note, 8, Color(0.96, 0.92, 0.85, 0.62)))
-
-	var actions := HBoxContainer.new()
-	actions.add_theme_constant_override("separation", 7)
-	var topup := UiKit.cream_button("Mở Ví Pi & INK", 10)
-	topup.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	topup.custom_minimum_size = Vector2(0, 34)
-	topup.pressed.connect(func() -> void: app.go_tab("wallet"))
-	actions.add_child(topup)
-	box.add_child(actions)
+	var head := HBoxContainer.new()
+	head.add_child(UiKit.label("Ví Pi & INK", UITokens.T_SECTION, UITokens.TEXT_ON_DARK, true))
+	head.add_child(UiKit.spacer())
+	head.add_child(UiKit.tracked("100 INK = 1 PI", UITokens.T_MICRO, UITokens.GOLD_BRIGHT, 1))
+	box.add_child(head)
+	box.add_child(UI.currency(wallet.available_leaf, {"dark": true, "size": 22, "caption": "Số dư khả dụng"}))
+	var open_wallet := UiKit.cream_button("Mở Ví & xem dòng tiền ›", 10)
+	open_wallet.custom_minimum_size = Vector2(0, 34)
+	open_wallet.pressed.connect(func() -> void: app.go_tab("wallet"))
+	box.add_child(open_wallet)
 	return card
-
-
-func _asset_stat(label_text: String, value: String) -> Control:
-	var panel := UiKit.panel(Color(1, 1, 1, 0.07), 10, Color(1, 1, 1, 0.1), 1, Vector4(9, 6, 9, 6))
-	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 1)
-	panel.add_child(box)
-	box.add_child(UiKit.tracked(label_text, 6, Color(0.96, 0.92, 0.85, 0.5), 1))
-	var amount := UiKit.label(value, 12, UiKit.CREAM)
-	amount.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	box.add_child(amount)
-	return panel
 
 
 func _translator_section() -> Control:
@@ -1204,14 +1205,6 @@ func _native_verification_card() -> Control:
 		if str(assessment.get("status", "")) == "pending":
 			box.add_child(UiKit.badge("Đang chờ hội đồng bản ngữ", UiKit.WARN_INK, UiKit.WARN_BG))
 			box.add_child(UiKit.wrap("Bài làm đã được phân ngẫu nhiên. Khi hội đồng đánh giá xong, quyền chấm phiên 3 ngày sẽ được mở nếu đạt.", 8, UiKit.INK_2))
-			var simulate := UiKit.ghost_button("Mô phỏng chốt hội đồng · demo", 8)
-			simulate.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-			simulate.pressed.connect(func() -> void:
-				var result: Dictionary = app.store.translator_simulate_native_peer_review(selected_language, str(assessment.get("country", "")))
-				app.toast(str(result.get("message", "Chưa thể chốt bài xác thực.")))
-				_refresh_keep_position()
-			)
-			box.add_child(simulate)
 		else:
 			box.add_child(UiKit.wrap("Xác thực để đủ điều kiện đặt cọc 1 INK/lượt đánh giá bản dịch. Lượt đạt chuẩn được chia quỹ (100 + N) INK; đánh giá sơ sài hoặc không hợp tác sẽ mất cọc.", 8, UiKit.INK_2))
 			var start := UiKit.button("Xác thực ngôn ngữ ngay", true, 9)
@@ -1317,13 +1310,12 @@ func _moderator_section() -> Control:
 		return section
 	var widget := ModeratorProfileWidget.new(app)
 	section.add_child(_section_head("Kiểm duyệt viên & uy tín", "Mở Trung tâm tố cáo", app.open_report_center))
-	section.add_child(UiKit.wrap("Hồ sơ kiểm duyệt của vai %s. Chỉ độc giả thuần túy (không huy hiệu Tác giả hoặc Dịch giả) được kích hoạt hồ sơ và xét lên/hạ cấp." % app.current_user_label(), 8, UiKit.MUTED))
+	section.add_child(UI.rule_note("Vai %s · chỉ độc giả thuần túy được kiểm duyệt và xét cấp." % app.current_user_label(), "info"))
 	var notice := str(app.report_center.moderation_notice())
 	if not notice.is_empty():
 		var tone := UiKit.ACCENT if not str(app.report_center.moderation_lock_reason()).is_empty() else UiKit.WARN_INK
 		section.add_child(UiKit.wrap(notice, 8, tone))
 	section.add_child(widget.rank_progression_card(true))
-	section.add_child(widget.simulator_panel(_refresh_keep_position))
 	return section
 
 func _language_section() -> Control:
@@ -1333,7 +1325,7 @@ func _language_section() -> Control:
 	if state == null:
 		return section
 	section.add_child(_section_head("Thẩm định ngôn ngữ bản địa", "Mở bài đánh giá", app.open_language_assessment))
-	section.add_child(UiKit.wrap("Hồ sơ %s · %s. Bài đánh giá 10 câu, trọng số 40/35/25 và 3 cổng bắt buộc; bậc thẩm định chỉ mở quyền chấm chéo, không phát INK thưởng." % [app.current_user_label(), AssessmentTypes.tier_short(state.tier())], 8, UiKit.MUTED))
+	section.add_child(UI.rule_note("%s · bài 10 câu, 40/35/25, 3 cổng bắt buộc; bậc thẩm định không phát INK thưởng." % AssessmentTypes.tier_short(state.tier()), "info"))
 	var card := UiKit.panel(UiKit.SURFACE, 14, UiKit.LINE, 1, Vector4(12, 10, 12, 10))
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 6)

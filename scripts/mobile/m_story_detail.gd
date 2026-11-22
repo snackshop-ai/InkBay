@@ -48,6 +48,7 @@ func _render() -> void:
 	for section in [_build_header(), _build_edition_switcher(), _build_actions(), _build_nft_stake_card(), _build_translations(), _build_chapters(), _build_report()]:
 		section.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		column.add_child(section)
+	app.set_sim_groups(self, _sim_groups())
 
 func _build_header() -> Control:
 	var box := VBoxContainer.new()
@@ -231,27 +232,29 @@ func _build_nft_stake_card() -> Control:
 			stake.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			stake.pressed.connect(_open_stake_sheet)
 			column.add_child(stake)
-		else:
-			column.add_child(UiKit.wrap(str(eligibility.get("message", "Tác giả và dịch giả không thể stake truyện mình phát hành.")), 8, Color(0.96, 0.92, 0.85, 0.68)))
 	var active_leaf := detail_engine.active_stake_leaf(_story_id())
 	if active_leaf > 0.0:
 		column.add_child(UiKit.wrap("Đang stake %s INK · ưu đãi mở khóa 15%%" % UiKit.token(active_leaf), 8, UiKit.OK_SOFT))
 		var due := _nearest_due()
 		if due > 0: column.add_child(UiKit.wrap("Tự hoàn 100%% gốc vào %s" % app.story_staking.time_label(due), 8, UiKit.OK_SOFT))
-	column.add_child(_time_simulator_bar())
 	return card
 
-func _time_simulator_bar() -> Control:
-	var row := HFlowContainer.new()
-	row.add_theme_constant_override("h_separation", 5)
-	row.add_theme_constant_override("v_separation", 4)
-	row.add_child(UiKit.label("Mô phỏng:", 8, Color(0.96, 0.92, 0.85, 0.72)))
-	for item in [[1, "+1 ngày"], [7, "+7 ngày"], [30, "+30 ngày"]]:
-		var days := int(item[0])
-		var button := UiKit.chip(str(item[1]), false, 8)
-		button.pressed.connect(func() -> void: _advance_staking(days))
-		row.add_child(button)
-	return row
+
+func _sim_groups() -> Array:
+	if story.is_empty():
+		return []
+	return [
+		{
+			"title": "Stake & hoàn 100% gốc",
+			"tag": app.story_staking.time_label(app.story_staking.simulated_now),
+			"note": "Tua ngày để kiểm tra tự hoàn đủ INK gốc của vị thế stake trên truyện này. Không có lãi, không in thêm INK.",
+			"items": [
+				{"label": "+1 ngày", "run": Callable(self, "_advance_staking").bind(1)},
+				{"label": "+7 ngày", "run": Callable(self, "_advance_staking").bind(7)},
+				{"label": "+30 ngày", "run": Callable(self, "_advance_staking").bind(30)}
+			]
+		}
+	]
 
 func _advance_staking(days: int) -> void:
 	var refunds: Array = app.story_staking.advance_days(days)

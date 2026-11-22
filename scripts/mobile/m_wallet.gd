@@ -34,8 +34,9 @@ func build(p_app: Control) -> void:
 	col.add_child(swap_card)
 	col.add_child(_quick_actions())
 	col.add_child(_ledger_card())
-	col.add_child(WalletVaultComponents.simulator_card(app))
-	col.add_child(UiKit.wrap("Ví mô phỏng trên thiết bị. Tỷ giá cố định 100 INK = 1 Pi; mọi khoản hoàn, chia và mở khóa đều lấy từ cọc thật, không in thêm INK.", 8, UiKit.MUTED))
+	col.add_child(UI.rule_note("Tip dùng ngay · bản dịch khóa 90 ngày · ký quỹ 1.000 INK / 90 ngày · stake hoàn 100% gốc · 100 INK = 1 Pi."))
+	UI.add_rule_link(col, app, "economy")
+	app.set_sim_groups(self, WalletVaultComponents.simulator_groups(app))
 
 
 func scroll_to_swap() -> void:

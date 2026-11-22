@@ -50,6 +50,7 @@ func build(p_app: Control) -> void:
 	_render_library()
 	if not app.wallet_state.changed.is_connected(_on_wallet_changed):
 		app.wallet_state.changed.connect(_on_wallet_changed)
+	app.set_sim_groups(self, _sim_groups())
 
 
 func _header() -> Control:
@@ -398,6 +399,28 @@ func _render_library() -> void:
 	catalog_host.add_child(_segments())
 	catalog_host.add_child(_filter_bar())
 	catalog_host.add_child(_catalog_section())
+	app.set_sim_groups(self, _sim_groups())
+
+
+func _sim_groups() -> Array:
+	return [
+		{
+			"title": "Vị thế stake · hoàn 100% gốc",
+			"tag": app.story_staking.time_label(app.story_staking.simulated_now),
+			"note": "Tua ngày để kiểm tra tự hoàn đủ INK gốc khi hết kỳ stake. Không tạo lãi và không in thêm INK.",
+			"items": [
+				{"label": "+1 ngày", "run": Callable(self, "_sim_advance_staking").bind(1)},
+				{"label": "+7 ngày", "run": Callable(self, "_sim_advance_staking").bind(7)},
+				{"label": "+30 ngày", "run": Callable(self, "_sim_advance_staking").bind(30)}
+			]
+		}
+	]
+
+
+func _sim_advance_staking(days: int) -> void:
+	var refunds: Array = app.story_staking.advance_days(days)
+	_render_library()
+	app.toast("Đã tua %d ngày · tự hoàn %d vị thế, đủ 100%% INK gốc." % [days, refunds.size()])
 
 
 func refresh_library() -> void:
@@ -602,7 +625,6 @@ func _catalog_section() -> Control:
 	else:
 		for story in stories:
 			box.add_child(_library_story_card(story))
-	box.add_child(_time_simulator())
 	return box
 
 
@@ -611,29 +633,6 @@ func _current_tab_title() -> String:
 		if str(pair[0]) == app.library_segment:
 			return str(pair[1])
 	return "Tất cả"
-
-
-func _time_simulator() -> Control:
-	var panel := UiKit.panel(UiKit.PINE, 14, Color("#536457"), 1, Vector4(10, 9, 10, 9))
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 6)
-	panel.add_child(box)
-	box.add_child(UiKit.label("MÔ PHỎNG ĐÁO HẠN · HOÀN 100% GỐC", 7, UiKit.GOLD_BRIGHT, true))
-	box.add_child(UiKit.label("Thời điểm hệ thống · %s" % app.story_staking.time_label(app.story_staking.simulated_now), 8, UiKit.CREAM))
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 5)
-	for item in [[1, "+1 ngày"], [7, "+7 ngày"], [30, "+30 ngày"]]:
-		var days := int(item[0])
-		var button := UiKit.chip(str(item[1]), false, 8)
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.pressed.connect(func() -> void:
-			var refunds: Array = app.story_staking.advance_days(days)
-			_render_library()
-			app.toast("Đã tua %d ngày · tự hoàn %d vị thế, đủ 100%% INK gốc." % [days, refunds.size()])
-		)
-		row.add_child(button)
-	box.add_child(row)
-	return panel
 
 
 func _library_story_card(story: Dictionary) -> Control:

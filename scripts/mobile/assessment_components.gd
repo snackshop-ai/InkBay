@@ -501,47 +501,48 @@ static func _rubric_cell(label: String, value: float) -> Control:
 
 # ---------------------------------------------------------------- mô phỏng
 
-static func simulator_card(app: Control, _view: Control) -> Control:
+static func simulator_groups(app: Control) -> Array:
 	var state: AssessmentState = app.language_assessment
-	var parts := _card_body(UiKit.SURFACE)
-	var col: VBoxContainer = parts[1]
-	col.add_child(_head("Mô phỏng kiểm thử nhanh", "KIỂM THỬ", UiKit.ACCENT))
-	col.add_child(UiKit.wrap("Mỗi nút chạy đúng engine thật trên hồ sơ hiện tại: bốc đề, cổng bắt buộc, vùng biên, cooldown, thăng/hạ bậc và khóa 24 giờ.", 8, UiKit.MUTED))
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 6)
-	grid.add_theme_constant_override("v_separation", 6)
-	grid.add_child(_sim_button("Sinh đề mới", func() -> void: _run(app, state.start_exam(false))))
-	grid.add_child(_sim_button("Nộp bài ĐẠT >= 80%", func() -> void: _run(app, state.simulate_pass())))
-	grid.add_child(_sim_button("Điểm cao nhưng trượt bẫy", func() -> void: _run(app, state.simulate_gate_fail())))
-	grid.add_child(_sim_button("Nộp quá nhanh 45 giây", func() -> void: _run(app, state.simulate_too_fast())))
-	grid.add_child(_sim_button("Vùng biên 75–79%", func() -> void: _run(app, state.simulate_borderline())))
-	grid.add_child(_sim_button("Chấm chéo ẩn danh · ĐẠT", func() -> void: _run(app, state.resolve_pending_review(0))))
-	grid.add_child(_sim_button("Chấm chéo ẩn danh · TRƯỢT", func() -> void: _run(app, state.resolve_pending_review(-6))))
-	grid.add_child(_sim_button("Tích lũy 25 ca đạt", func() -> void: _run(app, state.simulate_cases(25, 25))))
-	grid.add_child(_sim_button("Qua bài nâng cao", func() -> void: _run(app, state.pass_advanced_exam())))
-	grid.add_child(_sim_button("Tích lũy 40 ca đạt", func() -> void: _run(app, state.simulate_cases(40, 40))))
-	grid.add_child(_sim_button("Hạ cấp do tụt chính xác", func() -> void: _run(app, state.simulate_demote())))
-	grid.add_child(_sim_button("Bỏ hạn ca (khóa 24h)", func() -> void: _run(app, state.record_timeout())))
-	grid.add_child(_sim_button("Tua 24 giờ", func() -> void: _run(app, state.advance_hours(24))))
-	grid.add_child(_sim_button("Đổi vai: Tác giả", func() -> void: app.call("set_language_role", true, false)))
-	grid.add_child(_sim_button("Đổi vai: Dịch giả", func() -> void: app.call("set_language_role", false, true)))
-	grid.add_child(_sim_button("Về độc giả thuần", func() -> void: app.call("set_language_role", false, false)))
-	col.add_child(grid)
-	col.add_child(UiKit.vline(1, UiKit.LINE))
-	var reset := UiKit.ghost_button("Đặt lại hồ sơ ngôn ngữ mẫu", 8)
-	reset.add_theme_color_override("font_color", UiKit.ACCENT)
-	reset.pressed.connect(func() -> void: _run(app, state.reset_demo()))
-	col.add_child(reset)
-	return parts[0]
-
-
-static func _sim_button(text: String, callback: Callable) -> Control:
-	var button := UiKit.button(text, false, 8)
-	button.custom_minimum_size = Vector2(0, 34)
-	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.pressed.connect(callback)
-	return button
+	return [
+		{
+			"title": "Bài thi & phán quyết",
+			"tag": "đề",
+			"note": "Bốc đề mới, nộp ĐẠT, trượt bẫy bắt buộc, nộp quá nhanh và vùng biên 75–79%.",
+			"items": [
+				{"label": "Sinh đề mới", "run": func() -> void: _run(app, state.start_exam(false))},
+				{"label": "Nộp bài ĐẠT ≥ 80%", "run": func() -> void: _run(app, state.simulate_pass())},
+				{"label": "Điểm cao nhưng trượt bẫy", "run": func() -> void: _run(app, state.simulate_gate_fail())},
+				{"label": "Nộp quá nhanh 45 giây", "run": func() -> void: _run(app, state.simulate_too_fast())},
+				{"label": "Vùng biên 75–79%", "run": func() -> void: _run(app, state.simulate_borderline())},
+				{"label": "Chấm chéo ẩn danh · ĐẠT", "run": func() -> void: _run(app, state.resolve_pending_review(0))},
+				{"label": "Chấm chéo ẩn danh · TRƯỢT", "run": func() -> void: _run(app, state.resolve_pending_review(-6))}
+			]
+		},
+		{
+			"title": "Lộ trình ba bậc",
+			"tag": "thăng hạng",
+			"note": "Tích lũy ca, bài nâng cao, hạ cấp và khóa 24 giờ khi bỏ hạn.",
+			"items": [
+				{"label": "Tích lũy 25 ca đạt", "run": func() -> void: _run(app, state.simulate_cases(25, 25))},
+				{"label": "Qua bài nâng cao", "run": func() -> void: _run(app, state.pass_advanced_exam())},
+				{"label": "Tích lũy 40 ca đạt", "run": func() -> void: _run(app, state.simulate_cases(40, 40))},
+				{"label": "Hạ cấp do tụt chính xác", "run": func() -> void: _run(app, state.simulate_demote())},
+				{"label": "Bỏ hạn ca (khóa 24h)", "run": func() -> void: _run(app, state.record_timeout())},
+				{"label": "Tua 24 giờ", "run": func() -> void: _run(app, state.advance_hours(24))}
+			]
+		},
+		{
+			"title": "Vai thử nghiệm",
+			"tag": "rào chắn",
+			"note": "Huy hiệu Tác giả/Dịch giả khóa quyền thẩm định chéo; đổi vai để kiểm tra.",
+			"items": [
+				{"label": "Vai Tác giả", "run": func() -> void: app.call("set_language_role", true, false)},
+				{"label": "Vai Dịch giả", "run": func() -> void: app.call("set_language_role", false, true)},
+				{"label": "Về độc giả thuần", "run": func() -> void: app.call("set_language_role", false, false)}
+			],
+			"footer": {"label": "Đặt lại hồ sơ ngôn ngữ mẫu", "tone": "danger", "run": func() -> void: _run(app, state.reset_demo())}
+		}
+	]
 
 
 static func _run(app: Control, result: Dictionary) -> void:

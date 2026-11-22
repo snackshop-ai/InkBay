@@ -70,6 +70,7 @@ func build(p_app: Control) -> void:
 		col = gate_page["col"]
 		col.add_theme_constant_override("separation", 16)
 		_build_gate()
+		app.set_sim_groups(self, _sim_groups())
 		return
 
 	var tab_wrap := MarginContainer.new()
@@ -97,6 +98,54 @@ func build(p_app: Control) -> void:
 			_build_community()
 		_:
 			_build_dashboard()
+	app.set_sim_groups(self, _sim_groups())
+
+
+func _sim_groups() -> Array:
+	var groups: Array = [
+		{
+			"title": "Ký quỹ & khiếu nại",
+			"tag": "90 ngày",
+			"note": "Kiểm tra đăng truyện trừ 1.000 INK, tua 90 ngày hoàn cọc, và luồng khiếu nại 100 INK khi tố cáo đạt ≥90% đồng thuận.",
+			"items": [
+				{"label": "Mở mô phỏng ký quỹ", "run": func() -> void: _open_author_simulator("")}
+			]
+		},
+		{
+			"title": "Trạng thái tác giả",
+			"tag": "demo",
+			"note": "Chỉ xem trước trạng thái huy hiệu và mức tịch thu; không tạo INK hay Pi mới.",
+			"items": [
+				{"label": "Đủ điều kiện", "run": app.author_demo_eligible},
+				{"label": "Vi phạm nhẹ +7 ngày", "run": app.author_demo_light},
+				{"label": "Tịch thu 50%", "run": app.author_demo_severe},
+				{"label": "Tịch thu 100%", "run": app.author_demo_severe_full},
+				{"label": "Khôi phục mẫu 7/10", "run": app.author_demo_seed}
+			],
+			"footer": {"label": "Về người đọc mới", "tone": "danger", "run": app.author_demo_reset}
+		}
+	]
+	var session_items: Array = []
+	for entry in RECRUITMENT.author_candidates(app.store, _author()):
+		var candidate: Dictionary = entry
+		if str(candidate.get("status", "")) != RECRUITMENT_TYPES.SESSION_REVIEWING:
+			continue
+		var label_text := "Chốt phiên · %s" % str(candidate.get("pen_name", "Ứng viên"))
+		session_items.append({"label": label_text, "run": Callable(self, "_sim_close_candidate").bind(str(candidate.get("session_id", "")))})
+	if not session_items.is_empty():
+		groups.append({
+			"title": "Phiên tuyển dịch 72 giờ",
+			"tag": "%d phiên" % session_items.size(),
+			"note": "Chốt phiên mù để kiểm tra cọc 1 INK và tỷ lệ chia doanh thu; nhận xét vẫn ẩn danh.",
+			"items": session_items
+		})
+	return groups
+
+
+func _sim_close_candidate(session_id: String) -> void:
+	var result: Dictionary = RECRUITMENT.simulate_end(app.store, app.wallet_state, session_id)
+	app.toast(str(result.get("message", "Không thể chốt phiên.")))
+	app.show_studio()
 
 
 func _studio_head() -> Control:
@@ -867,29 +916,6 @@ func _task_row(item: Dictionary, last: bool) -> Control:
 	return stack
 
 
-func _quick_actions() -> Control:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
-	var create := UiKit.button("＋ Truyện mới", true, 11)
-	create.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	create.custom_minimum_size = Vector2(0, 42)
-	create.pressed.connect(_open_create)
-	row.add_child(create)
-	var publish := UiKit.ghost_button("Đăng chương", 11)
-	publish.add_theme_stylebox_override("normal", UiKit.box(UiKit.SURFACE, 10, UiKit.LINE_STRONG, 1, Vector4(14, 9, 14, 9)))
-	publish.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	publish.custom_minimum_size = Vector2(0, 42)
-	publish.pressed.connect(func() -> void:
-		var stories := _my_stories()
-		if stories.is_empty():
-			_open_create()
-		else:
-			_open_publish(stories[0])
-	)
-	row.add_child(publish)
-	return row
-
-
 func _reward_card() -> Control:
 	var stats := _stats()
 	var xp := int(stats.get("xp", 0))
@@ -975,11 +1001,6 @@ func _escrow_overview_card() -> Control:
 	text.add_child(UiKit.tracked("KÝ QUỸ TÁC PHẨM · 90 NGÀY", 7, UiKit.GOLD_BRIGHT, 1))
 	text.add_child(UiKit.label("%s INK đang khóa · ≈ %s Pi" % [UiKit.token(locked_ink), UiKit.token(locked_ink / WalletTypes.RATE_INK_PER_PI)], 13, UiKit.CREAM, true))
 	head.add_child(text)
-	var sim := UiKit.chip("Mô phỏng", false, 8)
-	sim.custom_minimum_size = Vector2(0, 28)
-	sim.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	sim.pressed.connect(_open_author_simulator)
-	head.add_child(sim)
 	box.add_child(head)
 	var active: Array = publish.active_escrows()
 	if active.is_empty():
@@ -4517,10 +4538,6 @@ func _build_revoked() -> void:
 	var rules := UiKit.ghost_button("Xem quy chế ký quỹ", 10)
 	rules.pressed.connect(open_author_policy)
 	col.add_child(rules)
-	var reset := UiKit.ghost_button("Đặt lại bản demo", 9)
-	reset.add_theme_color_override("font_color", UiKit.MUTED)
-	reset.pressed.connect(app.author_demo_reset)
-	col.add_child(reset)
 
 
 func _escrow_card() -> Control:
@@ -4718,8 +4735,6 @@ func open_author_escrow() -> void:
 	box.add_child(_criteria_card())
 	box.add_child(_violations_card())
 	box.add_child(_policy_card())
-	if app.store.author_badge_active():
-		box.add_child(_demo_card())
 	var footer := _sheet_footer(sheet)
 	if app.store.author_eligible():
 		var withdraw := UiKit.button("Rút lại 100 Pi ký quỹ", true, 11)
@@ -4935,59 +4950,6 @@ func _violation_row(violation: Dictionary) -> Control:
 		)
 		stack.add_child(fix)
 	return stack
-
-
-func _demo_card() -> Control:
-	var card := UiKit.panel(UiKit.PAPER_2, 14, UiKit.LINE, 1, Vector4(12, 11, 12, 11))
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 7)
-	card.add_child(box)
-	box.add_child(UiKit.tracked("CÔNG CỤ MÔ PHỎNG · DEMO", 7, UiKit.MUTED, 1))
-	box.add_child(UiKit.wrap("Chỉ để xem trước các trạng thái. Không ảnh hưởng dữ liệu thật.", 8, UiKit.MUTED))
-	var flow := HFlowContainer.new()
-	flow.add_theme_constant_override("h_separation", 6)
-	flow.add_theme_constant_override("v_separation", 6)
-	var eligible_btn := UiKit.chip("Đủ điều kiện", false, 9)
-	eligible_btn.custom_minimum_size = Vector2(0, 30)
-	eligible_btn.pressed.connect(func() -> void:
-		app._close_sheets()
-		app.author_demo_eligible()
-	)
-	flow.add_child(eligible_btn)
-	var light_btn := UiKit.chip("Vi phạm nhẹ +7 ngày", false, 9)
-	light_btn.custom_minimum_size = Vector2(0, 30)
-	light_btn.pressed.connect(func() -> void:
-		app.author_demo_light()
-	)
-	flow.add_child(light_btn)
-	var severe_btn := UiKit.chip("Tịch thu 50%", false, 9)
-	severe_btn.custom_minimum_size = Vector2(0, 30)
-	severe_btn.pressed.connect(func() -> void:
-		app.author_demo_severe()
-	)
-	flow.add_child(severe_btn)
-	var full_btn := UiKit.chip("Tịch thu 100%", false, 9)
-	full_btn.custom_minimum_size = Vector2(0, 30)
-	full_btn.pressed.connect(func() -> void:
-		app.author_demo_severe_full()
-	)
-	flow.add_child(full_btn)
-	var reset_btn := UiKit.chip("Về người đọc mới", false, 9)
-	reset_btn.custom_minimum_size = Vector2(0, 30)
-	reset_btn.pressed.connect(func() -> void:
-		app._close_sheets()
-		app.author_demo_reset()
-	)
-	flow.add_child(reset_btn)
-	var seed_btn := UiKit.chip("Khôi phục mẫu 7/10", false, 9)
-	seed_btn.custom_minimum_size = Vector2(0, 30)
-	seed_btn.pressed.connect(func() -> void:
-		app._close_sheets()
-		app.author_demo_seed()
-	)
-	flow.add_child(seed_btn)
-	box.add_child(flow)
-	return card
 
 
 func _step_track(current: int) -> Control:

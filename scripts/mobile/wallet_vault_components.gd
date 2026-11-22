@@ -7,6 +7,12 @@ extends RefCounted
 const STORY_CHOICES := ["Học Viện Bóng Đêm", "Kẻ Săn Ký Ức", "Bản Đồ Những Ngày Đã Mất"]
 
 
+static func _action(text: String, tone_name: String = "neutral") -> Button:
+	var button := UI.tone_button(text, tone_name, Callable(), UITokens.T_META)
+	button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	return button
+
+
 # ---------------------------------------------------------------- thẻ tổng quan
 
 static func hero_card(app: Control) -> Control:
@@ -150,7 +156,7 @@ static func tip_card(app: Control) -> Control:
 	var total := state.tip_total()
 	col.add_child(_money_line(total, UiKit.OK))
 	col.add_child(UiKit.wrap("Tip được cộng thẳng vào số dư khả dụng, không bị khóa 90 ngày và không phát sinh INK thưởng.", 8, UiKit.MUTED))
-	var open := UiKit.ghost_button("Nhận Tip thử", 8)
+	var open := _action("Nhận Tip thử", "brand")
 	open.pressed.connect(func() -> void: open_tip_sheet(app))
 	col.add_child(open)
 	return parts[0]
@@ -192,20 +198,18 @@ static func _translation_row(app: Control, state: WalletVaultState, entry: Dicti
 	if status == WalletVaultTypes.TX_LOCKED:
 		var remaining := state.translation_remaining(entry)
 		var ratio := state.translation_ratio(entry)
-		col.add_child(_bar(ratio, 1.0, UiKit.ACCENT))
+		col.add_child(_bar(ratio, 1.0, UITokens.GOLD))
 		var note := "Đang khóa · còn %d ngày" % remaining if remaining > 0 else "Đã đủ 90 ngày · sẵn sàng mở khóa"
 		col.add_child(UiKit.wrap("%s · ngày mở khóa %s" % [note, WalletVaultEngine.date_label(WalletVaultEngine.translation_unlock_at(int(entry.get("earned_at", state.now()))))], 7, UiKit.MUTED))
 		var actions := HBoxContainer.new()
 		actions.add_theme_constant_override("separation", 6)
-		var unlock := UiKit.ghost_button("Mở khóa", 8)
+		var unlock := _action("Mở khóa", "positive")
 		unlock.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		unlock.disabled = remaining > 0
-		unlock.add_theme_stylebox_override("disabled", UiKit.box(Color(0, 0, 0, 0), 8))
-		unlock.add_theme_color_override("font_disabled_color", UiKit.MUTED)
 		var id := str(entry.get("id", ""))
 		unlock.pressed.connect(func() -> void: _after(app, state.release_translation(id)))
 		actions.add_child(unlock)
-		var violate := UiKit.ghost_button("Chốt VI PHẠM", 8)
+		var violate := _action("Chốt VI PHẠM", "danger")
 		violate.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		violate.add_theme_color_override("font_color", UiKit.WARN_INK)
 		violate.pressed.connect(func() -> void: open_translation_violation_sheet(app, id))
@@ -261,7 +265,7 @@ static func _story_row(app: Control, state: WalletVaultState, escrow: Dictionary
 	var note := "Đủ 90 ngày · có thể hoàn ký quỹ" if remaining <= 0 else "Còn %d ngày · mở khóa %s" % [remaining, WalletVaultEngine.date_label(due)]
 	col.add_child(UiKit.label(note, 7, UiKit.MUTED))
 	if status == AuthorPublishTypes.STATUS_SAFE and remaining <= 0:
-		var refund := UiKit.ghost_button("Hoàn 1.000 INK về khả dụng", 8)
+		var refund := _action("Hoàn 1.000 INK về khả dụng", "positive")
 		var story_id := str(escrow.get("story_id", ""))
 		refund.pressed.connect(func() -> void: _after(app, state.release_story_escrow(story_id)))
 		col.add_child(refund)
@@ -310,7 +314,7 @@ static func _report_row(app: Control, state: WalletVaultState, window: Dictionar
 		note = "Quá 30 ngày · đã hoàn 100% cọc 20 INK"
 	col.add_child(UiKit.wrap(note, 7, UiKit.MUTED))
 	if status == WalletVaultTypes.REPORT_COLLECTING:
-		var add := UiKit.ghost_button("+1 độc giả tố cáo", 8)
+		var add := _action("+1 độc giả tố cáo", "neutral")
 		var id := str(window.get("id", ""))
 		add.pressed.connect(func() -> void: _after(app, state.add_report_reader(id)))
 		col.add_child(add)
@@ -342,12 +346,12 @@ static func appeal_card(app: Control) -> Control:
 		if status == WalletVaultTypes.APPEAL_PENDING:
 			var actions := HBoxContainer.new()
 			actions.add_theme_constant_override("separation", 6)
-			var win := UiKit.ghost_button("Chấp nhận khiếu nại", 8)
+			var win := _action("Chấp nhận khiếu nại", "positive")
 			win.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			win.add_theme_color_override("font_color", UiKit.OK)
 			win.pressed.connect(func() -> void: _after(app, state.resolve_appeal(true)))
 			actions.add_child(win)
-			var lose := UiKit.ghost_button("Bác khiếu nại · VI PHẠM", 8)
+			var lose := _action("Bác khiếu nại · VI PHẠM", "danger")
 			lose.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			lose.add_theme_color_override("font_color", UiKit.WARN_INK)
 			lose.pressed.connect(func() -> void: _after(app, state.resolve_appeal(false)))
@@ -457,14 +461,14 @@ static func stake_card(app: Control) -> Control:
 		row.add_child(head)
 		var ends_at := int(item.get("ends_at", state.now()))
 		row.add_child(UiKit.wrap("%s · còn %d ngày · kết thúc %s" % [WalletVaultEngine.ink_pi_label(float(item.get("amount_ink", 0.0))), WalletVaultEngine.days_left(ends_at, state.now()), WalletVaultEngine.date_label(ends_at)], 8, UiKit.MUTED))
-		var refund := UiKit.ghost_button("Rút & hoàn 100% gốc", 8)
+		var refund := _action("Rút & hoàn 100% gốc", "positive")
 		var id := str(item.get("id", ""))
 		refund.pressed.connect(func() -> void: _after(app, state.refund_stake(id, true)))
 		row.add_child(refund)
 		col.add_child(row)
 	if active == 0:
 		col.add_child(UiKit.label("Không có vị thế stake đang mở.", 9, UiKit.MUTED))
-	var open := UiKit.ghost_button("Stake thử 100 INK", 8)
+	var open := _action("Stake thử 100 INK", "gold")
 	open.pressed.connect(func() -> void: open_stake_sheet(app))
 	col.add_child(open)
 	return parts[0]
@@ -539,39 +543,25 @@ static func _glyph(type: String) -> String:
 
 # ---------------------------------------------------------------- bảng mô phỏng
 
-static func simulator_card(app: Control) -> Control:
+static func simulator_groups(app: Control) -> Array:
 	var state: WalletVaultState = app.wallet_vault
-	var parts := _card_body(UiKit.PAPER_2)
-	var col: VBoxContainer = parts[1]
-	col.add_child(_head("Mô phỏng nhanh dòng tiền", "KIỂM THỬ", UiKit.ACCENT))
-	col.add_child(UiKit.wrap("Mỗi nút chạy đúng logic thật của ví trên dữ liệu mẫu, rồi làm mới màn hình. Có thể đặt lại kịch bản bất cứ lúc nào.", 8, UiKit.MUTED))
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 6)
-	grid.add_theme_constant_override("v_separation", 6)
-	grid.add_child(_sim_button("Nhận Tip 25 INK", func() -> void: _after(app, state.receive_tip(25.0, "Ngọc Hân", "Người Giữ Đèn Biển"))))
-	grid.add_child(_sim_button("+1 độc giả tố cáo", func() -> void: _sim_add_reader(app, state)))
-	grid.add_child(_sim_button("Tua 30 ngày", func() -> void: _after(app, state.advance_days(30))))
-	grid.add_child(_sim_button("Tua 90 ngày", func() -> void: _after(app, state.advance_days(90))))
-	grid.add_child(_sim_button("Chốt VI PHẠM bản dịch", func() -> void: _sim_translation_violation(app, state)))
-	grid.add_child(_sim_button("Khiếu nại thất bại · chia 1.100", func() -> void: _sim_appeal_lost(app, state)))
-	grid.add_child(_sim_button("Stake 100 INK", func() -> void: _after(app, state.stake(100.0, "Bản Đồ Những Ngày Đã Mất", 30))))
-	grid.add_child(_sim_button("Hoàn stake 100% gốc", func() -> void: _sim_refund_stakes(app, state)))
-	col.add_child(grid)
-	col.add_child(UiKit.vline(1, UiKit.LINE))
-	var reset := UiKit.ghost_button("Đặt lại kịch bản ví mẫu", 8)
-	reset.add_theme_color_override("font_color", UiKit.ACCENT)
-	reset.pressed.connect(func() -> void: _after(app, state.reset_demo()))
-	col.add_child(reset)
-	return parts[0]
-
-
-static func _sim_button(text: String, callback: Callable) -> Control:
-	var button := UiKit.button(text, false, 8)
-	button.custom_minimum_size = Vector2(0, 34)
-	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.pressed.connect(callback)
-	return button
+	var items := [
+		{"label": "Nhận Tip 25 INK", "run": func() -> void: _after(app, state.receive_tip(25.0, "Ngọc Hân", "Người Giữ Đèn Biển"))},
+		{"label": "+1 độc giả tố cáo", "run": func() -> void: _sim_add_reader(app, state)},
+		{"label": "Tua 30 ngày", "run": func() -> void: _after(app, state.advance_days(30))},
+		{"label": "Tua 90 ngày", "run": func() -> void: _after(app, state.advance_days(90))},
+		{"label": "Chốt VI PHẠM bản dịch", "run": func() -> void: _sim_translation_violation(app, state)},
+		{"label": "Khiếu nại thất bại · chia 1.100", "run": func() -> void: _sim_appeal_lost(app, state)},
+		{"label": "Stake 100 INK", "run": func() -> void: _after(app, state.stake(100.0, "Bản Đồ Những Ngày Đã Mất", 30))},
+		{"label": "Hoàn stake 100% gốc", "run": func() -> void: _sim_refund_stakes(app, state)}
+	]
+	return [{
+		"title": "Dòng tiền & cọc",
+		"tag": "ví",
+		"note": "Tip dùng ngay, doanh thu bản dịch khóa 90 ngày, Phương án A khi vi phạm, chia 20% / 80% và stake hoàn 100% gốc.",
+		"items": items,
+		"footer": {"label": "Đặt lại kịch bản ví mẫu", "tone": "danger", "run": func() -> void: _after(app, state.reset_demo())}
+	}]
 
 
 static func _sim_add_reader(app: Control, state: WalletVaultState) -> void:

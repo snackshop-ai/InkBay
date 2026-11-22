@@ -406,14 +406,6 @@ func _open_candidate_detail(application_id: String) -> void:
 	body.add_child(_reading_block("Bản dịch thử của ứng viên", str(candidate.get("sample_translation", ""))))
 	if is_live:
 		body.add_child(_note("Đang đánh giá mù 3 ngày", "Còn %s. Chỉ sau khi phiên được chốt mới có thể xem điểm và quyết định." % _recruitment_time_left(int(candidate.get("review_expires_at", 0)))))
-		var simulate := UiKit.button("Mô phỏng hết 3 ngày & chốt kết quả ngay", true, 9)
-		simulate.pressed.connect(func() -> void:
-			var result: Dictionary = RECRUITMENT.simulate_end(store, app.wallet_state, str(candidate.get("session_id", "")))
-			app._close_sheets()
-			app.toast(str(result.get("message", "Không thể chốt phiên.")))
-			app.show_studio()
-		)
-		body.add_child(simulate)
 	else:
 		body.add_child(_settlement_summary_card(report))
 		body.add_child(_note("Tỷ lệ chia khóa khi chấp nhận", "Tác giả %d%% · Dịch giả %d%% · Nền tảng %d%%" % [int(candidate.get("author_pct", 30)), int(candidate.get("translator_pct", 60)), int(candidate.get("platform_pct", 10))]))

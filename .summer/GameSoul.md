@@ -91,3 +91,11 @@ Nền tảng đọc truyện chữ của tác giả Việt, nơi tác giả gi�
 - Chỉ độc giả thuần túy (không huy hiệu Tác giả/Dịch giả) được thẩm định chéo và lên Bậc 2/Bậc 3; hồ sơ mang huy hiệu vẫn làm bài được nhưng bị khóa quyền thẩm định chéo.
 - Không phát INK thưởng cho việc đạt bài hay thăng bậc; bậc chỉ mở quyền và trọng số trong các quỹ phân xử có sẵn (100 INK = 1 Pi).
 - Dữ liệu demo lưu tại user://language_assessment.json; nút "Đặt lại hồ sơ ngôn ngữ mẫu" khôi phục hồ sơ và ngân hàng đề gốc.
+
+## Hệ thống thiết kế & ngăn Mô phỏng
+
+- Design tokens ở `scripts/ui_tokens.gd` (`UITokens`: màu semantic, khoảng thở, bán kính, cỡ chữ) và component dùng chung ở `scripts/ui_components.gd` (`UI`: card, section, status_pill, countdown, currency quy đổi INK↔Pi, stat, empty_state, notice, rule_note, segmented, tone_button, confirm). `UiKit` giữ bảng màu giấy/mực/son gốc cho control nền.
+- Không lặp lại thẻ, nút, pill giống nhau trong từng màn hình: mọi màn hình dùng `UI` + `UITokens`; trạng thái rỗng/khóa/cảnh báo lấy từ cùng một bộ màu semantic.
+- Quy tắc dài chỉ nằm ở `scripts/ui_rules.gd` (`UIRules.economy/moderation/assessment`), mở bằng `app.open_rules_sheet(topic)`. Mỗi màn hình chỉ hiện một dòng quy tắc gắn trực tiếp hành động đang làm.
+- Toàn bộ nút giả lập thời gian/sự kiện gom vào `SimDrawer` (`scripts/mobile/sim_drawer.gd`): nút nổi nhỏ "◎ N" mở ngăn "Mô phỏng & kiểm thử"; màn hình đăng ký bằng `app.set_sim_groups(self, groups)`. Ngăn có nhóm "Vai thử nghiệm" để đổi tài khoản và kiểm tra khóa xung đột lợi ích Tác giả/Dịch giả.
+- Ví Pi & INK là nơi duy nhất liệt kê chi tiết số dư, cọc, khóa 90 ngày, chia 20%/80% và sổ cái; các màn hình khác chỉ hiện số dư tóm tắt kèm nút mở Ví.

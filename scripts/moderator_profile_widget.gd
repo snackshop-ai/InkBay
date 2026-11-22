@@ -404,109 +404,51 @@ func _event_kicker(type: String) -> String:
 
 # ---------------------------------------------------------------- simulator
 
-func simulator_panel(on_refresh: Callable) -> Control:
+## Nhóm hành động kiểm thử cấp bậc, dùng chung SimDrawer của toàn ứng dụng.
+func simulator_groups(on_refresh: Callable) -> Array:
 	var m := rank.metrics()
 	var status := rank.status()
-	var tone := _status_tone(status)
-	var card := UiKit.panel(UiKit.PAPER_2, 16, UiKit.LINE_STRONG, 1, Vector4(12, 11, 12, 11))
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 7)
-	card.add_child(box)
-
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 5)
-	head.add_child(UiKit.tracked("BẢNG MÔ PHỎNG KIỂM THỬ", 6, UiKit.GOLD, 1))
-	var fill := Control.new()
-	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(fill)
-	head.add_child(UiKit.badge("Cấp %d · %s" % [rank.tier(), ModeratorRankTypes.weight_x(rank.tier())], UiKit.INK_2, UiKit.PAPER_DEEP))
-	box.add_child(head)
-	box.add_child(UiKit.wrap("Hồ sơ: %s. Bấm thử để kiểm tra ngay logic tự động thăng cấp, hạ cấp, tạm khóa 24h, khóa xung đột lợi ích và chia quỹ 800 INK." % rank.display_name(), 7, UiKit.MUTED))
-
-	var status_row := HBoxContainer.new()
-	status_row.add_theme_constant_override("separation", 5)
-	status_row.add_child(UiKit.dot(tone[0], 7))
-	status_row.add_child(UiKit.label(ModeratorRankTypes.status_label(status), 8, tone[0], true))
-	var fill_status := Control.new()
-	fill_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	status_row.add_child(fill_status)
-	status_row.add_child(UiKit.label("%d đúng · %d sai · %d quá hạn" % [int(m.get("correctCases", 0)), int(m.get("wrongCases", 0)), int(m.get("timeoutsTotal", 0))], 7, UiKit.MUTED))
-	box.add_child(status_row)
-	box.add_child(UiKit.wrap("%d ca · chính xác %s · 15 ca gần nhất %s · đúng hạn %s · bỏ lỡ liên tiếp %d/2" % [
+	var locked := status == ModeratorRankTypes.STATUS_LOCKED_CONFLICT or status == ModeratorRankTypes.STATUS_INELIGIBLE_ROLE
+	var watch := "Hồ sơ %s · %s · %d ca · chính xác %s · 15 ca gần nhất %s · đúng hạn %s · bỏ lỡ liên tiếp %d/2." % [
+		rank.display_name(),
+		ModeratorRankTypes.status_label(status),
 		int(m.get("totalResolvedCases", 0)),
 		ModeratorRankEngine.percent_text(float(m.get("accuracyRate", 0.0))),
 		ModeratorRankEngine.percent_text(float(m.get("rollingAccuracy15", 0.0))),
 		ModeratorRankEngine.percent_text(float(m.get("onTimeCompletionRate", 0.0))),
 		int(m.get("consecutiveTimeouts", 0)),
-	], 7, UiKit.INK_2))
-
-	var locked := status == ModeratorRankTypes.STATUS_LOCKED_CONFLICT or status == ModeratorRankTypes.STATUS_INELIGIBLE_ROLE
-	var row_one := HBoxContainer.new()
-	row_one.add_theme_constant_override("separation", 5)
-	row_one.add_child(_action("+1 ca chấm đúng", UiKit.OK, UiKit.OK_SOFT, Color("#bcd8c8"), func() -> void:
-		_run_sim(rank.simulate_correct(), on_refresh)
-	, not locked))
-	row_one.add_child(_action("+1 ca chấm sai", UiKit.ACCENT, UiKit.ACCENT_SOFT, Color("#e3bdb4"), func() -> void:
-		_run_sim(rank.simulate_wrong(), on_refresh)
-	, not locked))
-	row_one.add_child(_action("+1 ca quá hạn", UiKit.WARN_INK, UiKit.WARN_BG, UiKit.WARN_LINE, func() -> void:
-		_run_sim(rank.simulate_timeout(), on_refresh)
-	, not locked))
-	box.add_child(row_one)
-
-	var row_two := HBoxContainer.new()
-	row_two.add_theme_constant_override("separation", 5)
-	row_two.add_child(_action("Chuyển Tác giả", UiKit.PINE, UiKit.SURFACE, UiKit.LINE_STRONG, func() -> void:
-		_convert(ModeratorRankTypes.ROLE_AUTHOR, on_refresh)
-	, not locked))
-	row_two.add_child(_action("Chuyển Dịch giả", UiKit.PINE, UiKit.SURFACE, UiKit.LINE_STRONG, func() -> void:
-		_convert(ModeratorRankTypes.ROLE_TRANSLATOR, on_refresh)
-	, not locked))
-	row_two.add_child(_action("Đặt lại", UiKit.MUTED, UiKit.SURFACE, UiKit.LINE_STRONG, func() -> void:
-		_run_sim(rank.reset_current(), on_refresh)
-	, true))
-	box.add_child(row_two)
-
-	var pool_button := _action("Kiểm tra chia quỹ 800 INK theo trọng số", UiKit.GOLD, UiKit.WARN_BG, UiKit.WARN_LINE, func() -> void:
-		_open_pool_sheet()
-	, true)
-	pool_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	box.add_child(pool_button)
-
-	var events := rank.recent_events(3)
-	if not events.is_empty():
-		box.add_child(UiKit.vline(1, UiKit.LINE))
-		box.add_child(UiKit.tracked("BIẾN ĐỘNG GẦN NHẤT", 5, UiKit.MUTED, 1))
-		for event in events:
-			var event_tone := _event_tone(str(event.get("type", "info")))
-			var line := HBoxContainer.new()
-			line.add_theme_constant_override("separation", 5)
-			line.add_child(UiKit.dot(event_tone[0], 5))
-			line.add_child(UiKit.label(_time_text(int(event.get("at", 0))), 6, UiKit.MUTED))
-			line.add_child(UiKit.wrap(str(event.get("title", "")), 7, UiKit.INK_2))
-			box.add_child(line)
-	return card
-
-
-func _action(text: String, fg: Color, bg: Color, border: Color, callback: Callable, enabled: bool = true) -> Button:
-	var button := Button.new()
-	button.text = text
-	button.focus_mode = Control.FOCUS_NONE
-	button.disabled = not enabled
-	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.add_theme_font_override("font", UiKit.ui_font())
-	button.add_theme_font_size_override("font_size", 8)
-	button.add_theme_stylebox_override("normal", UiKit.box(bg, 9, border, 1, Vector4(7, 7, 7, 7)))
-	button.add_theme_stylebox_override("hover", UiKit.box(bg.darkened(0.05), 9, fg, 1, Vector4(7, 7, 7, 7)))
-	button.add_theme_stylebox_override("pressed", UiKit.box(bg.darkened(0.1), 9, fg, 1, Vector4(7, 7, 7, 7)))
-	button.add_theme_stylebox_override("disabled", UiKit.box(Color(1, 1, 1, 0.45), 9, UiKit.LINE, 1, Vector4(7, 7, 7, 7)))
-	button.add_theme_stylebox_override("focus", UiKit.box(Color(0, 0, 0, 0), 9))
-	button.add_theme_color_override("font_color", fg)
-	button.add_theme_color_override("font_hover_color", fg)
-	button.add_theme_color_override("font_pressed_color", fg)
-	button.add_theme_color_override("font_disabled_color", UiKit.MUTED)
-	button.pressed.connect(callback)
-	return button
+	]
+	var groups := [
+		{
+			"title": "Chấm ca & uy tín",
+			"tag": "Cấp %d · %s" % [rank.tier(), ModeratorRankTypes.weight_x(rank.tier())],
+			"note": watch + (" Hồ sơ đang bị khóa nên không chấm thêm ca." if locked else ""),
+			"items": [
+				{"label": "+1 ca chấm đúng", "run": func() -> void: _run_sim(rank.simulate_correct(), on_refresh), "disabled": locked},
+				{"label": "+1 ca chấm sai", "run": func() -> void: _run_sim(rank.simulate_wrong(), on_refresh), "disabled": locked},
+				{"label": "+1 ca quá hạn", "run": func() -> void: _run_sim(rank.simulate_timeout(), on_refresh), "disabled": locked}
+			]
+		},
+		{
+			"title": "Vai trò & xung đột lợi ích",
+			"tag": ModeratorRankTypes.status_label(status),
+			"note": "Nhận huy hiệu Tác giả/Dịch giả sẽ khóa kiểm duyệt và giữ nguyên lịch sử ca.",
+			"items": [
+				{"label": "Chuyển Tác giả", "run": func() -> void: _convert(ModeratorRankTypes.ROLE_AUTHOR, on_refresh), "disabled": locked},
+				{"label": "Chuyển Dịch giả", "run": func() -> void: _convert(ModeratorRankTypes.ROLE_TRANSLATOR, on_refresh), "disabled": locked}
+			],
+			"footer": {"label": "Đặt lại hồ sơ mẫu", "tone": "danger", "run": func() -> void: _run_sim(rank.reset_current(), on_refresh)}
+		},
+		{
+			"title": "Chia quỹ 800 INK",
+			"tag": "trọng số",
+			"note": "Xem bảng chia 80% theo trọng số Cấp 1 / 2 / 3 và phần hoàn cọc kiểm duyệt.",
+			"items": [
+				{"label": "Kiểm tra chia quỹ 800 INK", "run": _open_pool_sheet}
+			]
+		}
+	]
+	return groups
 
 
 func _run_sim(result: Dictionary, on_refresh: Callable) -> void:

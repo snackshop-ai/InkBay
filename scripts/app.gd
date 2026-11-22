@@ -37,6 +37,9 @@ var content: Control
 var nav: Control
 var toast_layer: Control
 var sheet_layer: Control
+var sim_drawer: SimDrawer
+var _sim_owner: Node
+var _sim_groups: Array = []
 var side_left: Control
 var side_right: Control
 var side_number: Label
@@ -373,6 +376,10 @@ func _set_tab_active(key: String) -> void:
 
 
 func _build_overlays() -> void:
+	sim_drawer = SimDrawer.new()
+	sim_drawer.build(self)
+	screen.add_child(sim_drawer)
+
 	sheet_layer = Control.new()
 	sheet_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	sheet_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -495,6 +502,9 @@ func current_user_label() -> String:
 
 
 func _swap(view: Control, mode: String, tab_key: String = "") -> void:
+	if content == null:
+		view.queue_free()
+		return
 	_close_sheets()
 	if current_view:
 		current_view.queue_free()
@@ -503,6 +513,9 @@ func _swap(view: Control, mode: String, tab_key: String = "") -> void:
 	var detail := mode == "detail"
 	if nav:
 		nav.visible = not detail
+	if sim_drawer:
+		sim_drawer.place(detail)
+	_prune_sim.call_deferred()
 	content.size = Vector2(DESIGN.x, DESIGN.y - STATUS_H - (0.0 if detail else (DESIGN.y - NAV_TOP + 8.0)))
 	content.add_child(view)
 	view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -952,6 +965,37 @@ func _close_sheets() -> void:
 		return
 	for child in sheet_layer.get_children():
 		child.queue_free()
+	if sim_drawer:
+		sim_drawer.notify_closed()
+
+
+func close_sheet() -> void:
+	_close_sheets()
+
+
+func set_sim_groups(owner: Node, groups: Array) -> void:
+	_sim_owner = owner
+	_sim_groups = groups
+	if sim_drawer:
+		sim_drawer.sync(owner, groups)
+
+
+func refresh_sim_drawer() -> void:
+	if sim_drawer:
+		sim_drawer.refresh()
+
+
+func _prune_sim() -> void:
+	if sim_drawer == null:
+		return
+	if _sim_owner == null or not is_instance_valid(_sim_owner) or _sim_owner != current_view:
+		_sim_owner = null
+		_sim_groups = []
+		sim_drawer.sync(null, [])
+
+
+func open_rules_sheet(topic: String) -> void:
+	UIRules.open(self, topic)
 
 
 func open_wallet() -> void:

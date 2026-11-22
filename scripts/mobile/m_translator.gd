@@ -168,9 +168,66 @@ func _select(key: String) -> void:
 	_render()
 
 
+## Các thao tác kiểm thử gom vào SimDrawer, không còn nút demo rải trong thẻ.
+func _sim_groups() -> Array:
+	var groups: Array = []
+	var reviewer: Dictionary = store.translator.get("reviewer", {})
+	var status: Dictionary = store.translator_reviewer_status(native_language)
+	var assessment: Dictionary = status.get("assessment", {})
+	var verified: bool = native_language in status.get("verified", [])
+	var demo_codes: Array = reviewer.get("demo_verified_languages", [])
+	var verify_items: Array = []
+	if native_language in demo_codes:
+		verify_items.append({"label": "Tắt xác thực mô phỏng", "run": Callable(self, "_sim_demo_verified").bind(false)})
+	elif not verified:
+		verify_items.append({"label": "Bật xác thực mô phỏng", "run": Callable(self, "_sim_demo_verified").bind(true)})
+	if str(assessment.get("status", "")) == "pending":
+		verify_items.append({"label": "Chốt đánh giá chéo", "run": Callable(self, "_sim_peer_review")})
+	if not verify_items.is_empty():
+		groups.append({
+			"title": "Xác thực ngôn ngữ bản địa",
+			"tag": RecruitmentTypes.language_name(native_language),
+			"note": "Mô phỏng cho ngôn ngữ đang chọn. Kết quả xác thực thật không bị ghi đè; mọi phiên vẫn ẩn danh hai chiều.",
+			"items": verify_items
+		})
+	var tasks: Array = RecruitmentFlow.reviewer_tasks(store, native_language)
+	var task_items: Array = []
+	for entry in tasks:
+		var task: Dictionary = entry
+		var label_text := "Chốt phiên · %s" % str(task.get("language_name", "bản ngữ"))
+		task_items.append({"label": label_text, "run": Callable(self, "_sim_close_session").bind(str(task.get("session_id", "")))})
+	if not task_items.is_empty():
+		groups.append({
+			"title": "Phiên đánh giá mù 72 giờ",
+			"tag": "%d phiên" % tasks.size(),
+			"note": "Chốt phiên để kiểm tra cọc 1 INK và chia quỹ (100 + N) INK; không phát INK thưởng ngoài quỹ.",
+			"items": task_items
+		})
+	return groups
+
+
+func _sim_demo_verified(value: bool) -> void:
+	var result: Dictionary = RecruitmentFlow.set_demo_verification(store, native_language, value)
+	app.toast(str(result.get("message", "Đã cập nhật.")))
+	_render()
+
+
+func _sim_peer_review() -> void:
+	var result: Dictionary = store.translator_simulate_native_peer_review(native_language, native_country)
+	app.toast(str(result.get("message", "Đánh giá chéo chưa hoàn tất.")))
+	_render()
+
+
+func _sim_close_session(session_id: String) -> void:
+	var result: Dictionary = RecruitmentFlow.simulate_end(store, app.wallet_state, session_id)
+	app.toast(str(result.get("message", "Không thể chốt phiên.")))
+	_render()
+
+
 func _render() -> void:
 	if content_host == null:
 		return
+	app.set_sim_groups(self, _sim_groups())
 	if not review_center_mode and section == "review":
 		section = "overview"
 	for child in content_host.get_children():
@@ -1358,31 +1415,13 @@ func _recruitment_review_panel() -> Control:
 		language_row.add_child(chip)
 	box.add_child(language_row)
 	var status: Dictionary = store.translator_reviewer_status(native_language)
-	var reviewer: Dictionary = store.translator.get("reviewer", {})
-	var demo_codes: Array = reviewer.get("demo_verified_languages", [])
 	var verified: bool = native_language in status.get("verified", [])
 	var status_row := HBoxContainer.new()
 	status_row.add_child(UiKit.label("%s · Trust Score %d" % [RecruitmentTypes.language_name(native_language), int(status.get("trust_score", 0))], 8, UiKit.INK_2))
 	status_row.add_child(UiKit.spacer())
 	status_row.add_child(UiKit.badge("ĐÃ XÁC THỰC" if verified else "CHƯA XÁC THỰC", UiKit.OK if verified else UiKit.WARN_INK, UiKit.OK_SOFT if verified else UiKit.WARN_BG))
 	box.add_child(status_row)
-	if native_language in demo_codes:
-		var demo_toggle := UiKit.ghost_button("Tắt xác thực mô phỏng", 8)
-		demo_toggle.pressed.connect(func() -> void:
-			var result: Dictionary = RecruitmentFlow.set_demo_verification(store, native_language, false)
-			app.toast(str(result.get("message", "Đã cập nhật.")))
-			_render()
-		)
-		box.add_child(demo_toggle)
-	elif not verified:
-		var demo_toggle := UiKit.button("Mô phỏng đã xác thực %s" % RecruitmentTypes.language_name(native_language), true, 8)
-		demo_toggle.pressed.connect(func() -> void:
-			var result: Dictionary = RecruitmentFlow.set_demo_verification(store, native_language, true)
-			app.toast(str(result.get("message", "Đã bật xác thực mô phỏng.")))
-			_render()
-		)
-		box.add_child(demo_toggle)
-	else:
+	if verified:
 		box.add_child(UiKit.wrap("Ngôn ngữ đã được xác thực qua quy trình thật; chế độ mô phỏng không thể ghi đè kết quả này.", 8, UiKit.OK))
 	var tasks := RecruitmentFlow.reviewer_tasks(store, native_language)
 	box.add_child(UiKit.label("Lời mời phù hợp · %d" % tasks.size(), 10, UiKit.INK, true))
@@ -1418,13 +1457,6 @@ func _recruitment_task_card(task: Dictionary) -> Control:
 	action.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	action.pressed.connect(func() -> void: _open_recruitment_review(session_id, invited))
 	actions.add_child(action)
-	var simulate := UiKit.ghost_button("Mô phỏng chốt 3 ngày", 7)
-	simulate.pressed.connect(func() -> void:
-		var result: Dictionary = RecruitmentFlow.simulate_end(store, app.wallet_state, session_id)
-		app.toast(str(result.get("message", "Không thể chốt phiên.")))
-		_render()
-	)
-	actions.add_child(simulate)
 	box.add_child(actions)
 	return card
 
@@ -1630,13 +1662,6 @@ func _native_reviewer_onboarding() -> Control:
 		for i in assigned_ids.size():
 			peer_labels.append("Người bản ngữ %02d" % (i + 1))
 		box.add_child(UiKit.label("Nhóm được phân công: %s" % ", ".join(peer_labels), 8, UiKit.ACCENT))
-		var simulate := UiKit.button("Mô phỏng kết quả đánh giá chéo · bản demo", true, 9)
-		simulate.pressed.connect(func() -> void:
-			var result: Dictionary = store.translator_simulate_native_peer_review(native_language, native_country)
-			app.toast(str(result.get("message", "Đánh giá chéo chưa hoàn tất.")))
-			_render()
-		)
-		box.add_child(simulate)
 		return card
 	if str(assessment.get("status", "")) == "failed":
 		box.add_child(UiKit.badge("Đợt đánh giá trước chưa đạt", UiKit.WARN_INK, UiKit.WARN_BG))

@@ -139,6 +139,8 @@ static func ghost_button(text: String, font_size: int = 14) -> Button:
 	b.add_theme_color_override("font_color", INK_2)
 	b.add_theme_color_override("font_hover_color", INK)
 	b.add_theme_color_override("font_pressed_color", INK)
+	b.add_theme_stylebox_override("disabled", box(Color(0, 0, 0, 0), 8))
+	b.add_theme_color_override("font_disabled_color", Color("#b3a798"))
 	return b
 
 

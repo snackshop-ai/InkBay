@@ -3,7 +3,6 @@ extends Control
 
 var app: Control
 var grid: GridContainer
-var genre_box: HBoxContainer
 var count_label: Label
 var search_input: LineEdit
 var language_filter := 'all'
@@ -23,7 +22,6 @@ var updated_stories_content: HBoxContainer
 var featured_authors_content: HBoxContainer
 var recently_updated_content: VBoxContainer
 var random_stories_content: HBoxContainer
-var current_user_picker: OptionButton
 var current_user_id := "reader_demo"
 var random_story_ids: Array = []
 var category_filter_buttons: Array[Button] = []
@@ -33,6 +31,9 @@ const NFT_DROP_STORY_IDS := ['s1', 's3', 's6']
 const MOCK_UNLOCK_COUNTS := {'s1': 8640, 's2': 7280, 's3': 6100, 's4': 3280, 's5': 5510, 's6': 9200}
 var active_genre := ""
 var query := ""
+var filters_open := false
+var filter_toggle: Button
+var filter_clear: Button
 
 
 func build(p_app: Control) -> void:
@@ -50,7 +51,6 @@ func build(p_app: Control) -> void:
 	col.add_child(_greeting())
 	col.add_child(_search_row())
 	col.add_child(_wallet_quick_bar())
-	col.add_child(_genre_strip())
 	col.add_child(_discovery_controls())
 	col.add_child(_stake_spotlight())
 	col.add_child(_new_stories_section())
@@ -61,6 +61,35 @@ func build(p_app: Control) -> void:
 	var foot := UiKit.tracked("INKWELL · BẢN DEMO WEB3 · VÍ MÔ PHỎNG TRÊN MÁY", 7, UiKit.MUTED, 1)
 	foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(foot)
+	app.set_sim_groups(self, _sim_groups())
+
+
+func _sim_groups() -> Array:
+	var role_items: Array = []
+	for item in app.demo_account_list():
+		role_items.append({
+			"label": str(item[0]),
+			"run": Callable(self, "set_current_user_context").bind(str(item[1])),
+			"active": str(item[1]) == current_user_id
+		})
+	return [
+		{
+			"title": "Stake & thời gian",
+			"tag": app.story_staking.time_label(app.story_staking.simulated_now),
+			"note": "Tua ngày để kiểm tra hết kỳ stake và hoàn 100% INK gốc. Không phát sinh lãi hay INK thưởng.",
+			"items": [
+				{"label": "+1 ngày", "run": Callable(self, "_advance_staking_time").bind(1)},
+				{"label": "+7 ngày", "run": Callable(self, "_advance_staking_time").bind(7)},
+				{"label": "+30 ngày", "run": Callable(self, "_advance_staking_time").bind(30)}
+			]
+		},
+		{
+			"title": "Vai thử nghiệm",
+			"tag": "PHÂN QUYỀN",
+			"note": "Đổi tài khoản để kiểm tra quyền stake và rào chắn huy hiệu Tác giả / Dịch giả.",
+			"items": role_items
+		}
+	]
 
 
 func _brand_row() -> Control:
@@ -182,45 +211,28 @@ func _search_row() -> Control:
 
 func _wallet_quick_bar() -> Control:
 	var wallet: WalletState = app.wallet_state
-	var bar := UiKit.panel(UiKit.PINE, 15, Color('#526658'), 1, Vector4(10, 9, 10, 9))
+	var bar := UiKit.panel(UiKit.PINE, 14, Color('#526658'), 1, Vector4(10, 8, 10, 8))
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override('separation', 6)
+	col.add_theme_constant_override('separation', 5)
 	bar.add_child(col)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override('separation', 6)
-	row.add_child(_wallet_pill('KHẢ DỤNG', '%s INK' % UiKit.token(wallet.available_leaf)))
-	row.add_child(_wallet_pill('ĐANG STAKE', '%s INK' % UiKit.token(app.story_staking.total_staked_leaf())))
-	col.add_child(row)
-	var bottom := HBoxContainer.new()
-	var note := UiKit.label('≈ %.2f Pi · 100 INK = 1 Pi' % (wallet.available_leaf / WalletTypes.RATE_INK_PER_PI), 8, Color(0.96, 0.92, 0.85, 0.7))
-	wallet_pi_reference_label = note
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	note.custom_minimum_size = Vector2(0, 0)
-	note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bottom.add_child(note)
-	var wallet_button := UiKit.ghost_light('Stake đang chạy & hoàn trả ›', 8)
-	wallet_button.size_flags_horizontal = Control.SIZE_SHRINK_END
-	wallet_button.pressed.connect(func() -> void: app.open_story_staking())
-	bottom.add_child(wallet_button)
-	col.add_child(bottom)
-	var context_row := HBoxContainer.new()
-	context_row.add_theme_constant_override('separation', 6)
-	context_row.add_child(UiKit.label('Tài khoản kiểm thử', 8, Color(0.96, 0.92, 0.85, 0.7)))
-	current_user_picker = OptionButton.new()
-	current_user_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	current_user_picker.add_theme_font_size_override('font_size', 8)
-	current_user_picker.add_theme_color_override('font_color', UiKit.CREAM)
-	current_user_picker.add_theme_stylebox_override('normal', UiKit.box(Color(1, 1, 1, 0.07), 8, Color(1, 1, 1, 0.12), 1, Vector4(7, 4, 7, 4)))
-	for item in app.demo_account_list():
-		current_user_picker.add_item(str(item[0]))
-		current_user_picker.set_item_metadata(current_user_picker.item_count - 1, str(item[1]))
-		if str(item[1]) == current_user_id:
-			current_user_picker.select(current_user_picker.item_count - 1)
-	current_user_picker.item_selected.connect(func(index: int) -> void:
-		set_current_user_context(str(current_user_picker.get_item_metadata(index)))
-	)
-	context_row.add_child(current_user_picker)
-	col.add_child(context_row)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override('separation', 8)
+	var text := VBoxContainer.new()
+	text.add_theme_constant_override('separation', 1)
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text.add_child(UiKit.tracked('VÍ PI & INK', 6, Color(0.96, 0.92, 0.85, 0.58), 1))
+	wallet_available_label = UiKit.label('%s INK khả dụng' % UiKit.token(wallet.available_leaf), 12, UiKit.CREAM, true)
+	text.add_child(wallet_available_label)
+	wallet_pi_reference_label = UiKit.label('≈ %.2f Pi · 100 INK = 1 Pi' % (wallet.available_leaf / WalletTypes.RATE_INK_PER_PI), 7, Color(0.96, 0.92, 0.85, 0.7))
+	text.add_child(wallet_pi_reference_label)
+	top.add_child(text)
+	var open_wallet := UiKit.ghost_light('Mở Ví ›', 8)
+	open_wallet.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	open_wallet.pressed.connect(func() -> void: app.go_tab('wallet'))
+	top.add_child(open_wallet)
+	col.add_child(top)
+	wallet_staked_label = UiKit.label('Đang stake %s INK · hoàn 100%% gốc' % UiKit.token(app.story_staking.total_staked_leaf()), 7, Color(0.96, 0.92, 0.85, 0.62))
+	col.add_child(wallet_staked_label)
 	return bar
 
 func set_current_user_context(user_id: String) -> void:
@@ -234,39 +246,46 @@ func set_current_user_context(user_id: String) -> void:
 	current_user_id = user_id
 	app.set_current_user_context(user_id)
 	var label := str(app.current_user_label())
-	if is_instance_valid(current_user_picker):
-		for index in current_user_picker.item_count:
-			if str(current_user_picker.get_item_metadata(index)) == user_id:
-				current_user_picker.select(index)
-				break
 	_refresh_dynamic_explore()
 	app.toast('Đang xem với vai trò %s · quyền stake được kiểm tra lại.' % label)
 
 func can_user_stake_story(story_id: String) -> Dictionary:
 	return app.story_staking.can_stake_story(story_id, current_user_id)
 
-func _wallet_pill(title: String, value: String) -> Control:
-	var pill := PanelContainer.new()
-	pill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pill.add_theme_stylebox_override('panel', UiKit.box(Color(1, 1, 1, 0.07), 9, Color(1, 1, 1, 0.08), 1, Vector4(7, 5, 7, 5)))
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override('separation', 0)
-	pill.add_child(box)
-	box.add_child(UiKit.tracked(title, 5, Color(0.96, 0.92, 0.85, 0.58), 1))
-	var amount_label := UiKit.label(value, 9, UiKit.CREAM, true)
-	if title == 'KHẢ DỤNG': wallet_available_label = amount_label
-	if title == 'ĐANG STAKE': wallet_staked_label = amount_label
-	box.add_child(amount_label)
-	return pill
-
 func _refresh_wallet_quick_bar() -> void:
-	if is_instance_valid(wallet_available_label): wallet_available_label.text = '%s INK' % UiKit.token(app.wallet_state.available_leaf)
-	if is_instance_valid(wallet_staked_label): wallet_staked_label.text = '%s INK' % UiKit.token(app.story_staking.total_staked_leaf())
+	if is_instance_valid(wallet_available_label): wallet_available_label.text = '%s INK khả dụng' % UiKit.token(app.wallet_state.available_leaf)
+	if is_instance_valid(wallet_staked_label): wallet_staked_label.text = 'Đang stake %s INK · hoàn 100%% gốc' % UiKit.token(app.story_staking.total_staked_leaf())
 	if is_instance_valid(wallet_pi_reference_label): wallet_pi_reference_label.text = '≈ %.2f Pi · 100 INK = 1 Pi' % (app.wallet_state.available_leaf / WalletTypes.RATE_INK_PER_PI)
 
 func _discovery_controls() -> Control:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override('separation', 7)
+	var categories := MobileUi.strip(32, 5)
+	category_filter_buttons.clear()
+	for genre in ['Tiên hiệp / Huyền huyễn', 'Đô thị', 'Ngôn tình', 'Trinh thám', 'Light Novel / Fantasy', 'Đời thường']:
+		var chip := UiKit.chip(str(genre), active_genre == _genre_for_category(str(genre)), 8)
+		category_filter_buttons.append(chip)
+		chip.custom_minimum_size = Vector2(0, 29)
+		chip.pressed.connect(func() -> void:
+			active_genre = '' if active_genre == _genre_for_category(str(genre)) else _genre_for_category(str(genre))
+			for child in categories['box'].get_children():
+				if child is Button: UiKit.set_chip_state(child, _genre_for_category(child.text) == active_genre)
+			_refresh_dynamic_explore()
+		)
+		categories['box'].add_child(chip)
+	box.add_child(categories['scroll'])
+
+	var detail := VBoxContainer.new()
+	detail.add_theme_constant_override('separation', 7)
+	detail.visible = filters_open
+	var quick := HFlowContainer.new()
+	quick_filter_buttons.clear()
+	quick.add_theme_constant_override('h_separation', 5)
+	quick.add_theme_constant_override('v_separation', 4)
+	quick.add_child(_filter_chip('Có chương miễn phí', 'free'))
+	quick.add_child(_filter_chip('Bản dịch kiểm duyệt', 'verified'))
+	quick.add_child(_filter_chip('Có mở bán NFT', 'nft'))
+	detail.add_child(quick)
 	var row := VBoxContainer.new()
 	row.add_theme_constant_override('separation', 6)
 	var language := OptionButton.new()
@@ -297,50 +316,50 @@ func _discovery_controls() -> Control:
 		_refresh_dynamic_explore()
 	)
 	row.add_child(sort)
-	box.add_child(row)
-	var categories := MobileUi.strip(32, 5)
-	category_filter_buttons.clear()
-	for genre in ['Tiên hiệp / Huyền huyễn', 'Đô thị', 'Ngôn tình', 'Trinh thám', 'Light Novel / Fantasy', 'Đời thường']:
-		var chip := UiKit.chip(str(genre), active_genre == _genre_for_category(str(genre)), 8)
-		category_filter_buttons.append(chip)
-		chip.custom_minimum_size = Vector2(0, 29)
-		chip.pressed.connect(func() -> void:
-			active_genre = '' if active_genre == _genre_for_category(str(genre)) else _genre_for_category(str(genre))
-			for child in categories['box'].get_children():
-				if child is Button: UiKit.set_chip_state(child, _genre_for_category(child.text) == active_genre)
-			_refresh_dynamic_explore()
-		)
-		categories['box'].add_child(chip)
-	box.add_child(categories['scroll'])
-	var quick := HFlowContainer.new()
-	quick_filter_buttons.clear()
-	quick.add_theme_constant_override('h_separation', 5)
-	quick.add_theme_constant_override('v_separation', 4)
-	quick.add_child(_filter_chip('Có chương miễn phí', 'free'))
-	quick.add_child(_filter_chip('Bản dịch kiểm duyệt', 'verified'))
-	quick.add_child(_filter_chip('Có mở bán NFT', 'nft'))
-	var clear := UiKit.ghost_button('Xóa lọc', 8)
-	clear.pressed.connect(func() -> void:
-		active_genre = ''
-		language_filter = 'all'
-		filter_free = false
-		filter_verified_translation = false
-		filter_nft = false
-		query = ''
-		if is_instance_valid(language_picker): language_picker.select(0)
-		if is_instance_valid(sort_picker): sort_picker.select(0)
-		sort_mode = 'stake_boost'
-		_rebuild_genres()
-		if is_instance_valid(search_input): search_input.clear()
-		for child in quick.get_children():
-			if child is Button and child.text != 'Xóa lọc': UiKit.set_chip_state(child, false)
-		for child in categories['box'].get_children():
-			if child is Button: UiKit.set_chip_state(child, false)
-		_refresh_dynamic_explore()
+	detail.add_child(row)
+
+	var actions := HBoxContainer.new()
+	actions.add_theme_constant_override('separation', 6)
+	filter_toggle = UiKit.chip(_filter_toggle_text(), filters_open, 9)
+	filter_toggle.custom_minimum_size = Vector2(0, 28)
+	filter_toggle.pressed.connect(func() -> void:
+		filters_open = not filters_open
+		detail.visible = filters_open
+		_sync_filter_toolbar()
 	)
-	quick.add_child(clear)
-	box.add_child(quick)
+	actions.add_child(filter_toggle)
+	actions.add_child(UiKit.spacer())
+	filter_clear = UiKit.ghost_button('Xóa lọc', 9)
+	filter_clear.add_theme_color_override('font_color', UiKit.ACCENT)
+	filter_clear.pressed.connect(_clear_explore_filters)
+	actions.add_child(filter_clear)
+	box.add_child(actions)
+	box.add_child(detail)
+	_sync_filter_toolbar()
 	return box
+
+
+func _filter_toggle_text() -> String:
+	var count := _active_filter_count()
+	return ('Ẩn bộ lọc' if filters_open else 'Bộ lọc') + ('' if count == 0 else ' · %d' % count)
+
+
+func _sync_filter_toolbar() -> void:
+	if is_instance_valid(filter_toggle):
+		filter_toggle.text = _filter_toggle_text()
+		UiKit.set_chip_state(filter_toggle, filters_open)
+	if is_instance_valid(filter_clear):
+		filter_clear.visible = _active_filter_count() > 0 or not active_genre.is_empty() or not query.is_empty()
+
+
+func _active_filter_count() -> int:
+	var count := 0
+	if filter_free: count += 1
+	if filter_verified_translation: count += 1
+	if filter_nft: count += 1
+	if language_filter != 'all': count += 1
+	if sort_mode != 'stake_boost': count += 1
+	return count
 
 func _filter_chip(text: String, key: String) -> Button:
 	var enabled := filter_free if key == 'free' else filter_verified_translation if key == 'verified' else filter_nft
@@ -355,41 +374,6 @@ func _filter_chip(text: String, key: String) -> Button:
 		_refresh_dynamic_explore()
 	)
 	return chip
-
-func _genre_strip() -> Control:
-	var strip := MobileUi.strip(34, 8)
-	genre_box = strip["box"]
-	_rebuild_genres()
-	return strip["scroll"]
-
-
-func _rebuild_genres() -> void:
-	for child in genre_box.get_children():
-		child.queue_free()
-	genre_box.add_child(_genre_chip("Tất cả", ""))
-	for story in app.store.stories:
-		var genre := str(story.get("genre", ""))
-		if genre.is_empty():
-			continue
-		var exists := false
-		for child in genre_box.get_children():
-			if child is Button and child.text == genre:
-				exists = true
-				break
-		if not exists:
-			genre_box.add_child(_genre_chip(genre, genre))
-
-
-func _genre_chip(text: String, genre: String) -> Button:
-	var chip := UiKit.chip(text, active_genre == genre, 11)
-	chip.custom_minimum_size = Vector2(0, 32)
-	chip.pressed.connect(func() -> void:
-		active_genre = genre
-		_rebuild_genres()
-		_refresh_dynamic_explore()
-	)
-	return chip
-
 
 func _continue_card() -> Control:
 	var reading: Array = app.store.reading_stories()
@@ -528,23 +512,11 @@ func _stake_spotlight() -> Control:
 	var section := VBoxContainer.new()
 	section.add_theme_constant_override('separation', 8)
 	section.add_child(MobileUi.section('Nổi bật từ Stake INK', 'Xem tất cả ›', func() -> void: app.open_story_staking(), 17))
-	section.add_child(UiKit.wrap('INK độc giả stake vào truyện quyết định Boost Score, nhân theo kỳ hạn. Tác giả và dịch giả không tự stake truyện của mình; đáo hạn hoàn 100% gốc, không phát sinh thưởng.', 8, UiKit.MUTED))
+	section.add_child(UI.rule_note('Stake quyết định Boost Score; tác giả và dịch giả không tự stake truyện của mình; đáo hạn hoàn 100% gốc.', 'info'))
 	spotlight_content = VBoxContainer.new()
 	spotlight_content.add_theme_constant_override('separation', 7)
 	section.add_child(spotlight_content)
 	_refresh_spotlight_cards()
-	var time_row := HBoxContainer.new()
-	time_row.add_theme_constant_override('separation', 5)
-	time_row.add_child(UiKit.label('Mô phỏng thời gian', 8, UiKit.MUTED))
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	time_row.add_child(spacer)
-	for item in [[1, '+1 ngày'], [7, '+7 ngày'], [30, '+30 ngày']]:
-		var days := int(item[0])
-		var button := UiKit.chip(str(item[1]), false, 8)
-		button.pressed.connect(func() -> void: _advance_staking_time(days))
-		time_row.add_child(button)
-	section.add_child(time_row)
 	return section
 
 func _refresh_spotlight_cards() -> void:
@@ -1325,12 +1297,14 @@ func _effective_chapter_price(story: Dictionary) -> float:
 	return price
 
 func _refresh_dynamic_explore() -> void:
+	_sync_filter_toolbar()
 	_refresh_wallet_quick_bar()
 	_refresh_spotlight_cards()
 	_refresh_new_stories()
 	_refresh_recent_chapters()
 	_refresh_featured_authors()
 	_refresh_random_discovery()
+	app.set_sim_groups(self, _sim_groups())
 
 func _refresh_grid() -> void:
 	if grid == null:
@@ -1416,13 +1390,13 @@ func _clear_explore_filters() -> void:
 	filter_nft = false
 	query = ''
 	sort_mode = 'stake_boost'
+	filters_open = false
 	if is_instance_valid(language_picker): language_picker.select(0)
 	if is_instance_valid(sort_picker): sort_picker.select(0)
 	if is_instance_valid(search_input): search_input.clear()
 	for chip in category_filter_buttons: UiKit.set_chip_state(chip, false)
 	for chip in quick_filter_buttons: UiKit.set_chip_state(chip, false)
-	_rebuild_genres()
-	_refresh_dynamic_explore()
+	app.show_explore()
 
 func _matches_extra_filters(story: Dictionary) -> bool:
 	var story_id := str(story.get('id', ''))
