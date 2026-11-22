@@ -1,4 +1,4 @@
-# Inkwell - linh hồn sản phẩm
+# InkDAO - linh hồn sản phẩm
 
 Nền tảng đọc truyện chữ của tác giả Việt, nơi tác giả giữ 88% doanh thu và mọi đồng tiền đều nhìn thấy được.
 

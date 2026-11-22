@@ -3093,7 +3093,7 @@ func _open_scan() -> void:
 		row.add_child(UiKit.label(str(row_data[1]), 9, UiKit.MUTED))
 		box.add_child(row)
 	box.add_child(UiKit.vline(1, UiKit.LINE))
-	box.add_child(UiKit.wrap("Hệ thống đối chiếu toàn văn với kho nội dung công khai và các truyện đã đăng trên Inkwell. Kết quả lưu vào hồ sơ bản quyền.", 9, UiKit.MUTED))
+	box.add_child(UiKit.wrap("Hệ thống đối chiếu toàn văn với kho nội dung công khai và các truyện đã đăng trên InkDAO. Kết quả lưu vào hồ sơ bản quyền.", 9, UiKit.MUTED))
 	var rescan := UiKit.button("Quét lại", true, 11)
 	rescan.pressed.connect(func() -> void: app.toast("Đã bắt đầu quét lại · khoảng 2 phút"))
 	box.add_child(rescan)
@@ -4793,7 +4793,7 @@ func _vault_card() -> Control:
 	unit.size_flags_vertical = Control.SIZE_SHRINK_END
 	amount.add_child(unit)
 	box.add_child(amount)
-	box.add_child(UiKit.label("Escrow Pool · Inkwell", 8, Color(0.96, 0.92, 0.85, 0.55)))
+	box.add_child(UiKit.label("Escrow Pool · InkDAO", 8, Color(0.96, 0.92, 0.85, 0.55)))
 	box.add_child(UiKit.vline(1, Color(1, 1, 1, 0.12)))
 	var rows := [
 		["Khóa từ", _program_date()],
@@ -5081,7 +5081,7 @@ func open_author_escrow_confirm() -> void:
 	pool_box.add_theme_constant_override("separation", 3)
 	pool.add_child(pool_box)
 	pool_box.add_child(UiKit.tracked("VÍ KÝ QUỸ NHẬN TIỀN", 7, UiKit.MUTED, 1))
-	pool_box.add_child(UiKit.label("Inkwell Escrow Pool", 10, UiKit.INK))
+	pool_box.add_child(UiKit.label("InkDAO Escrow Pool", 10, UiKit.INK))
 	var addr := UiKit.label(NetStore.ESCROW_POOL_ADDRESS.substr(0, 12) + "…" + NetStore.ESCROW_POOL_ADDRESS.substr(NetStore.ESCROW_POOL_ADDRESS.length() - 6, 6), 8, UiKit.MUTED)
 	addr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	pool_box.add_child(addr)

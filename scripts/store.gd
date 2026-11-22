@@ -707,7 +707,7 @@ func authors() -> Array:
 func author_profile(name: String) -> Dictionary:
 	var profile: Dictionary = AUTHOR_PROFILES.get(name, {}).duplicate(true)
 	if profile.is_empty():
-		profile = {"handle": "", "followers": 0, "verified": false, "color": "#4b4a63", "bio": "Tác giả trên Inkwell."}
+		profile = {"handle": "", "followers": 0, "verified": false, "color": "#4b4a63", "bio": "Tác giả trên InkDAO."}
 	profile["name"] = name
 	if name == creator_author:
 		profile["verified"] = author_badge_active()
@@ -1471,7 +1471,7 @@ func translator_submit_hiring_application(post_id: String, experience: String, p
 		"post_id": post_id,
 		"story_id": str(post.get("story_id", "")),
 		"story_title": str(post.get("story_title", "")),
-		"author": str(post.get("author", story.get("author", "Tác giả Inkwell"))),
+		"author": str(post.get("author", story.get("author", "Tác giả InkDAO"))),
 		"lang": str(post.get("code", "")),
 		"lang_name": str(post.get("name", "")),
 		"revenue_share": int(post.get("share", 0)),

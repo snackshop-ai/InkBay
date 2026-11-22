@@ -76,7 +76,7 @@ func _header() -> Control:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 5)
 	var eyebrow := HBoxContainer.new()
-	eyebrow.add_child(UiKit.tracked("INKWELL · TÀI SẢN CỦA BẠN", 8, UiKit.ACCENT, 2))
+	eyebrow.add_child(UiKit.tracked("INKDAO · TÀI SẢN CỦA BẠN", 8, UiKit.ACCENT, 2))
 	var fill := Control.new()
 	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	eyebrow.add_child(fill)

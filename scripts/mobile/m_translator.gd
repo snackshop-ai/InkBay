@@ -310,7 +310,7 @@ func _hiring_post_card(post: Dictionary) -> Control:
 	title_row.add_child(UiKit.badge("Đang mở", UiKit.OK, UiKit.OK_SOFT))
 	box.add_child(title_row)
 	var story: Dictionary = store.story_by_id(str(post.get("story_id", "")))
-	var author := str(post.get("author", story.get("author", "Tác giả Inkwell")))
+	var author := str(post.get("author", story.get("author", "Tác giả InkDAO")))
 	box.add_child(UiKit.label("Tác giả %s · Chia %d%% · %s" % [author, int(post.get("share", 0)), str(post.get("pace", "Linh hoạt"))], 8, UiKit.MUTED))
 	box.add_child(UiKit.wrap(str(post.get("note", "")), 8, UiKit.INK_2))
 	box.add_child(UiKit.label("%d hồ sơ đã gửi · đăng %s" % [int(post.get("applicants", 0)), str(post.get("created", "Gần đây"))], 7, UiKit.MUTED))
@@ -394,7 +394,7 @@ func _render_hiring_application_step() -> void:
 		progress_row.add_child(bar)
 	application_box.add_child(progress_row)
 	application_box.add_child(UiKit.label(str(application_post.get("story_title", "Vị trí dịch giả")), 15, UiKit.INK, true))
-	application_box.add_child(UiKit.label("%s → %s · Tác giả %s" % [str(application_draft.get("native_language", "Tiếng Việt")), str(application_post.get("name", application_post.get("code", ""))), str(application_post.get("author", "Tác giả Inkwell"))], 8, UiKit.MUTED))
+	application_box.add_child(UiKit.label("%s → %s · Tác giả %s" % [str(application_draft.get("native_language", "Tiếng Việt")), str(application_post.get("name", application_post.get("code", ""))), str(application_post.get("author", "Tác giả InkDAO"))], 8, UiKit.MUTED))
 	match application_step:
 		0: _render_application_profile()
 		1: _render_application_sample()
@@ -1162,7 +1162,7 @@ func _hiring_application_card(application: Dictionary) -> Control:
 	row.add_child(title)
 	row.add_child(UiKit.badge(str(application.get("status", "Đang xử lý")), UiKit.GOLD, UiKit.WARN_BG))
 	box.add_child(row)
-	box.add_child(UiKit.label("Tác giả %s · Chia %d%% · %s" % [str(application.get("author", "Tác giả Inkwell")), int(application.get("revenue_share", 0)), str(application.get("pace", "Linh hoạt"))], 8, UiKit.MUTED))
+	box.add_child(UiKit.label("Tác giả %s · Chia %d%% · %s" % [str(application.get("author", "Tác giả InkDAO")), int(application.get("revenue_share", 0)), str(application.get("pace", "Linh hoạt"))], 8, UiKit.MUTED))
 	box.add_child(UiKit.label("%s · %d INK đang khóa" % [str(application.get("experience", "")), 100 if bool(application.get("stake_locked", false)) else 0], 8, UiKit.ACCENT))
 	var intro := UiKit.wrap(str(application.get("introduction", "")), 8, UiKit.INK_2)
 	intro.max_lines_visible = 3

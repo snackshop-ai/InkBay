@@ -58,7 +58,7 @@ func build(p_app: Control) -> void:
 	col.add_child(_authors())
 	col.add_child(_random_discovery_section())
 
-	var foot := UiKit.tracked("INKWELL · BẢN DEMO WEB3 · VÍ MÔ PHỎNG TRÊN MÁY", 7, UiKit.MUTED, 1)
+	var foot := UiKit.tracked("INKDAO · BẢN DEMO WEB3 · VÍ MÔ PHỎNG TRÊN MÁY", 7, UiKit.MUTED, 1)
 	foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(foot)
 	app.set_sim_groups(self, _sim_groups())
@@ -109,7 +109,7 @@ func _brand_row() -> Control:
 	var brand := VBoxContainer.new()
 	brand.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	brand.add_theme_constant_override("separation", -2)
-	brand.add_child(UiKit.label("Inkwell", 16, UiKit.INK, true))
+	brand.add_child(UiKit.label("InkDAO", 16, UiKit.INK, true))
 	brand.add_child(UiKit.tracked("ĐỌC · VIẾT · SỞ HỮU", 7, UiKit.MUTED, 1))
 	row.add_child(brand)
 

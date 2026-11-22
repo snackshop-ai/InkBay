@@ -146,8 +146,8 @@ static func seed(now: int) -> Dictionary:
 		"status": WalletVaultTypes.APPEAL_PENDING,
 		"consensus_permille": 920,
 		"route": "Cấp 2 & Cấp 3 xét duyệt lại",
-		"reason": "Tác giả chính chủ đã đăng song song trên Web2 và Inkwell, có mã xác minh trong phần mô tả tài khoản Web2.",
-		"evidence": "Nhật ký chỉnh sửa bản thảo, mốc thời gian đăng tải và mã xác minh INKWELLA7F9.",
+		"reason": "Tác giả chính chủ đã đăng song song trên Web2 và InkDAO, có mã xác minh trong phần mô tả tài khoản Web2.",
+		"evidence": "Nhật ký chỉnh sửa bản thảo, mốc thời gian đăng tải và mã xác minh INKDAOA7F9.",
 		"opened_at": now - 2 * 86400,
 		"decided_at": 0,
 		"settlement": {}

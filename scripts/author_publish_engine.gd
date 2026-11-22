@@ -60,7 +60,7 @@ static func validate_proof(origin: String, web2_title: String, web2_url: String,
 			"ok": true,
 			"verified": true,
 			"label": "Đã xác thực tác giả gốc",
-			"reason": "Tác phẩm được khai báo viết lần đầu trên Inkwell; không có bản Web2 trùng nội dung."
+			"reason": "Tác phẩm được khai báo viết lần đầu trên InkDAO; không có bản Web2 trùng nội dung."
 		}
 	var title := web2_title.strip_edges()
 	var url := web2_url.strip_edges()
