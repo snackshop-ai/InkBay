@@ -18,7 +18,6 @@ var query_input: LineEdit
 var search_open := false
 var search_query := ""
 var language_filter := "all"
-var only_new_chapters := false
 var sort_mode := "recent"
 
 const NFT_ALLOWLIST_SCORE := 500.0
@@ -130,6 +129,7 @@ func _progress_card(story: Dictionary, saved: Dictionary) -> Control:
 	info.add_child(title)
 	var progress_text := "mới bắt đầu" if ratio < 0.01 else "%d%%" % int(round(ratio * 100.0))
 	info.add_child(UiKit.label("Chương %d · %s · %s" % [chapter_index, progress_text, str(story.get("author", ""))], 9, UiKit.MUTED))
+	info.add_child(MobileUi.stake_line(app, str(story.get("id", "")), 7, UiKit.GOLD))
 	info.add_child(UiKit.progress(ratio * 100.0, 100.0, UiKit.ACCENT, 4))
 
 	var slug := str(story.get("slug", ""))
@@ -182,6 +182,7 @@ func _saved_card(story: Dictionary) -> Control:
 	)
 	row.add_child(remove)
 	card.add_child(row)
+	card.add_child(MobileUi.stake_line(app, story_id, 7, UiKit.GOLD))
 	var slug := str(story.get("slug", ""))
 	MobileUi.press(cover, func() -> void: app.show_story(slug))
 	MobileUi.press(title, func() -> void: app.show_story(slug))
@@ -273,6 +274,7 @@ func _pass_card(pass_item: Dictionary) -> Control:
 	col.add_child(name_row)
 	col.add_child(UiKit.label(str(story.get("title", "")), 11, Color(0.96, 0.92, 0.85, 0.66)))
 	col.add_child(UiKit.label("Từ %s · %s" % [str(pass_item.get("since", "")), str(pass_item.get("expires", ""))], 8, Color(0.96, 0.92, 0.85, 0.45)))
+	col.add_child(MobileUi.stake_line(app, str(story.get("id", "")), 8, UiKit.GOLD_BRIGHT))
 
 	var perks := VBoxContainer.new()
 	perks.add_theme_constant_override("separation", 1)
@@ -372,7 +374,7 @@ func _offline_row(chapter: Dictionary) -> Control:
 	var line := UiKit.label("Ch. %d · %s" % [int(chapter.get("index", 0)), str(chapter.get("title", ""))], 11, UiKit.INK, true)
 	line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	text.add_child(line)
-	text.add_child(UiKit.label("%s · 0,18 MB" % str(story.get("title", "")), 8, UiKit.MUTED))
+	text.add_child(UiKit.label("%s · 0,18 MB · %s" % [str(story.get("title", "")), MobileUi.stake_short(app, str(story.get("id", "")))], 8, UiKit.MUTED))
 	row.add_child(text)
 	var chapter_id := str(chapter.get("id", ""))
 	var remove := UiKit.ghost_button("Xoá", 9)
@@ -445,7 +447,7 @@ func _render_summary() -> void:
 	var entries := [
 		["%d" % total_stories, "truyện trong tủ", UiKit.INK],
 		["%s INK" % UiKit.token(total_unlocked), "đã mở khóa", UiKit.ACCENT],
-		["%s INK" % UiKit.token(total_staked), "đang stake", UiKit.OK]
+		["%s INK" % UiKit.token(total_staked), "bạn đang stake", UiKit.OK]
 	]
 	for index in entries.size():
 		if index > 0:
@@ -523,6 +525,7 @@ func _continue_hero() -> Control:
 	title.max_lines_visible = 2
 	info.add_child(title)
 	info.add_child(UiKit.label("%s · %s" % [str(story.get("author", "Tác giả")), _language_label(story)], 7, Color(0.96, 0.92, 0.85, 0.68)))
+	info.add_child(MobileUi.stake_line(app, story_id, 7, UiKit.GOLD_BRIGHT))
 	var total: int = app.store.chapters_of(story_id).size()
 	var current := int(progress.get("chapter", 0))
 	var ratio := float(progress.get("ratio", 0.0))
@@ -552,12 +555,15 @@ func _latest_reading_entry() -> Dictionary:
 
 func _filter_bar() -> Control:
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 6)
+	box.add_theme_constant_override("separation", 5)
+	box.add_child(UiKit.tracked("BỘ LỌC", 6, UiKit.ACCENT, 1))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
 	var language := OptionButton.new()
 	language.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	language.add_theme_font_size_override("font_size", 9)
+	language.add_theme_font_size_override("font_size", 8)
 	language.add_theme_color_override("font_color", UiKit.INK)
-	language.add_theme_stylebox_override("normal", UiKit.box(UiKit.SURFACE, 9, UiKit.LINE, 1, Vector4(8, 4, 8, 4)))
+	language.add_theme_stylebox_override("normal", UiKit.box(UiKit.SURFACE, 9, UiKit.LINE, 1, Vector4(8, 5, 8, 5)))
 	var language_options := [["Tất cả ngôn ngữ", "all"], ["Bản gốc", "original"], ["Tiếng Việt", "vi"], ["Tiếng Anh", "en"]]
 	for option in language_options:
 		language.add_item(str(option[0]))
@@ -567,38 +573,28 @@ func _filter_bar() -> Control:
 		language_filter = str(language.get_item_metadata(index))
 		_render_library()
 	)
-	box.add_child(language)
-	var options := HBoxContainer.new()
-	options.add_theme_constant_override("separation", 6)
-	var fresh := UiKit.chip("Có chương mới", only_new_chapters, 8)
-	fresh.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	fresh.pressed.connect(func() -> void:
-		only_new_chapters = not only_new_chapters
+	row.add_child(language)
+	var mode := OptionButton.new()
+	mode.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mode.add_theme_font_size_override("font_size", 8)
+	mode.add_theme_color_override("font_color", UiKit.INK)
+	mode.add_theme_stylebox_override("normal", UiKit.box(UiKit.SURFACE, 9, UiKit.LINE, 1, Vector4(8, 5, 8, 5)))
+	var mode_options := [["Đọc gần đây", "recent"], ["Có chương mới", "new_chapters"], ["Đã lưu", "saved"], ["Stake cao nhất", "highest_stake"]]
+	for option in mode_options:
+		mode.add_item(str(option[0]))
+		mode.set_item_metadata(mode.item_count - 1, str(option[1]))
+		if str(option[1]) == sort_mode: mode.select(mode.item_count - 1)
+	mode.item_selected.connect(func(index: int) -> void:
+		sort_mode = str(mode.get_item_metadata(index))
 		_render_library()
 	)
-	options.add_child(fresh)
-	var sort := OptionButton.new()
-	sort.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sort.add_theme_font_size_override("font_size", 8)
-	sort.add_theme_color_override("font_color", UiKit.INK)
-	sort.add_theme_stylebox_override("normal", UiKit.box(UiKit.SURFACE, 9, UiKit.LINE, 1, Vector4(7, 4, 7, 4)))
-	var sort_options := [["Đọc gần đây", "recent"], ["Có chương mới", "new_chapters"], ["Stake INK cao nhất", "highest_stake"]]
-	for option in sort_options:
-		sort.add_item(str(option[0]))
-		sort.set_item_metadata(sort.item_count - 1, str(option[1]))
-		if str(option[1]) == sort_mode: sort.select(sort.item_count - 1)
-	sort.item_selected.connect(func(index: int) -> void:
-		sort_mode = str(sort.get_item_metadata(index))
-		_render_library()
-	)
-	options.add_child(sort)
-	box.add_child(options)
+	row.add_child(mode)
+	box.add_child(row)
 	if not _active_filters_empty():
 		var clear := UiKit.ghost_button("Xóa bộ lọc", 8)
 		clear.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		clear.pressed.connect(func() -> void:
 			language_filter = "all"
-			only_new_chapters = false
 			sort_mode = "recent"
 			search_query = ""
 			if is_instance_valid(query_input): query_input.clear()
@@ -616,7 +612,6 @@ func _catalog_section() -> Control:
 	if stories.is_empty():
 		box.add_child(MobileUi.empty_card("Chưa có truyện phù hợp", "Thử xóa bộ lọc hoặc tìm truyện mới trong Khám phá.", "Xóa bộ lọc", func() -> void:
 			language_filter = "all"
-			only_new_chapters = false
 			search_query = ""
 			sort_mode = "recent"
 			if is_instance_valid(query_input): query_input.clear()
@@ -677,8 +672,10 @@ func _library_story_card(story: Dictionary) -> Control:
 	info.add_child(UiKit.label("%s · Ch.%d / %d" % ["Đang đọc" if current > 0 else "Chưa đọc", current, total_chapters], 8, UiKit.INK_2))
 	if unlocked_count > 0:
 		info.add_child(UiKit.label("Đã mở %d chương · %s INK (≈ %.2f Pi)" % [unlocked_count, UiKit.token(spent_leaf), spent_leaf / WalletTypes.RATE_INK_PER_PI], 7, UiKit.ACCENT))
+	var stake_text := MobileUi.stake_text(app, story_id)
 	if active_leaf > 0.0:
-		info.add_child(UiKit.label("Stake %s INK · hoàn 100%% %s" % [UiKit.token(active_leaf), _date_label(nearest_due)], 7, UiKit.OK))
+		stake_text += " · bạn %s INK, hoàn %s" % [UiKit.token(active_leaf), _date_label(nearest_due)]
+	info.add_child(UiKit.label(stake_text, 7, UiKit.GOLD))
 	if points > 0.0 or _has_owned_nft(story_id):
 		info.add_child(UiKit.label("Điểm NFT %s / %s" % [UiKit.token(points), UiKit.token(NFT_GUARANTEED_SCORE if points < NFT_GUARANTEED_SCORE else NFT_GUARANTEED_SCORE)], 7, UiKit.GOLD))
 	var actions := HFlowContainer.new()
@@ -963,12 +960,18 @@ func _tab_count(tab: String) -> int:
 func _filtered_stories() -> Array:
 	var result: Array = []
 	for story in _stories_for_tab(app.library_segment):
+		var story_id := str(story.get("id", ""))
+		if sort_mode == "saved" and not app.store.is_saved(story_id):
+			continue
+		if sort_mode == "new_chapters" and _new_chapters_count(story, app.store.progress_of(story_id)) <= 0:
+			continue
 		if not _matches_filters(story): continue
 		result.append(story)
 	result.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		match sort_mode:
 			"new_chapters": return _new_chapters_count(a, app.store.progress_of(str(a.get("id", "")))) > _new_chapters_count(b, app.store.progress_of(str(b.get("id", ""))))
-			"highest_stake": return _active_stake_for(str(a.get("id", ""))) > _active_stake_for(str(b.get("id", "")))
+			"highest_stake": return MobileUi.stake_ink(app, str(a.get("id", ""))) > MobileUi.stake_ink(app, str(b.get("id", "")))
+			"saved": return str(a.get("title", "")).nocasecmp_to(str(b.get("title", ""))) < 0
 			_: return int(app.store.progress_of(str(a.get("id", ""))).get("last_read_at", 0)) > int(app.store.progress_of(str(b.get("id", ""))).get("last_read_at", 0))
 	)
 	return result
@@ -977,7 +980,6 @@ func _filtered_stories() -> Array:
 func _matches_filters(story: Dictionary) -> bool:
 	var story_id := str(story.get("id", ""))
 	var progress: Dictionary = app.store.progress_of(story_id)
-	if only_new_chapters and _new_chapters_count(story, progress) <= 0: return false
 	if not search_query.is_empty():
 		var haystack := "%s %s %s" % [str(story.get("title", "")), str(story.get("author", "")), _language_label(story)]
 		if not haystack.to_lower().contains(search_query.to_lower()): return false
@@ -988,7 +990,7 @@ func _matches_filters(story: Dictionary) -> bool:
 
 
 func _active_filters_empty() -> bool:
-	return language_filter == "all" and not only_new_chapters and search_query.is_empty() and sort_mode == "recent"
+	return language_filter == "all" and search_query.is_empty() and sort_mode == "recent"
 
 
 func _language_label(story: Dictionary) -> String:

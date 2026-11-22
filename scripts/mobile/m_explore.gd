@@ -401,6 +401,7 @@ func _continue_card() -> Control:
 	info.add_child(UiKit.tracked("TIẾP TỤC ĐỌC", 7, UiKit.ACCENT, 1))
 	info.add_child(UiKit.label(str(story.get("title", "")), 15, UiKit.INK, true))
 	info.add_child(UiKit.label("Chương %d · %d%% · %s" % [chapter_index, int(round(ratio * 100.0)), str(story.get("author", ""))], 9, UiKit.MUTED))
+	info.add_child(MobileUi.stake_line(app, str(story.get("id", "")), 7, UiKit.GOLD))
 	info.add_child(UiKit.progress(ratio * 100.0, 100.0, UiKit.ACCENT, 4))
 
 	var slug := str(story.get("slug", ""))
@@ -418,7 +419,7 @@ func _hero() -> Control:
 	var c2 := Color.from_string(str(story.get("c2", "#1a1f26")), UiKit.PINE)
 
 	var card := Panel.new()
-	card.custom_minimum_size = Vector2(0, 238)
+	card.custom_minimum_size = Vector2(0, 250)
 	card.clip_contents = true
 	card.add_theme_stylebox_override("panel", UiKit.box(c2, 24, Color(1, 1, 1, 0.08), 1, Vector4(0, 0, 0, 0)))
 
@@ -484,6 +485,9 @@ func _hero() -> Control:
 	var meta := UiKit.label("%s · %s lượt đọc · %.1f★" % [str(story.get("author", "")), MobileUi.compact(int(story.get("reads", 0))), float(story.get("rating", 0.0))], 10, Color(0.96, 0.92, 0.85, 0.72))
 	meta.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(meta)
+	var stake_line := MobileUi.stake_line(app, str(story.get("id", "")), 9, UiKit.GOLD_BRIGHT)
+	stake_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(stake_line)
 
 	var first_line := str(story.get("synopsis", "")).split("\n")[0]
 	var synopsis := UiKit.label(first_line, 10, Color(0.96, 0.92, 0.85, 0.62))
@@ -553,7 +557,7 @@ func _refresh_new_stories() -> void:
 
 func _new_story_tile(story: Dictionary) -> Control:
 	var tile := UiKit.panel(UiKit.SURFACE, 14, UiKit.LINE, 1, Vector4(9, 8, 9, 8))
-	tile.custom_minimum_size = Vector2(226, 126)
+	tile.custom_minimum_size = Vector2(226, 136)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override('separation', 8)
 	tile.add_child(row)
@@ -568,6 +572,7 @@ func _new_story_tile(story: Dictionary) -> Control:
 	info.add_child(UiKit.wrap(_story_language_labels(str(story.get('id', ''))), 7, UiKit.MUTED))
 	var price := _effective_chapter_price(story)
 	info.add_child(UiKit.label('Miễn phí' if price <= 0.0 else '%s INK · ≈ %.2f Pi' % [UiKit.token(price), price / WalletTypes.RATE_INK_PER_PI], 8, UiKit.ACCENT, true))
+	info.add_child(MobileUi.stake_line(app, str(story.get('id', '')), 7, UiKit.GOLD))
 	var open := UiKit.ghost_button('Đọc nhanh ›', 8)
 	open.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	var slug := str(story.get('slug', ''))
@@ -810,7 +815,7 @@ func _refresh_recent_chapters() -> void:
 
 func _curated_tile(story: Dictionary, subtitle: String) -> Control:
 	var tile := UiKit.panel(UiKit.SURFACE, 14, UiKit.LINE, 1, Vector4(9, 8, 9, 8))
-	tile.custom_minimum_size = Vector2(226, 126)
+	tile.custom_minimum_size = Vector2(226, 136)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override('separation', 8)
 	tile.add_child(row)
@@ -822,8 +827,9 @@ func _curated_tile(story: Dictionary, subtitle: String) -> Control:
 	title.max_lines_visible = 2
 	info.add_child(title)
 	var meta := UiKit.wrap(subtitle, 7, UiKit.MUTED)
-	meta.max_lines_visible = 3
+	meta.max_lines_visible = 2
 	info.add_child(meta)
+	info.add_child(MobileUi.stake_line(app, str(story.get('id', '')), 7, UiKit.GOLD))
 	var open := UiKit.ghost_button('Đọc nhanh ›', 8)
 	open.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	var slug := str(story.get('slug', ''))
@@ -905,6 +911,9 @@ func _pass_card(story: Dictionary) -> Control:
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(title)
 	col.add_child(UiKit.label(str(story.get("author", "")), 9, Color(0.96, 0.92, 0.85, 0.58)))
+	var stake_line := MobileUi.stake_line(app, str(story.get("id", "")), 8, UiKit.GOLD_BRIGHT)
+	stake_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(stake_line)
 
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -1063,7 +1072,7 @@ func _refresh_recently_updated() -> void:
 
 func _update_row(story: Dictionary) -> Control:
 	var row := HBoxContainer.new()
-	row.custom_minimum_size = Vector2(0, 72)
+	row.custom_minimum_size = Vector2(0, 80)
 	row.add_theme_constant_override("separation", 10)
 	var pad := MarginContainer.new()
 	pad.add_theme_constant_override("margin_left", 8)
@@ -1083,7 +1092,10 @@ func _update_row(story: Dictionary) -> Control:
 	var story_id := str(story.get('id', ''))
 	var new_chapters := maxi(1, int(story.get('new_chapters_count', 1)))
 	var price := _effective_chapter_price(story)
-	info.add_child(UiKit.label('%s · +%d chương · %s INK (≈ %.2f Pi)' % [str(story.get('author', '')), new_chapters, UiKit.token(price), price / WalletTypes.RATE_INK_PER_PI], 7, UiKit.MUTED))
+	var update_meta := '%s · +%d chương · %s INK (≈ %.2f Pi) · ◈ %s INK đã stake' % [str(story.get('author', '')), new_chapters, UiKit.token(price), price / WalletTypes.RATE_INK_PER_PI, UiKit.token(MobileUi.stake_ink(app, story_id))]
+	var update_meta_label := UiKit.wrap(update_meta, 7, UiKit.MUTED)
+	update_meta_label.max_lines_visible = 2
+	info.add_child(update_meta_label)
 	row.add_child(info)
 
 	var right := VBoxContainer.new()
@@ -1504,7 +1516,7 @@ func _story_card(story: Dictionary) -> Control:
 	card.add_child(UiKit.label(_story_language_labels(story_id), 7, UiKit.MUTED))
 	var ranking: Dictionary = app.story_staking.ranking_for(story_id)
 	card.add_child(UiKit.label('%d lượt mở khóa · %.1f★' % [_story_unlock_count(story_id), float(story.get('rating', 0.0))], 7, UiKit.MUTED))
-	card.add_child(UiKit.label('%s INK đang stake · %s Boost Score' % [UiKit.token(float(ranking.get('total_staked_leaf', 0.0))), UiKit.token(float(ranking.get('effective_boost_score', 0.0)))], 7, UiKit.MUTED))
+	card.add_child(UiKit.label('◈ %s INK đã stake · %s Boost' % [UiKit.token(float(ranking.get('total_staked_leaf', 0.0))), UiKit.token(float(ranking.get('effective_boost_score', 0.0)))], 7, UiKit.GOLD))
 	var slug := str(story.get("slug", ""))
 	MobileUi.ignore_mouse(card)
 	_add_story_actions(card, story)

@@ -621,6 +621,7 @@ func _pass_card(story: Dictionary) -> Control:
 	title.custom_minimum_size = Vector2(0, 28)
 	box.add_child(title)
 	box.add_child(UiKit.label(("%.1f" % float(story.get("pass_price", 0.0))).replace(".", ",") + " USDC", 10, UiKit.GOLD))
+	box.add_child(MobileUi.stake_line(app, str(story.get("id", "")), 7, UiKit.GOLD))
 	if owned:
 		var owned_label := UiKit.label("✓ Đã sở hữu", 9, UiKit.OK)
 		owned_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -651,6 +652,7 @@ func _nft_card(item: Dictionary) -> Control:
 	title.custom_minimum_size = Vector2(0, 28)
 	box.add_child(title)
 	box.add_child(UiKit.label(("%.1f" % float(item.get("price", 0.0))).replace(".", ",") + " USDC", 10, UiKit.GOLD_BRIGHT))
+	box.add_child(MobileUi.stake_line(app, str(story.get("id", "")), 7, UiKit.GOLD_BRIGHT))
 	if owned:
 		var owned_label := UiKit.label("✓ Đã sở hữu", 9, UiKit.GOLD_BRIGHT)
 		owned_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

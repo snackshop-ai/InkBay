@@ -607,10 +607,12 @@ func _overview_story_row(story: Dictionary) -> Control:
 	var title := UiKit.label(str(story.get("title", "Tác phẩm")), 9, UiKit.INK, true)
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.add_child(title)
-	text.add_child(UiKit.label("%d chương · %s lượt mở khóa · %s" % [
-		app.store.chapters_of(str(story.get("id", ""))).size(),
+	var overview_story_id := str(story.get("id", ""))
+	text.add_child(UiKit.label("%d chương · %s lượt mở khóa · %s · ◈ %s INK đã stake" % [
+		app.store.chapters_of(overview_story_id).size(),
 		MobileUi.compact(OVERVIEW_STATE.story_unlock_count(story)),
-		"Hoàn thành" if str(story.get("status", "")) == "Hoàn thành" else "Đang phát hành"
+		"Hoàn thành" if str(story.get("status", "")) == "Hoàn thành" else "Đang phát hành",
+		UiKit.token(MobileUi.stake_ink(app, overview_story_id))
 	], 7, UiKit.MUTED))
 	row.add_child(text)
 	var publish := UiKit.ghost_button("Đăng chương", 8)
@@ -1442,6 +1444,7 @@ func _story_card(story: Dictionary) -> Control:
 	stamp_line.add_child(UiKit.dot(UiKit.OK if verified else UiKit.GOLD, 5))
 	stamp_line.add_child(UiKit.label("Đã ghi dấu thời gian" if verified else "Chưa có dấu thời gian", 8, UiKit.OK if verified else UiKit.WARN_INK))
 	info.add_child(stamp_line)
+	info.add_child(MobileUi.stake_line(app, story_id, 8, UiKit.GOLD))
 
 	var revenue := VBoxContainer.new()
 	revenue.custom_minimum_size = Vector2(64, 0)

@@ -99,6 +99,7 @@ func _build_header() -> Control:
 		item.add_child(UiKit.label(str(pair[1]), 8, UiKit.MUTED))
 		stats.add_child(item)
 	info.add_child(stats)
+	info.add_child(MobileUi.stake_line(app, _story_id(), 8, UiKit.GOLD))
 	var nft := detail_engine.owned_nft(_story_id())
 	if not nft.is_empty():
 		info.add_child(UiKit.badge("NFT ĐÃ SỞ HỮU · %s" % str(nft.get("serial", "")), UiKit.GOLD, UiKit.WARN_BG))

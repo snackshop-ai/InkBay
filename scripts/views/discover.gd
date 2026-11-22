@@ -181,6 +181,7 @@ func _story_card(story: Dictionary) -> Control:
 	if app.store.is_saved(str(story.get("id", ""))):
 		meta.add_child(UiKit.label("Đã lưu", 9, UiKit.ACCENT_LIGHT))
 	card.add_child(meta)
+	card.add_child(MobileUi.stake_line(app, str(story.get("id", "")), 8, UiKit.GOLD))
 	var slug := str(story.get("slug", ""))
 	_clickable(card, func() -> void: app.show_story(slug))
 	return card

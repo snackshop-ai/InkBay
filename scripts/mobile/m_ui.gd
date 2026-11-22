@@ -205,3 +205,22 @@ static func stat(value: String, label_text: String, color: Color = UiKit.INK) ->
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(l)
 	return box
+
+
+static func stake_ink(app: Control, story_id: String) -> float:
+	if app == null or story_id.is_empty():
+		return 0.0
+	return float(app.story_staking.ranking_for(story_id).get("total_staked_leaf", 0.0))
+
+
+static func stake_short(app: Control, story_id: String) -> String:
+	return "%s INK đã stake" % UiKit.token(stake_ink(app, story_id))
+
+
+static func stake_text(app: Control, story_id: String) -> String:
+	return "◈ " + stake_short(app, story_id)
+
+
+static func stake_line(app: Control, story_id: String, size: int = 7, tone: Color = Color(0, 0, 0, 0)) -> Label:
+	var color := UiKit.GOLD if tone.a <= 0.0 else tone
+	return UiKit.label(stake_text(app, story_id), size, color)
