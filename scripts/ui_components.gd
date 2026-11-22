@@ -90,7 +90,6 @@ static func currency(ink: float, opts: Dictionary = {}) -> Control:
 	var dark := bool(opts.get("dark", false))
 	var size := int(opts.get("size", 22))
 	var caption := str(opts.get("caption", "Số dư khả dụng"))
-	var show_pi := bool(opts.get("show_pi", true))
 	var ink_color := UITokens.TEXT_ON_DARK if dark else UITokens.TEXT
 	var muted := Color(0.96, 0.92, 0.85, 0.62) if dark else UITokens.TEXT_MUTED
 	var box := VBoxContainer.new()
@@ -99,23 +98,7 @@ static func currency(ink: float, opts: Dictionary = {}) -> Control:
 	box.add_child(UiKit.label("%s INK" % UiKit.token(ink), size, ink_color, true))
 	if not caption.is_empty():
 		box.add_child(UiKit.tracked(caption.to_upper(), UITokens.T_MICRO, muted, 1))
-	if not show_pi:
-		return box
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", UITokens.S_SM)
-	row.add_child(box)
-	row.add_child(UiKit.spacer())
-	var pi_col := VBoxContainer.new()
-	pi_col.add_theme_constant_override("separation", 0)
-	var pi_label := UiKit.label("≈ %s Pi" % MobileUi.pi_text(ink / 100.0), UITokens.T_META + 1, UITokens.GOLD_BRIGHT if dark else UITokens.GOLD)
-	pi_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	pi_col.add_child(pi_label)
-	var rate := UiKit.label("100 INK = 1 Pi", UITokens.T_MICRO, muted)
-	rate.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	pi_col.add_child(rate)
-	pi_col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(pi_col)
-	return row
+	return box
 
 
 static func stat(value: String, caption: String, tone_name: String = "neutral", size: int = 15) -> Control:

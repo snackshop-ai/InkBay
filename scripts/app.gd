@@ -29,6 +29,8 @@ var story_staking := StoryStakingEngine.new()
 var report_center := ReportCenterState.new()
 var moderator_rank := ModeratorRankState.new()
 var language_assessment := AssessmentState.new()
+var translator_cert := TranslatorCertState.new()
+var moderator_cert := ModeratorCertState.new()
 var author_publish: AuthorPublishState
 
 var phone: Control
@@ -65,11 +67,15 @@ func _ready() -> void:
 	report_center.initialize(store, wallet_state, current_user_id)
 	moderator_rank.initialize(current_user_id)
 	report_center.set_rank_state(moderator_rank)
+	_sync_role_state()
 	_sync_wallet_vault_role()
 	language_assessment.initialize()
 	_sync_language_assessment_role()
 	if language_assessment.current_user_id != current_user_id:
 		language_assessment.set_current_user(current_user_id)
+	translator_cert.initialize(current_user_id)
+	moderator_cert.initialize(current_user_id)
+	report_center.set_moderator_cert(moderator_cert)
 	author_publish = AuthorPublishState.new(wallet_state, store, report_center)
 	author_publish.ensure_demo()
 	author_publish.process_refunds()
@@ -209,7 +215,7 @@ func _build_backdrop() -> void:
 	rule.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	side_left.add_child(rule)
 
-	var sub := UiKit.wrap("Truyện chữ của tác giả Việt.\n88% doanh thu về tay người viết.", 12, Color(0.85, 0.8, 0.72, 0.72))
+	var sub := UiKit.wrap("Truyện chữ của tác giả Việt.\n90% doanh thu chương gốc về tay người viết.", 12, Color(0.85, 0.8, 0.72, 0.72))
 	sub.custom_minimum_size = Vector2(280, 0)
 	side_left.add_child(sub)
 
@@ -447,6 +453,48 @@ func _sync_language_assessment_role() -> void:
 	language_assessment.set_role(report_center.has_author_badge(), report_center.has_translator_badge())
 
 
+func role_effect_text(role: String) -> String:
+	match role:
+		"author":
+			return "mở Sáng tác & Creator Studio, khoá kiểm duyệt và dịch thuật"
+		"translator":
+			return "mở Trung tâm Dịch giả, khoá Sáng tác và kiểm duyệt"
+		_:
+			return "mở kiểm duyệt & thẩm định ngôn ngữ, khoá Sáng tác và dịch thuật"
+
+
+func apply_account_role(role: String) -> Dictionary:
+	var result: Dictionary = store.set_account_role(role)
+	var target := str(result.get("role", "reader"))
+	_apply_moderator_role(target)
+	_sync_wallet_vault_role()
+	_sync_language_assessment_role()
+	refresh_wallet()
+	toast("Huy hiệu %s · %s" % [str(result.get("badge", store.role_badge_label())), role_effect_text(target)])
+	return result
+
+
+func reopen_sim() -> void:
+	if sim_drawer != null and sim_drawer.count_items() > 0:
+		sim_drawer.open()
+
+
+func _sync_role_state() -> void:
+	if store == null:
+		return
+	_apply_moderator_role(str(store.account_role()))
+
+
+func _apply_moderator_role(role: String) -> void:
+	if moderator_rank == null:
+		return
+	# Vai tài khoản là lựa chọn mô phỏng: quyền kiểm duyệt do role_allows()
+	# quyết định, nên đổi vai không ghi hồ sơ xung đột lợi ích. Về vai Độc giả
+	# thì mở lại hồ sơ kiểm duyệt và dọn dấu vết khóa của lần chuyển vai trước.
+	if str(role) == "reader":
+		moderator_rank.clear_conflict_lock(true)
+
+
 func set_language_role(has_author: bool, has_translator: bool) -> void:
 	language_assessment.set_role(has_author, has_translator)
 	var label := "độc giả thuần túy"
@@ -474,6 +522,26 @@ func cycle_language_account() -> void:
 func open_wallet_pi_withdrawal() -> void:
 	if current_view != null and current_view.has_method("open_pi_withdrawal"):
 		current_view.call("open_pi_withdrawal")
+
+
+func open_wallet_deposit() -> void:
+	if current_view != null and current_view.has_method("open_deposit"):
+		current_view.call("open_deposit")
+		return
+	_close_sheets()
+	go_tab("wallet")
+	if current_view != null and current_view.has_method("open_deposit"):
+		current_view.call("open_deposit")
+
+
+func open_wallet_convert() -> void:
+	if current_view != null and current_view.has_method("open_convert"):
+		current_view.call("open_convert")
+
+
+func scroll_wallet_to_ledger() -> void:
+	if current_view != null and current_view.has_method("scroll_to_ledger"):
+		current_view.call("scroll_to_ledger")
 
 
 func set_current_user_context(user_id: String) -> bool:
@@ -634,69 +702,15 @@ func translator_demo_reset() -> void:
 
 
 func open_author_join() -> void:
-	if current_view == null or not current_view.has_method("open_author_join"):
-		show_studio()
-	if current_view != null and current_view.has_method("open_author_join"):
-		current_view.call("open_author_join")
+	show_studio()
 
 
 func open_author_center() -> void:
-	if current_view == null or not current_view.has_method("open_author_escrow"):
-		studio_section = "dashboard"
-		show_studio()
-	if current_view != null and current_view.has_method("open_author_escrow"):
-		current_view.call("open_author_escrow")
+	show_studio()
 
 
 func open_author_withdraw() -> void:
-	if current_view == null or not current_view.has_method("open_withdraw"):
-		studio_section = "dashboard"
-		show_studio()
-	if current_view != null and current_view.has_method("open_withdraw"):
-		current_view.call("open_withdraw")
-
-
-func author_demo_reset() -> void:
-	store.author_reset_demo()
-	studio_section = "dashboard"
-	show_studio()
-	toast("Đã đưa tài khoản về trạng thái người đọc mới")
-
-
-func author_demo_seed() -> void:
-	store.author_restore_seed()
-	studio_section = "dashboard"
-	show_studio()
-	toast("Đã khôi phục trạng thái mẫu · 7/10 chương · 32/45 ngày")
-
-
-func author_demo_eligible() -> void:
-	store.author_simulate_eligible()
-	studio_section = "dashboard"
-	show_studio()
-	toast("Đã mô phỏng đủ 10 chương và 45 ngày")
-
-
-func author_demo_light() -> void:
-	store.author_light_violation("Chậm cập nhật chương", 7)
-	open_author_center()
-	toast("Đã ghi nhận vi phạm nhẹ · lùi 7 ngày")
-
-
-func author_demo_severe() -> void:
-	var result: Dictionary = store.author_severe_violation("Đạo văn truyện từ nền tảng khác", 50.0, false)
-	studio_section = "dashboard"
-	show_studio()
-	if current_view != null and current_view.has_method("open_slash_result"):
-		current_view.call("open_slash_result", result)
-
-
-func author_demo_severe_full() -> void:
-	var result: Dictionary = store.author_severe_violation("Đăng lại toàn bộ tác phẩm của người khác", 100.0, true)
-	studio_section = "dashboard"
-	show_studio()
-	if current_view != null and current_view.has_method("open_slash_result"):
-		current_view.call("open_slash_result", result)
+	go_tab("wallet")
 
 
 func show_wallet_tab() -> void:
@@ -736,6 +750,26 @@ func show_language_assessment() -> void:
 
 func open_language_assessment() -> void:
 	show_language_assessment()
+
+
+func show_translator_cert() -> void:
+	var view := MTranslatorCertView.new()
+	view.build(self)
+	_swap(view, "detail")
+
+
+func open_translator_cert() -> void:
+	show_translator_cert()
+
+
+func show_moderator_cert() -> void:
+	var view := MModeratorCertView.new()
+	view.build(self)
+	_swap(view, "detail")
+
+
+func open_moderator_cert() -> void:
+	show_moderator_cert()
 
 
 func language_demo_pass() -> void:
@@ -791,8 +825,8 @@ func show_reader(slug: String, chapter_index: Variant, settings_open: bool = fal
 	_swap(view, "detail")
 
 
-func buy_pass_for(p_slug: String) -> String:
-	return store.buy_pass(store.story_by_slug(p_slug))
+func buy_pass_for(_p_slug: String) -> String:
+	return "Tính năng này đã được gỡ khỏi ứng dụng. Mỗi chương được mở khoá riêng bằng INK."
 
 
 func toggle_download_chapter(p_slug: String, p_index: Variant) -> String:
@@ -827,7 +861,7 @@ func claim_rewards() -> void:
 		return
 	refresh_wallet()
 	show_wallet_tab()
-	toast("Đã chốt +%s READ vào ví" % UiKit.token(float(result.get("read", 0.0))))
+	toast("Đã chốt +%s XP vào hồ sơ đọc" % UiKit.token(float(result.get("xp", 0.0))))
 
 
 func toast(text: String) -> void:
@@ -999,33 +1033,26 @@ func open_rules_sheet(topic: String) -> void:
 
 
 func open_wallet() -> void:
-	var sheet := open_sheet("Nạp tiền vào ví", 470.0)
+	go_tab("wallet")
+	var sheet := open_sheet("Nạp Pi đổi thành INK", 470.0)
 	var box: VBoxContainer = sheet["box"]
-	box.add_child(UiKit.wrap("Bản demo — giao dịch được mô phỏng trên máy này.", 11, UiKit.MUTED))
-	box.add_child(UiKit.label(UiKit.money(store.wallet), 30, UiKit.INK, true))
-	var tokens := HBoxContainer.new()
-	tokens.add_theme_constant_override("separation", 8)
-	tokens.add_child(UiKit.badge("◈ %s READ" % UiKit.token(float(store.tokens.get("READ", 0.0))), UiKit.GOLD, UiKit.WARN_BG))
-	tokens.add_child(UiKit.badge("%.2f USDC" % float(store.tokens.get("USDC", 0.0)), UiKit.OK, UiKit.OK_SOFT))
-	box.add_child(tokens)
-	box.add_child(UiKit.label("Chọn số tiền", 10, UiKit.MUTED))
-	var buttons := HBoxContainer.new()
-	buttons.add_theme_constant_override("separation", 8)
-	for amount in [50000, 100000, 200000]:
-		var value: int = amount
-		var b := UiKit.button("+" + UiKit.money(value), false, 11)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.pressed.connect(func() -> void:
-			store.topup(value)
-			refresh_wallet()
-			_close_sheets()
-			show_wallet_tab()
-			toast("Đã nạp %s" % UiKit.money(value))
-		)
-		buttons.add_child(b)
-	box.add_child(buttons)
+	box.add_child(UiKit.wrap("Pi chỉ dùng ở cổng nạp, quy đổi và rút. Mọi giao dịch trong ứng dụng dùng INK.", 11, UiKit.MUTED))
+	box.add_child(UiKit.label("%s INK khả dụng" % UiKit.token(wallet_state.available_leaf), 26, UiKit.INK, true))
+	box.add_child(UiKit.label("Tỷ giá cố định: 1 Pi = 100 INK", 10, UiKit.OK))
+	var deposit := UiKit.button("Nạp Pi → nhận INK", true, 12)
+	deposit.pressed.connect(func() -> void:
+		_close_sheets()
+		open_wallet_deposit()
+	)
+	box.add_child(deposit)
+	var convert := UiKit.ghost_button("Quy đổi INK → Pi", 11)
+	convert.pressed.connect(func() -> void:
+		_close_sheets()
+		open_wallet_convert()
+	)
+	box.add_child(convert)
 	box.add_child(UiKit.vline(1, UiKit.LINE))
-	var go := UiKit.button("Mở Ví & Thưởng", true, 12)
+	var go := UiKit.button("Mở Ví", false, 11)
 	go.pressed.connect(func() -> void:
 		_close_sheets()
 		go_tab("wallet")

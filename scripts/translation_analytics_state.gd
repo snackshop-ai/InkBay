@@ -5,7 +5,6 @@ const AUTHOR_STATE = preload("res://scripts/author_translation_state.gd")
 const SAMPLE_DATA = preload("res://scripts/translation_analytics_data.gd")
 const FLOW = preload("res://scripts/recruitment_flow_state.gd")
 const FLOW_TYPES = preload("res://scripts/recruitment_flow_types.gd")
-const RATE_INK_PER_PI := 100.0
 const DAY_SECONDS := 86400
 
 
@@ -153,12 +152,11 @@ static func _filtered_rows(translations: Array, story_id: String, language: Stri
 					passed += 1
 		if visible_chapters.is_empty():
 			continue
-		var author_pct := float(translation.get("author_pct", 30.0))
+		var author_pct := float(translation.get("author_pct", 60.0))
 		translation["chapters"] = visible_chapters
 		translation["unlocks"] = unlocks
 		translation["gross_leaf"] = gross_leaf
 		translation["author_leaf"] = gross_leaf * author_pct / 100.0
-		translation["author_pi"] = float(translation.author_leaf) / RATE_INK_PER_PI
 		translation["published_chapters"] = visible_chapters.size()
 		translation["avg_unlocks_per_chapter"] = float(unlocks) / float(maxi(1, visible_chapters.size()))
 		translation["median_score"] = _median(scores)
@@ -227,7 +225,6 @@ static func _summarize(rows: Array, candidates: Array) -> Dictionary:
 	var review_median := _median(review_scores) if not review_scores.is_empty() else _median(chapter_scores)
 	return {
 		"author_leaf": author_leaf,
-		"author_pi": author_leaf / RATE_INK_PER_PI,
 		"unlock_count": unlock_count,
 		"chapter_count": chapter_count,
 		"avg_unlocks_per_chapter": float(unlock_count) / float(maxi(1, chapter_count)),
@@ -262,7 +259,6 @@ static func _group_languages(rows: Array) -> Array:
 	for group in groups.values():
 		group["language"] = AUTHOR_STATE.language_name(str(group.get("code", "")))
 		group["median_score"] = _median(group.get("scores", []))
-		group["author_pi"] = float(group.get("author_leaf", 0.0)) / RATE_INK_PER_PI
 		result.append(group)
 	result.sort_custom(func(left: Dictionary, right: Dictionary) -> bool: return int(left.get("unlocks", 0)) > int(right.get("unlocks", 0)))
 	return result
@@ -277,8 +273,8 @@ static func _group_translators(rows: Array) -> Array:
 		if not groups.has(key):
 			groups[key] = {
 				"pen_name": pen_name, "language_code": code,
-				"author_pct": float(row.get("author_pct", 30.0)),
-				"translator_pct": float(row.get("translator_pct", 60.0)),
+				"author_pct": float(row.get("author_pct", 60.0)),
+				"translator_pct": float(row.get("translator_pct", 30.0)),
 				"platform_pct": float(row.get("platform_pct", 10.0)),
 				"chapters": 0, "unlocks": 0, "author_leaf": 0.0,
 				"scores": [], "status": str(row.get("status", "Đang duy trì")), "stories": []
@@ -297,7 +293,6 @@ static func _group_translators(rows: Array) -> Array:
 		group["language"] = AUTHOR_STATE.language_name(str(group.get("language_code", "")))
 		group["avg_unlocks_per_chapter"] = float(group.get("unlocks", 0)) / float(maxi(1, int(group.get("chapters", 0))))
 		group["median_score"] = _median(group.get("scores", []))
-		group["author_pi"] = float(group.get("author_leaf", 0.0)) / RATE_INK_PER_PI
 		result.append(group)
 	result.sort_custom(func(left: Dictionary, right: Dictionary) -> bool: return float(left.get("author_leaf", 0.0)) > float(right.get("author_leaf", 0.0)))
 	return result

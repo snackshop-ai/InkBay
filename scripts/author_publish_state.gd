@@ -78,7 +78,7 @@ func ensure_demo(at: int = 0) -> void:
 		AuthorPublishTypes.STORY_DEPOSIT_INK,
 		AuthorPublishData.SEED_STORY_ID,
 		"Ký quỹ tác phẩm · %s" % AuthorPublishData.SEED_STORY_TITLE,
-		"Khóa 1.000 INK (10 Pi) trong 90 ngày cho tác phẩm đã xuất bản."
+		"Khóa 1.000 INK trong 90 ngày cho tác phẩm đã xuất bản."
 	)
 	if bool(lock.get("ok", false)):
 		wallet.story_escrows.append(AuthorPublishData.seed_escrow(now))
@@ -107,7 +107,7 @@ func publish_story(story: Dictionary, proof: Dictionary, at: int = 0) -> Diction
 		AuthorPublishTypes.STORY_DEPOSIT_INK,
 		story_id,
 		"Ký quỹ tác phẩm · %s" % title,
-		"Khóa 1.000 INK (10 Pi) trong 90 ngày; hoàn đủ nếu không vi phạm."
+		"Khóa 1.000 INK trong 90 ngày; hoàn đủ nếu không vi phạm."
 	)
 	if not bool(lock.get("ok", false)):
 		return lock
@@ -126,7 +126,7 @@ func publish_story(story: Dictionary, proof: Dictionary, at: int = 0) -> Diction
 		badge_activated = true
 	var moderator := lock_moderator_role("author")
 	_save()
-	var message := "Đã khóa 1.000 INK (10 Pi) ký quỹ 90 ngày."
+	var message := "Đã khóa 1.000 INK ký quỹ 90 ngày."
 	if badge_activated:
 		message += " Huy hiệu Tác giả đã kích hoạt."
 	if bool(moderator.get("ok", false)):

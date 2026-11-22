@@ -42,7 +42,6 @@ func _wallet_role_switcher() -> Control:
 	balances.add_theme_constant_override("separation", 4)
 	balances.add_child(_balance_chip("KHẢ DỤNG", "%s INK" % UiKit.token(wallet.available_leaf)))
 	balances.add_child(_balance_chip("ĐANG STAKE", "%s INK" % UiKit.token(app.story_staking.total_staked_leaf())))
-	balances.add_child(_balance_chip("PI", "%.2f Pi" % wallet.pi_balance))
 	box.add_child(balances)
 	box.add_child(UiKit.wrap("Chỉ độc giả không phát hành hoặc dịch truyện đó mới được stake. Tác giả và dịch giả không thể tự đẩy hạng các truyện mình phụ trách.", 7, Color(0.96, 0.92, 0.85, 0.58)))
 	return card
@@ -153,8 +152,6 @@ func _open_stake_modal(story_id: String, initial_amount: float = 100.0, initial_
 		)
 		amount_presets.add_child(preset)
 	box.add_child(amount_presets)
-	var pi_equivalent := UiKit.label("≈ %.2f Pi · tỷ giá 100 INK = 1 Pi" % (initial_amount / WalletTypes.RATE_INK_PER_PI), 8, UiKit.MUTED)
-	box.add_child(pi_equivalent)
 	box.add_child(_field_label("Kỳ hạn stake · từ 1 đến 90 ngày"))
 	var duration_input := _line_edit(str(initial_days))
 	duration_input.placeholder_text = "Số ngày"
@@ -179,13 +176,10 @@ func _open_stake_modal(story_id: String, initial_amount: float = 100.0, initial_
 	box.add_child(summary)
 	var swap_box := VBoxContainer.new()
 	swap_box.add_theme_constant_override("separation", 4)
-	swap_box.add_child(UiKit.wrap("Thiếu INK khả dụng? Đổi Pi ngay trong form theo tỷ giá 1 Pi = 100 INK.", 8, UiKit.MUTED))
-	var swap_pi := _line_edit("1")
-	swap_pi.placeholder_text = "Số Pi muốn đổi"
-	swap_box.add_child(swap_pi)
-	var swap_button := UiKit.ghost_button("Đổi Pi → INK", 9)
-	swap_button.pressed.connect(func() -> void: _swap_pi_for_stake(story_id, amount_input, duration_input, swap_pi))
-	swap_box.add_child(swap_button)
+	swap_box.add_child(UiKit.wrap("Thiếu INK khả dụng? Nạp thêm vào ví rồi quay lại stake.", 8, UiKit.MUTED))
+	var deposit_button := UiKit.ghost_button("Nạp thêm INK", 9)
+	deposit_button.pressed.connect(func() -> void: app.open_wallet_deposit())
+	swap_box.add_child(deposit_button)
 	box.add_child(swap_box)
 	var confirm := UiKit.button("Xác nhận stake", true, 10)
 	confirm.pressed.connect(func() -> void:
@@ -204,7 +198,6 @@ func _open_stake_modal(story_id: String, initial_amount: float = 100.0, initial_
 		var amount: float = app.story_staking.normalize_amount(WalletTypes.parse_amount(amount_input.text))
 		var days := int(round(WalletTypes.parse_amount(duration_input.text)))
 		var valid: bool = amount > 0.0 and days >= 1 and days <= 90
-		pi_equivalent.text = "≈ %.2f Pi · tỷ giá 100 INK = 1 Pi" % (amount / WalletTypes.RATE_INK_PER_PI)
 		multiplier_label.text = "Hệ số kỳ hạn: %.1fx" % app.story_staking.duration_multiplier(days)
 		score_label.text = "Boost Score cộng thêm: %.1f điểm" % app.story_staking.boost_score(amount, days)
 		rank_label.text = "Thứ hạng dự kiến: #%d" % app.story_staking.projected_rank(story_id, amount, days, "reader")
@@ -214,25 +207,11 @@ func _open_stake_modal(story_id: String, initial_amount: float = 100.0, initial_
 		if not valid:
 			confirm.tooltip_text = "Nhập số INK hợp lệ và kỳ hạn từ 1 đến 90 ngày."
 		elif amount > app.wallet_state.available_leaf:
-			confirm.tooltip_text = "Số dư khả dụng chưa đủ; hãy đổi Pi → INK hoặc giảm số stake."
+			confirm.tooltip_text = "Số dư khả dụng chưa đủ; hãy nạp thêm INK hoặc giảm số stake."
 		else: confirm.tooltip_text = ""
 	amount_input.text_changed.connect(update_quote)
 	duration_input.text_changed.connect(update_quote)
 	update_quote.call()
-
-func _swap_pi_for_stake(story_id: String, amount_input: LineEdit, duration_input: LineEdit, pi_input: LineEdit) -> void:
-	var pi_amount := WalletTypes.parse_amount(pi_input.text)
-	var result: Dictionary = app.wallet_state.swap("pi_to_leaf", pi_amount)
-	if not bool(result.get("ok", false)):
-		app.toast(str(result.get("message", "Không đổi được Pi sang INK.")))
-		return
-	var amount := WalletTypes.parse_amount(amount_input.text)
-	var days := int(round(WalletTypes.parse_amount(duration_input.text)))
-	var converted := float(result.get("output", 0.0))
-	app.toast("Đã đổi %.2f Pi → %s INK" % [pi_amount, UiKit.token(converted)])
-	app._close_sheets()
-	_render()
-	_open_stake_modal(story_id, amount, days)
 
 func _my_stakes_panel() -> Control:
 	var section := VBoxContainer.new()

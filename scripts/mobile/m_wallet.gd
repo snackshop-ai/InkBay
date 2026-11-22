@@ -1,6 +1,11 @@
 class_name MWalletView
 extends Control
 
+# Giao diện Ví gọn: chỉ hiện phần Tổng tài sản. Đặt true để hiện lại toàn bộ
+# các khối Dòng tiền & cọc, Kiếm INK, Sổ cái, ghi chú quy định.
+const SHOW_DETAIL_SECTIONS := false
+const RoleGateway = preload("res://scripts/mobile/role_gateway_components.gd")
+
 var app: Control
 var show_all_history := false
 var filter_key := WalletVaultTypes.FILTER_ALL
@@ -14,6 +19,7 @@ var withdraw_note: Label
 var withdraw_confirm: Button
 var page_scroll: ScrollContainer
 var swap_card: Control
+var ledger_card: Control
 
 
 func build(p_app: Control) -> void:
@@ -28,13 +34,16 @@ func build(p_app: Control) -> void:
 	col.add_theme_constant_override("separation", 14)
 	col.add_child(_header())
 	col.add_child(WalletVaultComponents.hero_card(app))
+	col.add_child(RoleGateway.section(app))
+	if not SHOW_DETAIL_SECTIONS:
+		app.set_sim_groups(self, WalletVaultComponents.simulator_groups(app))
+		return
 	col.add_child(MobileUi.section("Dòng tiền & cọc", "Quy định kinh tế", func() -> void: _open_economy_info(), 16))
 	col.add_child(WalletVaultComponents.buckets_section(app))
-	swap_card = _swap_card()
-	col.add_child(swap_card)
 	col.add_child(_quick_actions())
-	col.add_child(_ledger_card())
-	col.add_child(UI.rule_note("Tip dùng ngay · bản dịch khóa 90 ngày · ký quỹ 1.000 INK / 90 ngày · stake hoàn 100% gốc · 100 INK = 1 Pi."))
+	ledger_card = _ledger_card()
+	col.add_child(ledger_card)
+	col.add_child(UI.rule_note("Tip dùng ngay · bản dịch khóa 90 ngày · ký quỹ 1.000 INK / 90 ngày · stake hoàn 100% gốc · nền tảng 10%."))
 	UI.add_rule_link(col, app, "economy")
 	app.set_sim_groups(self, WalletVaultComponents.simulator_groups(app))
 
@@ -45,14 +54,35 @@ func scroll_to_swap() -> void:
 	page_scroll.ensure_control_visible(swap_card)
 
 
+func scroll_to_ledger() -> void:
+	if page_scroll != null and ledger_card != null and is_instance_valid(ledger_card):
+		page_scroll.ensure_control_visible(ledger_card)
+		return
+	_open_ledger_sheet()
+
+
+func _open_ledger_sheet() -> void:
+	var sheet: Dictionary = app.open_sheet("Sổ cái giao dịch", 600.0)
+	var box: VBoxContainer = sheet["box"]
+	box.add_child(_ledger_card(true))
+
+
 func open_pi_withdrawal() -> void:
 	_open_pi_withdrawal()
+
+
+func open_deposit() -> void:
+	_open_deposit()
+
+
+func open_convert() -> void:
+	_open_convert()
 
 
 func _open_economy_info() -> void:
 	var sheet: Dictionary = app.open_sheet("Quy định kinh tế của ví", 520.0)
 	var box: VBoxContainer = sheet["box"]
-	box.add_child(UiKit.wrap("Tỷ giá chuẩn 100 INK = 1 Pi. Hệ thống khép kín: mọi khoản hoàn cọc, hoàn INK mở khóa bản dịch khi vi phạm và chia thưởng đều lấy từ cọc/doanh thu thực tế, không tạo INK mới.", 10, UiKit.INK_2))
+	box.add_child(UiKit.wrap("INK là đơn vị tiền tệ duy nhất trong ứng dụng. Hệ thống khép kín: mọi khoản hoàn cọc, hoàn INK mở khóa bản dịch khi vi phạm và chia thưởng đều lấy từ cọc/doanh thu thực tế, không tạo INK mới. Pi chỉ xuất hiện ở cổng nạp và rút.", 10, UiKit.INK_2))
 	var rows := [
 		["Tip trực tiếp", "Cộng thẳng số dư khả dụng, dùng ngay."],
 		["Doanh thu bản dịch", "Khóa 90 ngày; vi phạm thì Phương án A hoàn INK cho độc giả đã trả."],
@@ -80,21 +110,10 @@ func _header() -> Control:
 	var fill := Control.new()
 	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	eyebrow.add_child(fill)
-	eyebrow.add_child(UiKit.badge("● Pi · Mô phỏng", UiKit.OK, UiKit.OK_SOFT))
+	eyebrow.add_child(UiKit.badge("● INK · Mô phỏng", UiKit.OK, UiKit.OK_SOFT))
 	col.add_child(eyebrow)
 	col.add_child(UiKit.label("Ví của tôi", 27, UiKit.INK, true))
-	var address_row := HBoxContainer.new()
-	address_row.add_child(UiKit.label("pi_user...84k2", 10, UiKit.MUTED))
-	var gap := Control.new()
-	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	address_row.add_child(gap)
-	var copy := UiKit.ghost_button("Sao chép  ⧉", 9)
-	copy.pressed.connect(func() -> void:
-		DisplayServer.clipboard_set(WalletTypes.PI_WALLET_ADDRESS)
-		app.toast("Đã sao chép địa chỉ ví")
-	)
-	address_row.add_child(copy)
-	col.add_child(address_row)
+	col.add_child(UiKit.label("Số dư, doanh thu và các khoản ký quỹ bằng INK.", 9, UiKit.MUTED))
 	return col
 
 
@@ -175,6 +194,179 @@ func _confirm_pi_withdrawal() -> void:
 	app._close_sheets()
 	app.refresh_wallet()
 	app.toast("Đã giữ %s Pi · yêu cầu đang chờ, chưa gửi on-chain" % UiKit.token(amount))
+
+
+func _open_deposit() -> void:
+	var state: WalletState = app.wallet_state
+	var sheet: Dictionary = app.open_sheet("Nạp INK", 500.0)
+	var box: VBoxContainer = sheet["box"]
+	box.add_child(UiKit.wrap("Pi chỉ dùng ở cổng thanh toán bên ngoài. Khi giao dịch Pi hoàn tất, nền tảng quy đổi đúng số Pi đã trả thành INK và ghi có vào ví của bạn theo tỷ giá 1 Pi = 100 INK.", 10, UiKit.INK_2))
+	var rate_panel := UiKit.panel(UiKit.PAPER_2, 12, UiKit.LINE, 1, Vector4(11, 9, 11, 9))
+	var rate_row := HBoxContainer.new()
+	rate_row.add_theme_constant_override("separation", 6)
+	rate_row.add_child(UiKit.label("Tỷ giá nạp", 9, UiKit.MUTED))
+	var rate_fill := Control.new()
+	rate_fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rate_row.add_child(rate_fill)
+	rate_row.add_child(UiKit.label("1 Pi = %s INK" % UiKit.token(WalletTypes.RATE_INK_PER_PI), 12, UiKit.ACCENT, true))
+	rate_panel.add_child(rate_row)
+	box.add_child(rate_panel)
+	box.add_child(UiKit.label("Số Pi thanh toán", 9, UiKit.INK_2))
+	var input := _wallet_input("Ví dụ: 1")
+	box.add_child(input)
+	var preview_panel := UiKit.panel(UiKit.ACCENT_SOFT, 12, UiKit.ACCENT, 1, Vector4(11, 9, 11, 9))
+	var preview_row := HBoxContainer.new()
+	preview_row.add_child(UiKit.label("INK nhận được", 9, UiKit.MUTED))
+	var preview_fill := Control.new()
+	preview_fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	preview_row.add_child(preview_fill)
+	var preview := UiKit.label("0 INK", 15, UiKit.ACCENT, true)
+	preview_row.add_child(preview)
+	preview_panel.add_child(preview_row)
+	box.add_child(preview_panel)
+	var note := UiKit.label("Nhập số Pi đã thanh toán để xem số INK sẽ được ghi có.", 8, UiKit.MUTED)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(note)
+	var confirm := UiKit.button("Xác nhận đã thanh toán · Nạp INK", true, 10)
+	confirm.custom_minimum_size = Vector2(0, 42)
+	confirm.disabled = true
+	var chips := HBoxContainer.new()
+	chips.add_theme_constant_override("separation", 5)
+	for value in [1.0, 5.0, 10.0, 50.0]:
+		var preset := UiKit.chip("%s Pi" % UiKit.token(value), false, 8)
+		preset.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var preset_value: float = value
+		preset.pressed.connect(func() -> void:
+			input.text = str(int(preset_value))
+			_update_deposit_preview(input, preview, note, confirm)
+		)
+		chips.add_child(preset)
+	box.add_child(chips)
+	box.move_child(chips, preview_panel.get_index())
+	input.text_changed.connect(func(_text: String) -> void: _update_deposit_preview(input, preview, note, confirm))
+	confirm.pressed.connect(func() -> void: _confirm_deposit(input))
+	sheet["footer"].add_child(confirm)
+
+
+func _update_deposit_preview(input: LineEdit, preview: Label, note: Label, confirm: Button) -> void:
+	if input == null or preview == null or note == null or confirm == null:
+		return
+	var pi_amount := WalletTypes.parse_amount(input.text)
+	var ink_amount := snappedf(pi_amount * WalletTypes.RATE_INK_PER_PI, 0.01)
+	preview.text = "%s INK" % UiKit.token(ink_amount)
+	var error: String = app.wallet_state.validate_pi_deposit(pi_amount)
+	confirm.disabled = not error.is_empty()
+	if error.is_empty():
+		note.text = "Thanh toán %s Pi → ghi có đúng %s INK. Giao dịch chỉ hoàn tất khi cổng Pi xác nhận." % [UiKit.token(pi_amount), UiKit.token(ink_amount)]
+		note.add_theme_color_override("font_color", UiKit.MUTED)
+	else:
+		note.text = error
+		note.add_theme_color_override("font_color", UiKit.WARN_INK)
+
+
+func _confirm_deposit(input: LineEdit) -> void:
+	var pi_amount := WalletTypes.parse_amount(input.text)
+	if not app.wallet_state.validate_pi_deposit(pi_amount).is_empty():
+		app.toast(str(app.wallet_state.validate_pi_deposit(pi_amount)))
+		return
+	var result: Dictionary = app.wallet_state.deposit_from_pi(pi_amount)
+	if not bool(result.get("ok", false)):
+		app.toast(str(result.get("message", "Không thể nạp INK.")))
+		return
+	app._close_sheets()
+	app.refresh_wallet()
+	app.toast("Giao dịch Pi hoàn tất · đã nạp %s INK" % UiKit.token(float(result.get("ink", 0.0))))
+
+
+func _open_convert() -> void:
+	var state: WalletState = app.wallet_state
+	var sheet: Dictionary = app.open_sheet("Quy đổi INK", 500.0)
+	var box: VBoxContainer = sheet["box"]
+	box.add_child(UiKit.wrap("Đổi INK trong ví sang Pi để rút về ví liên kết. Đây là chiều quy đổi duy nhất ngoài cổng nạp; INK vẫn là đơn vị tiền tệ của ứng dụng.", 10, UiKit.INK_2))
+	box.add_child(UiKit.label("INK khả dụng: %s · Hạn mức còn %s Pi hôm nay" % [UiKit.token(state.available_leaf), UiKit.token(state.remaining_daily_pi())], 9, UiKit.MUTED))
+	box.add_child(UiKit.label("Số INK muốn đổi", 9, UiKit.INK_2))
+	var input := _wallet_input("Ví dụ: 500")
+	box.add_child(input)
+	var preview_panel := UiKit.panel(UiKit.PAPER_2, 12, UiKit.LINE, 1, Vector4(11, 9, 11, 9))
+	var preview_row := HBoxContainer.new()
+	preview_row.add_child(UiKit.label("Pi nhận được", 9, UiKit.MUTED))
+	var preview_fill := Control.new()
+	preview_fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	preview_row.add_child(preview_fill)
+	var preview := UiKit.label("0 Pi", 15, UiKit.ACCENT, true)
+	preview_row.add_child(preview)
+	preview_panel.add_child(preview_row)
+	box.add_child(preview_panel)
+	var note := UiKit.label("Tỷ giá 1 Pi = %s INK · phí mô phỏng 0%%" % UiKit.token(WalletTypes.RATE_INK_PER_PI), 8, UiKit.MUTED)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(note)
+	var confirm := UiKit.button("Xác nhận quy đổi", true, 10)
+	confirm.custom_minimum_size = Vector2(0, 42)
+	confirm.disabled = true
+	var chips := HBoxContainer.new()
+	chips.add_theme_constant_override("separation", 5)
+	for value in [100.0, 500.0, 1000.0]:
+		var preset := UiKit.chip("%s INK" % UiKit.token(value), false, 8)
+		preset.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var preset_value: float = value
+		preset.pressed.connect(func() -> void:
+			input.text = str(int(preset_value))
+			_update_convert_preview(input, preview, note, confirm)
+		)
+		chips.add_child(preset)
+	var maximum := UiKit.chip("Tối đa", false, 8)
+	maximum.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	maximum.pressed.connect(func() -> void:
+		var max_leaf := minf(state.available_leaf, minf(state.remaining_daily_pi(), state.reserve_pi) * WalletTypes.RATE_INK_PER_PI)
+		input.text = str(max_leaf)
+		_update_convert_preview(input, preview, note, confirm)
+	)
+	chips.add_child(maximum)
+	box.add_child(chips)
+	box.move_child(chips, preview_panel.get_index())
+	input.text_changed.connect(func(_text: String) -> void: _update_convert_preview(input, preview, note, confirm))
+	confirm.pressed.connect(func() -> void: _confirm_convert(input))
+	sheet["footer"].add_child(confirm)
+
+
+func _update_convert_preview(input: LineEdit, preview: Label, note: Label, confirm: Button) -> void:
+	if input == null or preview == null or note == null or confirm == null:
+		return
+	var amount := WalletTypes.parse_amount(input.text)
+	var pi_amount := snappedf(amount / WalletTypes.RATE_INK_PER_PI, 0.0001)
+	preview.text = "%s Pi" % UiKit.token(pi_amount)
+	var error: String = app.wallet_state.validate_swap("leaf_to_pi", amount)
+	confirm.disabled = not error.is_empty()
+	if error.is_empty():
+		note.text = "Đổi %s INK → %s Pi · quỹ Pi đối ứng còn %s Pi." % [UiKit.token(amount), UiKit.token(pi_amount), UiKit.token(app.wallet_state.reserve_pi)]
+		note.add_theme_color_override("font_color", UiKit.MUTED)
+	else:
+		note.text = error
+		note.add_theme_color_override("font_color", UiKit.WARN_INK)
+
+
+func _confirm_convert(input: LineEdit) -> void:
+	var amount := WalletTypes.parse_amount(input.text)
+	if not app.wallet_state.validate_swap("leaf_to_pi", amount).is_empty():
+		return
+	var result: Dictionary = app.wallet_state.swap("leaf_to_pi", amount)
+	if not bool(result.get("ok", false)):
+		app.toast(str(result.get("message", "Không thể hoàn tất quy đổi.")))
+		return
+	app._close_sheets()
+	app.refresh_wallet()
+	app.toast("Đã đổi %s INK → %s Pi" % [UiKit.token(amount), UiKit.token(float(result.get("output", 0.0)))])
+
+
+func _wallet_input(placeholder: String) -> LineEdit:
+	var input := LineEdit.new()
+	input.placeholder_text = placeholder
+	input.custom_minimum_size = Vector2(0, 40)
+	input.add_theme_stylebox_override("normal", UiKit.box(UiKit.PAPER, 10, UiKit.LINE, 1, Vector4(11, 8, 11, 8)))
+	input.add_theme_stylebox_override("focus", UiKit.box(UiKit.PAPER, 10, UiKit.ACCENT, 1, Vector4(11, 8, 11, 8)))
+	input.add_theme_color_override("font_color", UiKit.INK)
+	input.add_theme_color_override("font_placeholder_color", UiKit.MUTED)
+	return input
 
 
 func _swap_card() -> Control:
@@ -386,13 +578,14 @@ func _return_to_reading() -> void:
 	app.show_reader(str(story.get("slug", "")), int(progress.get("chapter", 1)))
 
 
-func _ledger_card() -> Control:
+func _ledger_card(in_sheet: bool = false) -> Control:
 	var card := UiKit.panel(UiKit.SURFACE, 18, UiKit.LINE, 1, Vector4(13, 12, 13, 12))
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 9)
 	card.add_child(col)
 	var head := HBoxContainer.new()
-	head.add_child(UiKit.label("Sổ cái giao dịch", 14, UiKit.INK, true))
+	if not in_sheet:
+		head.add_child(UiKit.label("Sổ cái giao dịch", 14, UiKit.INK, true))
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(gap)
@@ -400,7 +593,10 @@ func _ledger_card() -> Control:
 	toggle.pressed.connect(func() -> void:
 		show_all_history = not show_all_history
 		app.set("wallet_show_all_history", show_all_history)
-		app.show_wallet_tab()
+		if in_sheet:
+			_open_ledger_sheet()
+		else:
+			app.show_wallet_tab()
 	)
 	head.add_child(toggle)
 	col.add_child(head)
@@ -417,7 +613,10 @@ func _ledger_card() -> Control:
 		chip.pressed.connect(func() -> void:
 			filter_key = key
 			app.set("wallet_ledger_filter", key)
-			app.show_wallet_tab()
+			if in_sheet:
+				_open_ledger_sheet()
+			else:
+				app.show_wallet_tab()
 		)
 		chip_row.add_child(chip)
 	chip_scroll.add_child(chip_row)
@@ -443,9 +642,7 @@ func _open_ledger_detail(entry: Dictionary) -> void:
 	box.add_child(UiKit.label("%s  %s %s" % ["−" if float(entry.get("change", 0.0)) < 0.0 else "+", UiKit.token(absf(float(entry.get("change", 0.0)))), str(entry.get("unit", "INK"))], 22, UiKit.ACCENT, true))
 	var ink_equiv := float(entry.get("ink_equiv", absf(float(entry.get("change", 0.0)))))
 	if str(entry.get("unit", "INK")) == "Pi":
-		box.add_child(UiKit.label("Quy đổi: %s INK" % UiKit.token(ink_equiv), 9, UiKit.MUTED))
-	else:
-		box.add_child(UiKit.label("≈ %s Pi · tỷ giá 100 INK = 1 Pi" % UiKit.token(WalletVaultEngine.to_pi(ink_equiv)), 9, UiKit.MUTED))
+		box.add_child(UiKit.label("Giá trị đối ứng: %s INK" % UiKit.token(ink_equiv), 9, UiKit.MUTED))
 	box.add_child(UiKit.badge("%s · %s" % [str(entry.get("status", "")), str(entry.get("id", "TX-—"))], UiKit.ACCENT, UiKit.ACCENT_SOFT))
 	box.add_child(UiKit.label(str(entry.get("at", "")), 9, UiKit.MUTED))
 	box.add_child(UiKit.wrap(str(entry.get("detail", "")), 10, UiKit.INK_2))
@@ -462,8 +659,14 @@ func _open_ledger_detail(entry: Dictionary) -> void:
 	var type := str(entry.get("type", ""))
 	if type == WalletTypes.TYPE_UNLOCK_EARNING:
 		box.add_child(UiKit.vline(1, UiKit.LINE))
-		box.add_child(UiKit.label("Tỷ lệ chia bản dịch", 11, UiKit.INK, true))
-		box.add_child(UiKit.label("Tác giả gốc 70%  ·  Dịch giả 20%  ·  Nền tảng 10%", 9, UiKit.ACCENT))
+		var split: Dictionary = entry.get("split", {})
+		var is_translation := float(split.get("translator_pct", 0.0)) > 0.0
+		box.add_child(UiKit.label("Tỷ lệ chia doanh thu %s" % ("bản dịch" if is_translation else "bản gốc"), 11, UiKit.INK, true))
+		var split_line := "Tác giả %s%%" % UiKit.token(float(split.get("author_pct", 90.0)))
+		if is_translation:
+			split_line += "  ·  Dịch giả %s%%" % UiKit.token(float(split.get("translator_pct", 0.0)))
+		split_line += "  ·  Nền tảng %s%%" % UiKit.token(float(split.get("platform_pct", 10.0)))
+		box.add_child(UiKit.label(split_line, 9, UiKit.ACCENT))
 		box.add_child(UiKit.label(str(entry.get("story", "Theo thỏa thuận của truyện")), 8, UiKit.MUTED))
 	elif type == WalletTypes.TYPE_TRANSLATOR_POOL:
 		box.add_child(UiKit.vline(1, UiKit.LINE))

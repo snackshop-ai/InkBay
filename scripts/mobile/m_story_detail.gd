@@ -45,7 +45,7 @@ func _render() -> void:
 	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	back.pressed.connect(func() -> void: app.back_to_tab())
 	column.add_child(back)
-	for section in [_build_header(), _build_edition_switcher(), _build_actions(), _build_nft_stake_card(), _build_translations(), _build_chapters(), _build_report()]:
+	for section in [_build_header(), _build_edition_switcher(), _build_actions(), _build_translations(), _build_chapters(), _build_report()]:
 		section.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		column.add_child(section)
 	app.set_sim_groups(self, _sim_groups())
@@ -75,8 +75,6 @@ func _build_header() -> Control:
 	for chapter in source_chapters:
 		if int(chapter.get("price", 0)) <= 0: free_count += 1
 	badges.add_child(UiKit.badge("%d chương miễn phí" % free_count, UiKit.OK, UiKit.OK_SOFT))
-	if StoryDetailData.has_nft_drop(_story_id()):
-		badges.add_child(UiKit.badge("NFT giới hạn", UiKit.GOLD, UiKit.WARN_BG))
 	info.add_child(badges)
 	var title := UiKit.label(str(story.get("title", "")), 21, UiKit.INK, true)
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -100,9 +98,6 @@ func _build_header() -> Control:
 		stats.add_child(item)
 	info.add_child(stats)
 	info.add_child(MobileUi.stake_line(app, _story_id(), 8, UiKit.GOLD))
-	var nft := detail_engine.owned_nft(_story_id())
-	if not nft.is_empty():
-		info.add_child(UiKit.badge("NFT ĐÃ SỞ HỮU · %s" % str(nft.get("serial", "")), UiKit.GOLD, UiKit.WARN_BG))
 	var synopsis := UiKit.wrap(str(story.get("synopsis", "")), 10, UiKit.INK_2)
 	synopsis.max_lines_visible = 4
 	box.add_child(synopsis)
@@ -203,43 +198,6 @@ func _read_or_unlock(chapter: Dictionary) -> void:
 		_open_unlock_sheet(chapter)
 	else:
 		app.show_reader(slug, int(chapter.get("index", 1)), false, edition_code)
-
-func _build_nft_stake_card() -> Control:
-	var card := UiKit.panel(UiKit.PINE, 15, Color("#526658"), 1, Vector4(12, 10, 12, 10))
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 6)
-	card.add_child(column)
-	column.add_child(UiKit.tracked("NGƯỜI BẢO TRỢ · NFT", 7, UiKit.GOLD_BRIGHT, 1))
-	var nft := detail_engine.owned_nft(_story_id())
-	if not nft.is_empty():
-		column.add_child(UiKit.label("Bạn đang sở hữu %s · %s" % [str(nft.get("name", "NFT truyện")), str(nft.get("serial", ""))], 10, UiKit.CREAM, true))
-	else:
-		column.add_child(UiKit.label("Tích điểm Stake mở quyền mua NFT giới hạn", 12, UiKit.CREAM, true))
-	var points := detail_engine.nft_points(_story_id())
-	var allowlist := StoryDetailData.NFT_ALLOWLIST_POINTS
-	var guaranteed := StoryDetailData.NFT_GUARANTEED_POINTS
-	column.add_child(UiKit.wrap("Điểm tích lũy %s · Allowlist %s · Suất đảm bảo %s" % [UiKit.token(points), UiKit.token(allowlist), UiKit.token(guaranteed)], 8, Color(0.96, 0.92, 0.85, 0.78)))
-	column.add_child(UiKit.progress(points, allowlist, UiKit.GOLD_BRIGHT, 6))
-	column.add_child(UiKit.wrap("NFT tham chiếu %s INK · ≈ %.2f Pi. Điểm không phải INK thưởng; stake hoàn 100%% gốc khi đáo hạn." % [UiKit.token(StoryDetailData.NFT_REFERENCE_PRICE_INK), StoryDetailData.NFT_REFERENCE_PRICE_INK / StoryDetailData.INK_PER_PI], 8, Color(0.96, 0.92, 0.85, 0.68)))
-	if StoryDetailData.has_nft_drop(_story_id()) and nft.is_empty() and points >= allowlist:
-		var buy := UiKit.ghost_light("Mua NFT bằng INK", 9)
-		buy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		buy.pressed.connect(_open_nft_purchase)
-		column.add_child(buy)
-	else:
-		var eligibility: Dictionary = detail_engine.stake_eligibility(_story_id())
-		if bool(eligibility.get("ok", false)):
-			var stake := UiKit.ghost_light("Stake để tích điểm NFT", 9)
-			stake.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			stake.pressed.connect(_open_stake_sheet)
-			column.add_child(stake)
-	var active_leaf := detail_engine.active_stake_leaf(_story_id())
-	if active_leaf > 0.0:
-		column.add_child(UiKit.wrap("Đang stake %s INK · ưu đãi mở khóa 15%%" % UiKit.token(active_leaf), 8, UiKit.OK_SOFT))
-		var due := _nearest_due()
-		if due > 0: column.add_child(UiKit.wrap("Tự hoàn 100%% gốc vào %s" % app.story_staking.time_label(due), 8, UiKit.OK_SOFT))
-	return card
-
 
 func _sim_groups() -> Array:
 	if story.is_empty():
@@ -381,7 +339,7 @@ func _chapter_row(chapter: Dictionary) -> Control:
 	match access:
 		"free": state = UiKit.badge("Miễn phí", UiKit.OK, UiKit.OK_SOFT)
 		"unlocked": state = UiKit.badge("Đã mở khóa", UiKit.OK, UiKit.OK_SOFT)
-		_: state = UiKit.badge("%s INK · ≈ %.2f Pi" % [UiKit.token(price), float(price) / StoryDetailData.INK_PER_PI], UiKit.WARN_INK, UiKit.WARN_BG)
+		_: state = UiKit.badge("%s INK" % UiKit.token(price), UiKit.WARN_INK, UiKit.WARN_BG)
 	content.add_child(state)
 	var chapter_copy := chapter.duplicate(true)
 	row.gui_input.connect(func(event: InputEvent) -> void:
@@ -396,11 +354,11 @@ func _open_unlock_sheet(chapter: Dictionary) -> void:
 	var box: VBoxContainer = sheet["box"]
 	var footer: VBoxContainer = sheet["footer"]
 	box.add_child(UiKit.label("Chương %d · %s" % [int(chapter.get("index", 0)), str(chapter.get("title", "Chương mới"))], 13, UiKit.INK, true))
-	box.add_child(UiKit.label("%s INK · ≈ %.2f Pi" % [UiKit.token(price), float(price) / StoryDetailData.INK_PER_PI], 19, UiKit.ACCENT, true))
+	box.add_child(UiKit.label("%s INK" % UiKit.token(price), 19, UiKit.ACCENT, true))
 	if detail_engine.has_position(_story_id()):
 		var base := int(ceilf(float(story.get("default_chapter_price_leaf", StoryDetailData.DEFAULT_CHAPTER_PRICE_INK))))
 		box.add_child(UiKit.label("Đã áp dụng ưu đãi stake 15% · giá gốc %s INK." % UiKit.token(base), 8, UiKit.OK))
-	var balance := UiKit.label("Khả dụng %s INK · %.2f Pi" % [UiKit.token(app.wallet_state.available_leaf), app.wallet_state.pi_balance], 8, UiKit.MUTED)
+	var balance := UiKit.label("Khả dụng %s INK" % UiKit.token(app.wallet_state.available_leaf), 8, UiKit.MUTED)
 	box.add_child(balance)
 	var confirm := UiKit.button("Xác nhận mở khóa", true, 10)
 	confirm.disabled = app.wallet_state.available_leaf < price
@@ -416,12 +374,11 @@ func _open_unlock_sheet(chapter: Dictionary) -> void:
 	footer.add_child(confirm)
 	if app.wallet_state.available_leaf < price:
 		var shortage: float = price - app.wallet_state.available_leaf
-		var swap := UiKit.ghost_button("Đổi %.2f Pi → %s INK" % [shortage / StoryDetailData.INK_PER_PI, UiKit.token(shortage)], 9)
+		box.add_child(UiKit.label("Thiếu %s INK" % UiKit.token(shortage), 8, UiKit.MUTED))
+		var swap := UiKit.ghost_button("Nạp thêm INK", 9)
 		swap.pressed.connect(func() -> void:
-			var result: Dictionary = app.wallet_state.swap("pi_to_leaf", shortage / StoryDetailData.INK_PER_PI)
-			balance.text = "Khả dụng %s INK · %.2f Pi" % [UiKit.token(app.wallet_state.available_leaf), app.wallet_state.pi_balance]
-			confirm.disabled = app.wallet_state.available_leaf < price
-			app.toast(str(result.get("message", "Không đổi được Pi.")))
+			app._close_sheets()
+			app.open_wallet_deposit()
 		)
 		box.add_child(swap)
 
@@ -437,7 +394,7 @@ func _open_stake_sheet() -> void:
 	var footer: VBoxContainer = sheet["footer"]
 	box.add_child(UiKit.label(str(story.get("title", "")), 14, UiKit.INK, true))
 	box.add_child(UiKit.badge("Độc giả ủng hộ · chỉ stake truyện không do bạn phát hành/dịch", UiKit.ACCENT, UiKit.ACCENT_SOFT))
-	box.add_child(UiKit.label("Số INK stake · quy đổi tham chiếu 100 INK = 1 Pi", 8, UiKit.MUTED))
+	box.add_child(UiKit.label("Số INK stake", 8, UiKit.MUTED))
 	box.add_child(amount_input)
 	var amount_presets := HFlowContainer.new()
 	for value in [50, 100, 250, 500]:
@@ -458,11 +415,11 @@ func _open_stake_sheet() -> void:
 	var quote_box := VBoxContainer.new()
 	quote_box.add_theme_constant_override("separation", 4)
 	quote.add_child(quote_box)
-	var pi_label := UiKit.label("", 8, UiKit.MUTED)
+	var amount_label := UiKit.label("", 8, UiKit.MUTED)
 	var score_label := UiKit.label("", 9, UiKit.ACCENT, true)
 	var rank_label := UiKit.label("", 8, UiKit.INK_2)
 	var due_label := UiKit.label("", 8, UiKit.OK)
-	for label in [pi_label, score_label, rank_label, due_label, UiKit.label("Hoàn lại 100% INK gốc · không lãi, không thưởng ảo.", 8, UiKit.OK)]: quote_box.add_child(label)
+	for label in [amount_label, score_label, rank_label, due_label, UiKit.label("Hoàn lại 100% INK gốc · không lãi, không thưởng ảo.", 8, UiKit.OK)]: quote_box.add_child(label)
 	box.add_child(quote)
 	var active: Array = app.story_staking.my_active_positions()
 	for position in active:
@@ -481,17 +438,14 @@ func _open_stake_sheet() -> void:
 		app.show_story(slug, edition_code)
 	)
 	footer.add_child(confirm)
-	var swap_pi := _line_edit("1")
 	var update_quote: Callable
-	var swap := UiKit.ghost_button("Đổi Pi → INK", 9)
-	swap.pressed.connect(func() -> void:
-		var result: Dictionary = app.wallet_state.swap("pi_to_leaf", WalletTypes.parse_amount(swap_pi.text))
-		app.toast(str(result.get("message", "Không đổi được Pi.")))
-		update_quote.call()
+	var topup := UiKit.ghost_button("Nạp thêm INK", 9)
+	topup.pressed.connect(func() -> void:
+		app._close_sheets()
+		app.open_wallet_deposit()
 	)
-	box.add_child(UiKit.wrap("Thiếu INK khả dụng? Nhập Pi để đổi theo tỷ giá 1 Pi = 100 INK.", 8, UiKit.MUTED))
-	box.add_child(swap_pi)
-	box.add_child(swap)
+	box.add_child(UiKit.wrap("Thiếu INK khả dụng? Nạp thêm INK vào ví để tiếp tục stake.", 8, UiKit.MUTED))
+	box.add_child(topup)
 	update_quote = func(_value: String = "") -> void:
 		var amount: float = app.story_staking.normalize_amount(WalletTypes.parse_amount(amount_input.text))
 		var days := int(round(WalletTypes.parse_amount(days_input.text)))
@@ -499,46 +453,14 @@ func _open_stake_sheet() -> void:
 		var multiplier: float = app.story_staking.duration_multiplier(clampi(days, 1, 90))
 		var boost: float = app.story_staking.boost_score(amount, days)
 		var due: int = app.story_staking.simulated_now + clampi(days, 1, 90) * 86400
-		pi_label.text = "≈ %.2f Pi · tỷ giá 100 INK = 1 Pi" % (amount / StoryDetailData.INK_PER_PI)
-		score_label.text = "Boost Score +%.1f · điểm NFT sau stake %.1f" % [boost, detail_engine.nft_points(_story_id()) + boost]
+		amount_label.text = "Khóa %s INK trong %d ngày" % [UiKit.token(amount), clampi(days, 1, 90)]
+		score_label.text = "Boost Score +%.1f sau stake" % boost
 		rank_label.text = "Hệ số %.1fx · thứ hạng dự kiến #%d" % [multiplier, app.story_staking.projected_rank(_story_id(), amount, clampi(days, 1, 90), "reader")]
 		due_label.text = "Tự động hoàn 100%% %s INK · %s" % [UiKit.token(amount), app.story_staking.time_label(due)]
 		confirm.disabled = not valid or amount > app.wallet_state.available_leaf
 	amount_input.text_changed.connect(update_quote)
 	days_input.text_changed.connect(update_quote)
 	update_quote.call()
-
-func _open_nft_purchase() -> void:
-	var price := StoryDetailData.NFT_REFERENCE_PRICE_INK
-	var sheet: Dictionary = app.open_sheet("Quyền mua NFT phiên bản giới hạn", 400.0)
-	var box: VBoxContainer = sheet["box"]
-	var footer: VBoxContainer = sheet["footer"]
-	box.add_child(UiKit.label(str(story.get("title", "")), 14, UiKit.INK, true))
-	box.add_child(UiKit.wrap("Bạn đã đạt mốc Allowlist. Giá mua %s INK · ≈ %.2f Pi; số INK được chuyển vào quỹ đối soát NFT, không có INK mới được phát hành." % [UiKit.token(price), price / StoryDetailData.INK_PER_PI], 9, UiKit.MUTED))
-	var balance := UiKit.label("Khả dụng %s INK" % UiKit.token(app.wallet_state.available_leaf), 8, UiKit.MUTED)
-	box.add_child(balance)
-	var confirm := UiKit.button("Mua NFT · %s INK" % UiKit.token(price), true, 10)
-	confirm.disabled = app.wallet_state.available_leaf < price
-	confirm.pressed.connect(func() -> void:
-		var result: Dictionary = detail_engine.purchase_nft(_story_id())
-		if not bool(result.get("ok", false)):
-			app.toast(str(result.get("message", "Không mua được NFT.")))
-			return
-		app._close_sheets()
-		app.toast(str(result.get("message", "Đã mua NFT.")))
-		app.show_story(slug, edition_code)
-	)
-	footer.add_child(confirm)
-	if app.wallet_state.available_leaf < price:
-		var shortage: float = price - app.wallet_state.available_leaf
-		var swap := UiKit.ghost_button("Đổi %.2f Pi → %s INK" % [shortage / StoryDetailData.INK_PER_PI, UiKit.token(shortage)], 9)
-		swap.pressed.connect(func() -> void:
-			var result: Dictionary = app.wallet_state.swap("pi_to_leaf", shortage / StoryDetailData.INK_PER_PI)
-			balance.text = "Khả dụng %s INK" % UiKit.token(app.wallet_state.available_leaf)
-			confirm.disabled = app.wallet_state.available_leaf < price
-			app.toast(str(result.get("message", "Không đổi được Pi.")))
-		)
-		box.add_child(swap)
 
 func _build_report() -> Control:
 	var box := VBoxContainer.new()

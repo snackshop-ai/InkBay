@@ -51,7 +51,7 @@ static func validate_publish(draft: Dictionary, available_ink: float, already_fu
 		return "Chương mở đầu cần ít nhất %d ký tự nội dung." % AuthorPublishTypes.MIN_CHAPTER_CHARS
 	if not already_funded and available_ink + 0.000001 < AuthorPublishTypes.STORY_DEPOSIT_INK:
 		var shortfall := AuthorPublishTypes.STORY_DEPOSIT_INK - available_ink
-		return "Cần đủ 1.000 INK (10 Pi) ký quỹ. Thiếu %s INK." % UiKit.token(shortfall)
+		return "Cần đủ 1.000 INK ký quỹ. Thiếu %s INK." % UiKit.token(shortfall)
 	return ""
 
 static func validate_proof(origin: String, web2_title: String, web2_url: String, code: String) -> Dictionary:

@@ -101,7 +101,7 @@ func refresh() -> void:
 func _render() -> void:
 	if not is_instance_valid(_body):
 		return
-	_body.add_child(UI.rule_note("Mỗi nút chạy đúng engine thật trên hồ sơ mẫu của màn hình này. Không có INK thưởng ảo: 100 INK = 1 Pi.", "info"))
+	_body.add_child(UI.rule_note("Mỗi nút chạy đúng engine thật trên hồ sơ mẫu của màn hình này. Mọi số dư và giao dịch tính bằng INK.", "info"))
 	for group in groups:
 		_body.add_child(_group_card(group))
 

@@ -100,7 +100,7 @@ func _jobs_view(jobs: Array) -> void:
 		host.add_child(_job_card(job))
 	if jobs.is_empty():
 		host.add_child(_note("Chưa có tin tuyển", "Tạo tin đầu tiên để nhận hồ sơ dịch giả."))
-	host.add_child(UiKit.wrap("Tỷ lệ chia được khóa khi duyệt ứng viên. Phí nền tảng cố định 10%; tỷ giá tham chiếu 100 INK = 1 Pi.", 8, UiKit.MUTED))
+	host.add_child(UiKit.wrap("Tỷ lệ chia được khóa khi duyệt ứng viên. Phí nền tảng cố định 10%.", 8, UiKit.MUTED))
 
 func _job_card(job: Dictionary) -> Control:
 	var card := UiKit.panel(UiKit.SURFACE, 14, UiKit.LINE, 1, Vector4(11, 9, 11, 9))
@@ -117,7 +117,7 @@ func _job_card(job: Dictionary) -> Control:
 	row.add_child(UiKit.badge(str(job.get("status", TYPES.JOB_OPEN)), UiKit.OK if open else UiKit.MUTED, UiKit.OK_SOFT if open else UiKit.PAPER_DEEP))
 	box.add_child(row)
 	box.add_child(UiKit.label("%s · %s → %s" % [_chapter_range(job), STATE.language_name(str(job.get("source_language", "vi"))), STATE.language_name(str(job.get("target_language", "en")))], 8, UiKit.MUTED))
-	box.add_child(UiKit.label("%s · Mở khóa %s INK · Chia %d / %d / %d%%" % [str(job.get("genre", "")), UiKit.token(float(job.get("unlock_price_leaf", 10))), int(job.get("author_pct", 30)), int(job.get("translator_pct", 60)), int(job.get("platform_pct", 10))], 8, UiKit.INK_2))
+	box.add_child(UiKit.label("%s · Mở khóa %s INK · Chia %d / %d / %d%%" % [str(job.get("genre", "")), UiKit.token(float(job.get("unlock_price_leaf", 10))), int(job.get("author_pct", 60)), int(job.get("translator_pct", 30)), int(job.get("platform_pct", 10))], 8, UiKit.INK_2))
 	var count := STATE.filtered_applications(store, author, str(job.get("id", "")), "all", "").size()
 	box.add_child(UiKit.label("%s · Hạn %s · %d hồ sơ" % [str(job.get("weekly_pace", "")), str(job.get("deadline", "")), count], 8, UiKit.MUTED))
 	var actions := HBoxContainer.new()
@@ -213,13 +213,13 @@ func _open_job_form(preferred_story_id: String = "") -> void:
 		checks.append(check)
 	body.add_child(criteria_card["card"])
 	var split_card := _form_card("Chia doanh thu mở khóa · P INK", "Phí nền tảng cố định 10%; phần còn lại tự cân bằng giữa tác giả và dịch giả.")
-	var split_label := UiKit.label("Tác giả 30% · Dịch giả 60% · Nền tảng 10%", 9, UiKit.ACCENT, true)
+	var split_label := UiKit.label("Tác giả 60% · Dịch giả 30% · Nền tảng 10%", 9, UiKit.ACCENT, true)
 	split_card["box"].add_child(split_label)
 	var share := HSlider.new()
 	share.min_value = 10
 	share.max_value = 80
 	share.step = 5
-	share.value = 60
+	share.value = 30
 	share.value_changed.connect(func(value: float) -> void: split_label.text = "Tác giả %d%% · Dịch giả %d%% · Nền tảng 10%%" % [90 - int(value), int(value)])
 	split_card["box"].add_child(share)
 	var negotiable := CheckBox.new()
@@ -369,7 +369,7 @@ func _candidate_card(item: Dictionary) -> Control:
 	row.add_child(UiKit.badge(candidate_status, UiKit.WARN_INK if is_live else UiKit.OK, UiKit.WARN_BG if is_live else UiKit.OK_SOFT))
 	box.add_child(row)
 	box.add_child(UiKit.label("%s → %s · %d từ" % [RECRUITMENT_TYPES.language_name(str(item.get("source_language", "vi"))), RECRUITMENT_TYPES.language_name(str(item.get("target_language", "en"))), int(item.get("word_count", 0))], 8, UiKit.MUTED))
-	box.add_child(UiKit.label("Chia dự kiến: Tác giả %d%% · Dịch giả %d%% · Nền tảng %d%%" % [int(item.get("author_pct", 30)), int(item.get("translator_pct", 60)), int(item.get("platform_pct", 10))], 8, UiKit.INK_2))
+	box.add_child(UiKit.label("Chia dự kiến: Tác giả %d%% · Dịch giả %d%% · Nền tảng %d%%" % [int(item.get("author_pct", 60)), int(item.get("translator_pct", 30)), int(item.get("platform_pct", 10))], 8, UiKit.INK_2))
 	var report: Dictionary = item.get("report", {})
 	if not report.is_empty():
 		box.add_child(UiKit.label("Median %.2f / 5 · %d/%d lượt đạt chuẩn · quỹ %s INK" % [float(report.get("median_score", 0.0)), int(report.get("k_valid", 0)), int(report.get("n_reviews", 0)), UiKit.token(float(report.get("pool_leaf", 0.0)))], 8, UiKit.OK))
@@ -408,7 +408,7 @@ func _open_candidate_detail(application_id: String) -> void:
 		body.add_child(_note("Đang đánh giá mù 3 ngày", "Còn %s. Chỉ sau khi phiên được chốt mới có thể xem điểm và quyết định." % _recruitment_time_left(int(candidate.get("review_expires_at", 0)))))
 	else:
 		body.add_child(_settlement_summary_card(report))
-		body.add_child(_note("Tỷ lệ chia khóa khi chấp nhận", "Tác giả %d%% · Dịch giả %d%% · Nền tảng %d%%" % [int(candidate.get("author_pct", 30)), int(candidate.get("translator_pct", 60)), int(candidate.get("platform_pct", 10))]))
+		body.add_child(_note("Tỷ lệ chia khóa khi chấp nhận", "Tác giả %d%% · Dịch giả %d%% · Nền tảng %d%%" % [int(candidate.get("author_pct", 60)), int(candidate.get("translator_pct", 30)), int(candidate.get("platform_pct", 10))]))
 		body.add_child(UiKit.label("Nhận xét bản ngữ · đã ẩn danh", 11, UiKit.INK, true))
 		for feedback in report.get("comments", []):
 			body.add_child(_note("“%s”" % str(feedback.get("text", "")), "Kết luận %s · điểm %.1f/5" % [str(feedback.get("decision", "")), float(feedback.get("score", 0.0))]))
@@ -478,7 +478,7 @@ func _application_card(item: Dictionary) -> Control:
 	head.add_child(UiKit.badge(status, _status_color(status), _status_bg(status)))
 	box.add_child(head)
 	box.add_child(UiKit.label("%s → %s · %d từ" % [STATE.language_name(str(item.get("source_language", "vi"))), STATE.language_name(str(item.get("target_language", "en"))), int(item.get("word_count", 0))], 8, UiKit.MUTED))
-	box.add_child(UiKit.label("Đề xuất: Tác giả %d%% · Dịch giả %d%% · Nền tảng %d%%" % [int(item.get("proposed_author_pct", 30)), int(item.get("proposed_translator_pct", 60)), int(item.get("platform_pct", 10))], 8, UiKit.INK_2))
+	box.add_child(UiKit.label("Đề xuất: Tác giả %d%% · Dịch giả %d%% · Nền tảng %d%%" % [int(item.get("proposed_author_pct", 60)), int(item.get("proposed_translator_pct", 30)), int(item.get("platform_pct", 10))], 8, UiKit.INK_2))
 	var open := UiKit.ghost_button("Đọc bài dịch thử & chấm", 8)
 	open.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	var app_id := str(item.get("id", ""))
@@ -508,7 +508,7 @@ func _open_application_detail(app_id: String) -> void:
 	rating["box"].add_child(_score_row("Văn phong tự nhiên", voice))
 	body.add_child(rating["card"])
 	var share_card := _form_card("Tỷ lệ chốt · nền tảng cố định 10%")
-	var translator_pct := int(item.get("proposed_translator_pct", job.get("translator_pct", 60)))
+	var translator_pct := int(item.get("proposed_translator_pct", job.get("translator_pct", 30)))
 	var preview := UiKit.label("Tác giả %d%% · Dịch giả %d%% · Nền tảng 10%%" % [90 - translator_pct, translator_pct], 9, UiKit.ACCENT, true)
 	share_card["box"].add_child(preview)
 	var earn_preview := UiKit.label("", 8, UiKit.MUTED)
@@ -654,7 +654,7 @@ func _analytics_view() -> void:
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 7)
 	grid.add_theme_constant_override("v_separation", 7)
-	grid.add_child(_analytics_kpi("DOANH THU TÁC GIẢ", "%s INK" % UiKit.token(float(stats.get("author_leaf", 0))), "≈ %s Pi · 100 INK = 1 Pi" % MobileUi.pi_text(float(stats.get("author_pi", 0))), float(trends.get("revenue", 0)), UiKit.OK, str(trends.get("label", ""))))
+	grid.add_child(_analytics_kpi("DOANH THU TÁC GIẢ", "%s INK" % UiKit.token(float(stats.get("author_leaf", 0))), "doanh thu mở khóa chương bản dịch", float(trends.get("revenue", 0)), UiKit.OK, str(trends.get("label", ""))))
 	grid.add_child(_analytics_kpi("LƯỢT MỞ KHÓA", UiKit.group_int(int(stats.get("unlock_count", 0))), "TB %s lượt/chương · giữ chân %.0f%%" % [UiKit.token(float(stats.get("avg_unlocks_per_chapter", 0))), float(stats.get("retention_rate", 0))], float(trends.get("unlocks", 0)), UiKit.ACCENT, str(trends.get("label", ""))))
 	grid.add_child(_analytics_kpi("ĐẠT KIỂM DUYỆT MÙ 3 NGÀY", "%.0f%%" % float(stats.get("review_pass_rate", 0)), "%d phiên đã chốt" % int(stats.get("reviewed_sessions", 0)), float(trends.get("pass_rate", 0)), UiKit.GOLD, str(trends.get("label", ""))))
 	grid.add_child(_analytics_kpi("ĐIỂM TRUNG VỊ", "%.1f / 5" % float(stats.get("median_score", 0)), "Hội đồng người dùng bản địa", float(trends.get("median_score", 0)), UiKit.INK, str(trends.get("label", ""))))
@@ -685,7 +685,7 @@ func _analytics_view() -> void:
 		host.add_child(_translation_row(translation))
 	if sorted_rows.is_empty():
 		host.add_child(_note("Chưa có số liệu", "Bản dịch được duyệt và có chương phát hành sẽ xuất hiện tại đây."))
-	host.add_child(UiKit.wrap("Pi là giá trị quy đổi tham chiếu theo tỷ giá 100 INK = 1 Pi. Số liệu trong bản demo được mô phỏng.", 8, UiKit.MUTED))
+	host.add_child(UiKit.wrap("Toàn bộ doanh thu tính bằng INK. Số liệu trong bản demo được mô phỏng.", 8, UiKit.MUTED))
 
 
 func _analytics_kpi(title: String, value: String, note: String, change: float, tone: Color, trend_label: String) -> Control:
@@ -725,7 +725,7 @@ func _language_performance(item: Dictionary, all_languages: Array) -> Control:
 	bar.show_percentage = false
 	bar.custom_minimum_size = Vector2(0, 6)
 	box.add_child(bar)
-	box.add_child(UiKit.label("%d chương · Median %.1f / 5 · Tác giả +%s INK (≈ %s Pi)" % [int(item.get("chapters", 0)), float(item.get("median_score", 0)), UiKit.token(float(item.get("author_leaf", 0))), MobileUi.pi_text(float(item.get("author_pi", 0)))], 7, UiKit.MUTED))
+	box.add_child(UiKit.label("%d chương · Median %.1f / 5 · Tác giả +%s INK" % [int(item.get("chapters", 0)), float(item.get("median_score", 0)), UiKit.token(float(item.get("author_leaf", 0)))], 7, UiKit.MUTED))
 	return card
 
 
@@ -741,9 +741,9 @@ func _translator_performance(item: Dictionary) -> Control:
 	head.add_child(_lang_badge(str(item.get("language_code", "en"))))
 	head.add_child(UiKit.badge(str(item.get("status", "Đang duy trì")), UiKit.OK, UiKit.OK_SOFT))
 	box.add_child(head)
-	box.add_child(UiKit.label("Chia Tác giả / Dịch giả / Nền tảng: %d / %d / %d%%" % [int(item.get("author_pct", 30)), int(item.get("translator_pct", 60)), int(item.get("platform_pct", 10))], 7, UiKit.MUTED))
+	box.add_child(UiKit.label("Chia Tác giả / Dịch giả / Nền tảng: %d / %d / %d%%" % [int(item.get("author_pct", 60)), int(item.get("translator_pct", 30)), int(item.get("platform_pct", 10))], 7, UiKit.MUTED))
 	box.add_child(UiKit.label("%d chương · TB %s lượt/chương · Median %.1f / 5" % [int(item.get("chapters", 0)), UiKit.token(float(item.get("avg_unlocks_per_chapter", 0))), float(item.get("median_score", 0))], 7, UiKit.MUTED))
-	box.add_child(UiKit.label("Tác giả +%s INK · ≈ %s Pi" % [UiKit.token(float(item.get("author_leaf", 0))), MobileUi.pi_text(float(item.get("author_pi", 0)))], 8, UiKit.OK, true))
+	box.add_child(UiKit.label("Tác giả +%s INK" % UiKit.token(float(item.get("author_leaf", 0))), 8, UiKit.OK, true))
 	return card
 
 
@@ -825,9 +825,9 @@ func _translation_row(item: Dictionary) -> Control:
 	row.add_child(title)
 	row.add_child(UiKit.badge(str(item.get("status", "Đang duy trì")), UiKit.OK, UiKit.OK_SOFT))
 	box.add_child(row)
-	box.add_child(UiKit.label("Dịch giả %s · Chia %d / %d / %d%%" % [str(item.get("pen_name", "")), int(item.get("author_pct", 30)), int(item.get("translator_pct", 60)), int(item.get("platform_pct", 10))], 7, UiKit.MUTED))
+	box.add_child(UiKit.label("Dịch giả %s · Chia %d / %d / %d%%" % [str(item.get("pen_name", "")), int(item.get("author_pct", 60)), int(item.get("translator_pct", 30)), int(item.get("platform_pct", 10))], 7, UiKit.MUTED))
 	box.add_child(UiKit.label("%d chương · %s lượt mở khóa · TB %s/chương · Median %.1f / 5" % [int(item.get("published_chapters", 0)), UiKit.group_int(int(item.get("unlocks", 0))), UiKit.token(float(item.get("avg_unlocks_per_chapter", 0))), float(item.get("median_score", 0))], 7, UiKit.MUTED))
-	box.add_child(UiKit.label("Tác giả +%s INK · ≈ %s Pi" % [UiKit.token(float(item.get("author_leaf", 0))), MobileUi.pi_text(float(item.get("author_pi", 0)))], 8, UiKit.OK, true))
+	box.add_child(UiKit.label("Tác giả +%s INK" % UiKit.token(float(item.get("author_leaf", 0))), 8, UiKit.OK, true))
 	var id := str(item.get("id", ""))
 	card.gui_input.connect(func(event: InputEvent) -> void:
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
@@ -847,7 +847,7 @@ func _open_chapter_details(translation_id: String) -> void:
 	var sheet: Dictionary = app.open_sheet("Doanh thu theo chương", 620.0)
 	var body: VBoxContainer = sheet["box"]
 	body.add_child(UiKit.label(str(item.get("story_title", "")), 14, UiKit.INK, true))
-	body.add_child(UiKit.label("%s · %s · Chia %d / %d / %d%%" % [str(item.get("pen_name", "")), STATE.language_name(str(item.get("target_language", "en"))), int(item.get("author_pct", 30)), int(item.get("translator_pct", 60)), int(item.get("platform_pct", 10))], 8, UiKit.MUTED))
+	body.add_child(UiKit.label("%s · %s · Chia %d / %d / %d%%" % [str(item.get("pen_name", "")), STATE.language_name(str(item.get("target_language", "en"))), int(item.get("author_pct", 60)), int(item.get("translator_pct", 30)), int(item.get("platform_pct", 10))], 8, UiKit.MUTED))
 	for chapter in item.get("chapters", []):
 		var card := UiKit.panel(UiKit.PAPER_2, 10, UiKit.LINE, 1, Vector4(9, 7, 9, 7))
 		var row := HBoxContainer.new()
@@ -857,8 +857,8 @@ func _open_chapter_details(translation_id: String) -> void:
 		var date_text := _analytics_date(int(chapter.get("published_at", 0)))
 		detail.add_child(UiKit.label("%s lượt · Median %.1f / 5 · %s · %s" % [UiKit.group_int(int(chapter.get("unlocks", 0))), float(chapter.get("median_score", 0)), "Đạt lần đầu" if bool(chapter.get("first_pass", false)) else "Cần sửa / chưa chấm", date_text], 8, UiKit.MUTED))
 		row.add_child(detail)
-		var author_leaf := float(chapter.get("gross_leaf", 0)) * float(item.get("author_pct", 30)) / 100.0
-		row.add_child(UiKit.label("+%s INK\n≈ %s Pi" % [UiKit.token(author_leaf), MobileUi.pi_text(author_leaf / ANALYTICS.RATE_INK_PER_PI)], 8, UiKit.OK, true))
+		var author_leaf := float(chapter.get("gross_leaf", 0)) * float(item.get("author_pct", 60)) / 100.0
+		row.add_child(UiKit.label("+%s INK" % UiKit.token(author_leaf), 8, UiKit.OK, true))
 		card.add_child(row)
 		body.add_child(card)
 
@@ -883,7 +883,7 @@ func _find_job(id: String) -> Dictionary:
 func _author_earnings(item: Dictionary) -> float:
 	var total := 0.0
 	for chapter in item.get("chapters", []):
-		total += float(chapter.get("gross_leaf", 0)) * float(item.get("author_pct", 30)) / 100.0
+		total += float(chapter.get("gross_leaf", 0)) * float(item.get("author_pct", 60)) / 100.0
 	return total
 
 func _reading_block(title: String, text: String) -> Control:

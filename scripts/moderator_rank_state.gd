@@ -323,6 +323,35 @@ func record_rule_violation(at: int = 0) -> Dictionary:
 	return {"ok": true, "message": last_message, "metrics": result.get("metrics", {})}
 
 
+func clear_conflict_lock(purge_events: bool = false) -> Dictionary:
+	var profile := current().duplicate(true)
+	var locked := str(profile.get("status", "")) == ModeratorRankTypes.STATUS_LOCKED_CONFLICT
+	var has_conflict_events := false
+	for event in profile.get("events", []):
+		if str(event.get("type", "")) == "conflict_lock":
+			has_conflict_events = true
+			break
+	if not locked and not (purge_events and has_conflict_events):
+		return {"ok": true, "already_clear": true}
+	if locked:
+		profile["status"] = ModeratorRankTypes.STATUS_ACTIVE
+		profile["conflict_role"] = ""
+		profile["conflict_at"] = 0
+		profile["accepting"] = true
+	if purge_events and has_conflict_events:
+		var kept: Array = []
+		for event in profile.get("events", []):
+			if str(event.get("type", "")) == "conflict_lock":
+				continue
+			kept.append(event)
+		profile["events"] = kept
+	profiles[user_id] = profile
+	last_message = "Đã mở lại hồ sơ kiểm duyệt cho vai Độc giả."
+	_save()
+	changed.emit()
+	return {"ok": true, "already_clear": false, "message": last_message}
+
+
 func convert_role(role: String, at: int = 0) -> Dictionary:
 	var now := _now() if at <= 0 else at
 	var profile := current().duplicate(true)

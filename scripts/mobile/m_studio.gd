@@ -1,4 +1,4 @@
-class_name MStudioView
+﻿class_name MStudioView
 extends Control
 
 const CHART := [140000, 220000, 180000, 320000, 260000, 410000, 380000]
@@ -111,19 +111,6 @@ func _sim_groups() -> Array:
 				{"label": "Mở mô phỏng ký quỹ", "run": func() -> void: _open_author_simulator("")}
 			]
 		},
-		{
-			"title": "Trạng thái tác giả",
-			"tag": "demo",
-			"note": "Chỉ xem trước trạng thái huy hiệu và mức tịch thu; không tạo INK hay Pi mới.",
-			"items": [
-				{"label": "Đủ điều kiện", "run": app.author_demo_eligible},
-				{"label": "Vi phạm nhẹ +7 ngày", "run": app.author_demo_light},
-				{"label": "Tịch thu 50%", "run": app.author_demo_severe},
-				{"label": "Tịch thu 100%", "run": app.author_demo_severe_full},
-				{"label": "Khôi phục mẫu 7/10", "run": app.author_demo_seed}
-			],
-			"footer": {"label": "Về người đọc mới", "tone": "danger", "run": app.author_demo_reset}
-		}
 	]
 	var session_items: Array = []
 	for entry in RECRUITMENT.author_candidates(app.store, _author()):
@@ -162,16 +149,20 @@ func _studio_head() -> Control:
 	top.add_child(text)
 	if app.store.author_status() == "revoked":
 		top.add_child(UiKit.badge("ĐÃ THU HỒI", UiKit.ACCENT, UiKit.ACCENT_SOFT))
+	elif not app.store.role_allows("create"):
+		top.add_child(UiKit.badge("VAI " + app.store.role_badge_label(), UiKit.MUTED, UiKit.PAPER_DEEP))
 	elif app.store.author_badge_active():
-		top.add_child(MobileUi.verified_badge("ĐÃ XÁC THỰC", 7))
+		top.add_child(MobileUi.role_badge("author", 7))
 	else:
 		top.add_child(UiKit.badge("CHƯA KÝ QUỸ", UiKit.WARN_INK, UiKit.WARN_BG))
 	stack.add_child(top)
 
 	if not app.store.author_badge_active():
 		var copy := "Huy hiệu đã bị thu hồi. Quyền đăng bài đang tạm khoá."
-		if app.store.author_status() != "revoked":
-			copy = "Huy hiệu và toàn bộ công cụ sáng tác mở sau khi ký quỹ 100 Pi."
+		if not app.store.role_allows("create"):
+			copy = "Tài khoản đang ở vai %s nên Creator Studio tạm khoá. Bật vai Tác giả để mở lại." % app.store.role_name()
+		elif app.store.author_status() != "revoked":
+			copy = "Bật vai Tác giả để mở huy hiệu và toàn bộ công cụ sáng tác."
 		var note := UiKit.wrap(copy, 9, UiKit.MUTED)
 		stack.add_child(note)
 		return stack
@@ -444,7 +435,7 @@ func _revenue_stats_card() -> Control:
 	head.add_child(UiKit.badge(str(summary.get("trend", "")), UiKit.PINE, UiKit.OK_SOFT))
 	box.add_child(head)
 	box.add_child(UiKit.label("%s INK" % UiKit.token(float(summary.get("total_leaf", 0.0))), 27, UiKit.CREAM, true))
-	box.add_child(UiKit.label("≈ %s Pi tham chiếu · 100 INK = 1 Pi" % UiKit.token(float(summary.get("reference_pi", 0.0))), 8, Color(0.96, 0.92, 0.85, 0.65)))
+	box.add_child(UiKit.label("Doanh thu ghi nhận bằng INK · nền tảng 10%", 8, Color(0.96, 0.92, 0.85, 0.65)))
 	var rule := ColorRect.new()
 	rule.color = Color(1, 1, 1, 0.14)
 	rule.custom_minimum_size = Vector2(0, 1)
@@ -717,7 +708,7 @@ func _health_hero() -> Control:
 	var chead := Control.new()
 	chead.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	chart_head.add_child(chead)
-	chart_head.add_child(UiKit.label(MobileUi.short_money(_chart_total()) + " đ", 9, UiKit.GOLD_BRIGHT))
+	chart_head.add_child(UiKit.label(MobileUi.short_money(_chart_total()) + " INK", 9, UiKit.GOLD_BRIGHT))
 	chart_head.add_child(_range_toggle())
 	box.add_child(chart_head)
 
@@ -843,7 +834,7 @@ func _tasks_card() -> Control:
 			"tone": UiKit.GOLD, "go": "localization"
 		},
 		{
-			"glyph": "₫", "title": "Kỳ giải ngân 15/11 đang xử lý", "sub": "%s · dự kiến 17/11" % UiKit.money(_pending_amount()),
+			"glyph": "◈", "title": "Kỳ giải ngân 15/11 đang xử lý", "sub": "%s INK · dự kiến 17/11" % UiKit.money(_pending_amount()),
 			"badge": "1", "tone": UiKit.OK, "go": "finance"
 		},
 		{
@@ -941,7 +932,7 @@ func _reward_card() -> Control:
 	line.add_child(fill)
 	line.add_child(UiKit.label("Còn %s XP tới mốc" % UiKit.group_int(maxi(0, goal - xp)), 9, UiKit.GOLD))
 	box.add_child(line)
-	box.add_child(UiKit.label("Mỗi 100 XP đổi 1 READ · thưởng chốt vào thứ Hai.", 8, UiKit.MUTED))
+	box.add_child(UiKit.label("XP dùng cho cấp độ và huy hiệu · chốt kỳ vào thứ Hai.", 8, UiKit.MUTED))
 	return card
 
 
@@ -985,7 +976,7 @@ func _build_works() -> void:
 		_render_story_cards(story_list)
 	)
 	_render_story_cards(story_list)
-	col.add_child(UiKit.wrap("Giá mở khóa hiển thị theo INK; quy đổi Pi chỉ mang tính tham chiếu (100 INK = 1 Pi). Mỗi truyện mới ký quỹ 1.000 INK = 10 Pi trong 90 ngày và được hoàn đủ nếu không vi phạm.", 8, UiKit.MUTED))
+	col.add_child(UiKit.wrap("Giá mở khóa hiển thị bằng INK. Mỗi truyện mới ký quỹ 1.000 INK trong 90 ngày và được hoàn đủ nếu không vi phạm.", 8, UiKit.MUTED))
 
 
 func _escrow_overview_card() -> Control:
@@ -1001,7 +992,7 @@ func _escrow_overview_card() -> Control:
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	text.add_theme_constant_override("separation", 1)
 	text.add_child(UiKit.tracked("KÝ QUỸ TÁC PHẨM · 90 NGÀY", 7, UiKit.GOLD_BRIGHT, 1))
-	text.add_child(UiKit.label("%s INK đang khóa · ≈ %s Pi" % [UiKit.token(locked_ink), UiKit.token(locked_ink / WalletTypes.RATE_INK_PER_PI)], 13, UiKit.CREAM, true))
+	text.add_child(UiKit.label("%s INK đang khóa" % UiKit.token(locked_ink), 13, UiKit.CREAM, true))
 	head.add_child(text)
 	box.add_child(head)
 	var active: Array = publish.active_escrows()
@@ -1013,7 +1004,7 @@ func _escrow_overview_card() -> Control:
 	box.add_child(UiKit.vline(1, Color(1, 1, 1, 0.14)))
 	var status_color := UiKit.GOLD_BRIGHT if publish.moderator_blocked() else Color(0.96, 0.92, 0.85, 0.72)
 	box.add_child(UiKit.label("Kiểm duyệt: %s" % publish.moderator_status_label(), 8, status_color))
-	box.add_child(UiKit.label("Mỗi truyện mới khóa 1.000 INK (10 Pi); hoàn đủ sau 90 ngày nếu sạch vi phạm.", 7, Color(0.96, 0.92, 0.85, 0.55)))
+	box.add_child(UiKit.label("Mỗi truyện mới khóa 1.000 INK; hoàn đủ sau 90 ngày nếu sạch vi phạm.", 7, Color(0.96, 0.92, 0.85, 0.55)))
 	return card
 
 
@@ -1079,7 +1070,7 @@ func _open_escrow_appeal(escrow: Dictionary) -> void:
 	var deposit_box := VBoxContainer.new()
 	deposit_box.add_theme_constant_override("separation", 5)
 	deposit.add_child(deposit_box)
-	deposit_box.add_child(UiKit.label("Cọc khiếu nại 100 INK = 1 Pi", 11, UiKit.INK, true))
+	deposit_box.add_child(UiKit.label("Cọc khiếu nại 100 INK", 11, UiKit.INK, true))
 	deposit_box.add_child(_money_line("Khả dụng hiện tại", "%s INK" % UiKit.token(available), UiKit.INK))
 	deposit_box.add_child(_money_line("Sau khi đặt cọc", "%s INK" % UiKit.token(maxf(0.0, available - AuthorPublishTypes.APPEAL_DEPOSIT_INK)), UiKit.OK if available >= AuthorPublishTypes.APPEAL_DEPOSIT_INK else UiKit.WARN_INK))
 	deposit_box.add_child(UiKit.wrap("Thắng kiện: hoàn 100 INK và giữ nguyên chu kỳ 90 ngày. Thua kiện: 100 INK nhập vào tổng quỹ 1.100 INK để chia 20% / 80%.", 8, UiKit.MUTED))
@@ -1156,7 +1147,7 @@ func _render_simulator_detail(_box: VBoxContainer, state: Dictionary) -> void:
 	summary.add_child(summary_box)
 	summary_box.add_child(_money_line("Trạng thái", AuthorPublishTypes.status_label(status), UiKit.ACCENT, true))
 	summary_box.add_child(_money_line("Tiến độ", "ngày %d/90 · hoàn %s" % [AuthorPublishEngine.elapsed_days(escrow, now), AuthorPublishEngine.refund_date_label(escrow, now)], UiKit.INK))
-	summary_box.add_child(_money_line("Ví khả dụng", "%s INK ≈ %s Pi" % [UiKit.token(app.wallet_state.available_leaf), UiKit.token(app.wallet_state.available_leaf / WalletTypes.RATE_INK_PER_PI)], UiKit.OK, true))
+	summary_box.add_child(_money_line("Ví khả dụng", "%s INK" % UiKit.token(app.wallet_state.available_leaf), UiKit.OK, true))
 	holder.add_child(summary)
 	var actions := HFlowContainer.new()
 	actions.add_theme_constant_override("h_separation", 5)
@@ -1194,8 +1185,8 @@ func _render_simulator_detail(_box: VBoxContainer, state: Dictionary) -> void:
 			"cover_preset_id": "harbor",
 			"free_chapters_count": 3,
 			"default_chapter_price_leaf": 8,
-			"author_pct": 30,
-			"translator_pct": 60,
+			"author_pct": 60,
+			"translator_pct": 30,
 			"platform_pct": 10,
 			"rights_confirmed": true
 		}, false)
@@ -1267,7 +1258,7 @@ func _build_deposit_check_card(form: Dictionary, _editing: bool, _existing_story
 		var missing := maxf(0.0, AuthorPublishTypes.STORY_DEPOSIT_INK - available)
 		if funded:
 			var now := int(Time.get_unix_time_from_system())
-			headline.text = "Đã ký quỹ 1.000 INK (10 Pi) cho tác phẩm này"
+			headline.text = "Đã ký quỹ 1.000 INK cho tác phẩm này"
 			available_line.text = "Trạng thái: %s · ngày %d/90" % [AuthorPublishTypes.status_label(str(escrow.get("status", ""))), AuthorPublishEngine.elapsed_days(escrow, now)]
 			after_line.text = "Không trừ thêm INK khi lưu hoặc xuất bản lại."
 			refund_line.text = "Hoàn 1.000 INK dự kiến: %s" % AuthorPublishEngine.refund_date_label(escrow, now)
@@ -1276,8 +1267,8 @@ func _build_deposit_check_card(form: Dictionary, _editing: bool, _existing_story
 			topup.visible = false
 			return
 		var due := AuthorPublishEngine.refund_due_at(int(Time.get_unix_time_from_system()))
-		headline.text = "Ký quỹ bắt buộc 1.000 INK = 10 Pi · giữ 90 ngày"
-		available_line.text = "Ví khả dụng: %s INK ≈ %s Pi" % [UiKit.token(available), UiKit.token(available / WalletTypes.RATE_INK_PER_PI)]
+		headline.text = "Ký quỹ bắt buộc 1.000 INK · giữ 90 ngày"
+		available_line.text = "Ví khả dụng: %s INK" % UiKit.token(available)
 		after_line.text = "Sau khi khóa cọc: %s INK" % UiKit.token(maxf(0.0, available - AuthorPublishTypes.STORY_DEPOSIT_INK))
 		refund_line.text = "Hoàn đủ 1.000 INK vào %s nếu không vi phạm" % AuthorPublishEngine.date_label(due)
 		lock_note.text = "Kích hoạt Huy hiệu Tác giả sẽ khóa kiểm duyệt do xung đột lợi ích: đóng ca mới, giữ lịch sử và chỉ hoàn tất ca đang mở."
@@ -1285,17 +1276,13 @@ func _build_deposit_check_card(form: Dictionary, _editing: bool, _existing_story
 			headline.add_theme_color_override("font_color", UiKit.WARN_INK)
 			available_line.text += " · Thiếu %s INK" % UiKit.token(missing)
 			topup.visible = wallet.pi_balance > 0.0
-			topup.text = "Đổi Pi → INK để đủ cọc (cần %s Pi)" % UiKit.token(missing / WalletTypes.RATE_INK_PER_PI)
+			topup.text = "Nạp INK để đủ cọc (cần thêm %s INK)" % UiKit.token(missing)
 			topup.disabled = false
 		else:
 			headline.add_theme_color_override("font_color", UiKit.OK)
 			topup.visible = false
 	topup.pressed.connect(func() -> void:
-		var missing := maxf(0.0, AuthorPublishTypes.STORY_DEPOSIT_INK - float(wallet.available_leaf))
-		var pi_needed := ceilf(missing / WalletTypes.RATE_INK_PER_PI * 100.0) / 100.0
-		var result: Dictionary = wallet.swap("pi_to_leaf", pi_needed)
-		app.toast(str(result.get("message", "Không thể quy đổi Pi.")))
-		refresh.call()
+		app.open_wallet_deposit()
 	)
 	refresh.call()
 	return card
@@ -1405,7 +1392,6 @@ func _story_card(story: Dictionary) -> Control:
 	var open_for_translation := bool(story.get("open_for_translation", false))
 	var unlocks := AUTHOR_STORIES_DATA.story_unlock_count(story)
 	var price_leaf := float(story.get("default_chapter_price_leaf", 10.0 if int(story.get("price", 0)) > 0 else 0.0))
-	var reference_pi := price_leaf / AUTHOR_STORIES_DATA.RATE_INK_PER_PI
 	var card := UiKit.panel(UiKit.SURFACE, 18, UiKit.LINE, 1, Vector4(12, 12, 12, 11))
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 9)
@@ -1460,11 +1446,8 @@ func _story_card(story: Dictionary) -> Control:
 	var prices := HFlowContainer.new()
 	prices.add_theme_constant_override("h_separation", 5)
 	prices.add_theme_constant_override("v_separation", 5)
-	prices.add_child(_mini_chip("Mở khóa %s INK · ≈ %s Pi" % [UiKit.token(price_leaf), UiKit.token(reference_pi)], UiKit.INK_2, UiKit.PAPER_DEEP))
+	prices.add_child(_mini_chip("Mở khóa %s INK" % UiKit.token(price_leaf), UiKit.INK_2, UiKit.PAPER_DEEP))
 	prices.add_child(_mini_chip("%d chương miễn phí" % int(story.get("free_chapters_count", story.get("free_count", 1))), UiKit.INK_2, UiKit.PAPER_DEEP))
-	var pass_price := float(story.get("pass_price", 0.0))
-	if pass_price > 0.0:
-		prices.add_child(_mini_chip("Pass " + ("%.1f" % pass_price).replace(".", ",") + " USDC", UiKit.GOLD, UiKit.WARN_BG))
 	prices.add_child(_mini_chip("On-chain ✓" if verified else "On-chain", UiKit.OK if verified else UiKit.MUTED, UiKit.OK_SOFT if verified else UiKit.PAPER_DEEP))
 	box.add_child(prices)
 
@@ -1480,7 +1463,7 @@ func _story_card(story: Dictionary) -> Control:
 	recruitment_head.add_child(UiKit.badge("Đang mở" if open_for_translation else "Đang tắt", UiKit.OK if open_for_translation else UiKit.MUTED, UiKit.OK_SOFT if open_for_translation else UiKit.PAPER_DEEP))
 	recruitment_box.add_child(recruitment_head)
 	if open_for_translation:
-		recruitment_box.add_child(UiKit.label("Chia %d%% / %d%% / %d%% · %s" % [int(story.get("author_pct", 30)), int(story.get("translator_pct", 60)), int(story.get("platform_pct", 10)), AUTHOR_STORIES_DATA.language_name(str(story.get("translation_target_language", "en")))], 7, UiKit.MUTED))
+		recruitment_box.add_child(UiKit.label("Chia %d%% / %d%% / %d%% · %s" % [int(story.get("author_pct", 60)), int(story.get("translator_pct", 30)), int(story.get("platform_pct", 10)), AUTHOR_STORIES_DATA.language_name(str(story.get("translation_target_language", "en")))], 7, UiKit.MUTED))
 	box.add_child(recruitment)
 
 	var actions := GridContainer.new()
@@ -1556,7 +1539,7 @@ func _confirm_story_status_toggle(story: Dictionary) -> void:
 	var escrow: Dictionary = app.author_publish.escrow_for(story_id)
 	var funded := not escrow.is_empty() and AuthorPublishTypes.is_active(str(escrow.get("status", "")))
 	body.add_child(UiKit.label(str(story.get("title", "Tác phẩm")), 13, UiKit.INK, true))
-	body.add_child(UiKit.wrap("Xuất bản kích hoạt Huy hiệu Tác giả và khóa 1.000 INK = 10 Pi trong 90 ngày. Hoàn đủ nếu không vi phạm; quyền kiểm duyệt chuyển sang trạng thái khóa xung đột lợi ích.", 9, UiKit.MUTED))
+	body.add_child(UiKit.wrap("Xuất bản kích hoạt Huy hiệu Tác giả và khóa 1.000 INK trong 90 ngày. Hoàn đủ nếu không vi phạm; quyền kiểm duyệt chuyển sang trạng thái khóa xung đột lợi ích.", 9, UiKit.MUTED))
 	if not funded:
 		body.add_child(_build_deposit_check_card({"story_id": story_id}, true, story))
 	var rights := CheckBox.new()
@@ -1570,7 +1553,7 @@ func _confirm_story_status_toggle(story: Dictionary) -> void:
 			return
 		if not funded:
 			if float(app.wallet_state.available_leaf) + 0.000001 < AuthorPublishTypes.STORY_DEPOSIT_INK:
-				app.toast("Cần đủ 1.000 INK (10 Pi) để ký quỹ 90 ngày.")
+				app.toast("Cần đủ 1.000 INK để ký quỹ 90 ngày.")
 				return
 			var proof := AuthorPublishEngine.proof_payload(AuthorPublishTypes.ORIGIN_FIRST, "", "", "")
 			var publish_result: Dictionary = app.author_publish.publish_story(story, proof)
@@ -1608,7 +1591,7 @@ func _open_story_menu(story: Dictionary) -> void:
 		app._close_sheets()
 		_open_chapters(story_ref)
 	))
-	box.add_child(_menu_row("Giá & Story Pass", "Giá mở khoá và gói đọc trọn truyện", func() -> void:
+	box.add_child(_menu_row("Giá khoá chương", "Giá INK mở khoá từng chương", func() -> void:
 		app._close_sheets()
 		_open_pricing(story_ref)
 	))
@@ -1878,10 +1861,10 @@ func _open_hiring() -> void:
 	var story_options: Array = []
 	for story in stories:
 		story_options.append([str(story.get("id", "")), str(story.get("title", ""))])
-	var form := {"story": str(stories[0].get("id", "")), "code": "en", "share": "20%", "pace": "2 chương/tuần"}
+	var form := {"story": str(stories[0].get("id", "")), "code": "en", "share": "30%", "pace": "2 chương/tuần"}
 	box.add_child(_choice_row("Bộ truyện", story_options, form["story"], func(value: String) -> void: form["story"] = value))
 	box.add_child(_choice_row("Ngôn ngữ cần dịch", [["en", "English"], ["ja", "日本語"], ["ko", "한국어"], ["es", "Español"], ["fr", "Français"], ["zh", "中文"]], form["code"], func(value: String) -> void: form["code"] = value))
-	box.add_child(_choice_row("Chia doanh thu cho dịch giả", [["15%", "15%"], ["20%", "20%"], ["25%", "25%"], ["30%", "30%"]], form["share"], func(value: String) -> void: form["share"] = value))
+	box.add_child(_choice_row("Chia doanh thu cho dịch giả", [["20%", "20%"], ["25%", "25%"], ["30%", "30%"], ["35%", "35%"]], form["share"], func(value: String) -> void: form["share"] = value))
 	box.add_child(_choice_row("Nhịp ra chương", [["1 chương/tuần", "1 chương/tuần"], ["2 chương/tuần", "2 chương/tuần"], ["3 chương/tuần", "3 chương/tuần"]], form["pace"], func(value: String) -> void: form["pace"] = value))
 	box.add_child(_field_label("Ghi chú văn phong & thuật ngữ"))
 	var note := _text_area("", 88, "Giọng kể, cách xưng hô, tên riêng cần giữ...")
@@ -2094,7 +2077,8 @@ func _project_card(project: Dictionary) -> Control:
 	split_bar.custom_minimum_size = Vector2(0, 6)
 	split_bar.setup([
 		{"weight": float(split[0]), "color": UiKit.ACCENT},
-		{"weight": float(split[1]), "color": UiKit.OK}
+		{"weight": float(split[1]), "color": UiKit.OK},
+		{"weight": 10.0, "color": UiKit.GOLD}
 	])
 	box.add_child(split_bar)
 
@@ -2106,6 +2090,8 @@ func _project_card(project: Dictionary) -> Control:
 	legend.add_child(UiKit.label("Tác giả %d%%" % int(split[0]), 8, UiKit.MUTED))
 	legend.add_child(UiKit.dot(UiKit.OK, 6))
 	legend.add_child(UiKit.label("Dịch giả %d%%" % int(split[1]), 8, UiKit.MUTED))
+	legend.add_child(UiKit.dot(UiKit.GOLD, 6))
+	legend.add_child(UiKit.label("Nền tảng 10%%", 8, UiKit.MUTED))
 	legend.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bottom.add_child(legend)
 	var ratio := UiKit.ghost_button("Tỷ lệ chia", 9)
@@ -2128,7 +2114,7 @@ func _build_finance() -> void:
 	col.add_child(_payout_timeline())
 	col.add_child(_revenue_sources())
 	col.add_child(_ledger_card())
-	col.add_child(UiKit.wrap("Tác giả nhận 88% mỗi giao dịch · phần dịch chia theo tỷ lệ dự án · giữ 10 ngày để xử lý khiếu nại bản quyền.", 9, UiKit.MUTED))
+	col.add_child(UiKit.wrap("Tác giả nhận 90% chương gốc · nền tảng 10% · bản dịch chia theo tỷ lệ tác giả chốt khi tuyển dịch giả.", 9, UiKit.MUTED))
 
 
 func _finance_hero() -> Control:
@@ -2151,7 +2137,7 @@ func _finance_hero() -> Control:
 	var mfill := Control.new()
 	mfill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	meta.add_child(mfill)
-	meta.add_child(_hero_meta("VÍ", "USDC", UiKit.CREAM))
+	meta.add_child(_hero_meta("VÍ", "INK", UiKit.CREAM))
 	box.add_child(meta)
 	var actions := HBoxContainer.new()
 	actions.add_theme_constant_override("separation", 8)
@@ -2166,7 +2152,7 @@ func _finance_hero() -> Control:
 	ledger.pressed.connect(_open_ledger_sheet)
 	actions.add_child(ledger)
 	box.add_child(actions)
-	box.add_child(UiKit.label("88% mỗi giao dịch về ví tác giả · giữ 10 ngày chống khiếu nại.", 7, Color(0.97, 0.93, 0.86, 0.5)))
+	box.add_child(UiKit.label("90% mỗi chương gốc về ví tác giả · giữ 10 ngày chống khiếu nại.", 7, Color(0.97, 0.93, 0.86, 0.5)))
 	return card
 
 
@@ -2190,7 +2176,7 @@ func _wallet_card() -> Control:
 	info.add_child(UiKit.tracked("VÍ NHẬN TIỀN", 7, UiKit.MUTED, 1))
 	var address_text := WALLET_ADDRESS.substr(0, 6) + "…" + WALLET_ADDRESS.substr(WALLET_ADDRESS.length() - 4, 4)
 	info.add_child(UiKit.label(address_text, 11, UiKit.INK))
-	info.add_child(UiKit.label("Polygon PoS · USDC", 8, UiKit.MUTED))
+	info.add_child(UiKit.label("INK · Polygon PoS", 8, UiKit.MUTED))
 	row.add_child(info)
 	row.add_child(UiKit.badge("Đã KYC ✓", UiKit.OK, UiKit.OK_SOFT))
 	var copy := UiKit.ghost_button("Sao chép", 9)
@@ -2263,10 +2249,9 @@ func _payout_timeline() -> Control:
 func _revenue_sources() -> Control:
 	var revenue := _revenue()
 	var sources := [
-		{"label": "Mở khoá chương", "pct": 0.58, "color": UiKit.ACCENT},
-		{"label": "Story Pass", "pct": 0.27, "color": UiKit.GOLD},
-		{"label": "Bản dịch", "pct": 0.11, "color": UiKit.OK},
-		{"label": "Tip từ fan", "pct": 0.04, "color": UiKit.PINE_2}
+		{"label": "Mở khoá chương gốc", "pct": 0.64, "color": UiKit.ACCENT},
+		{"label": "Mở khoá bản dịch", "pct": 0.30, "color": UiKit.OK},
+		{"label": "Tip từ fan", "pct": 0.06, "color": UiKit.PINE_2}
 	]
 	var card := UiKit.panel(UiKit.SURFACE, 16, UiKit.LINE, 1, Vector4(14, 12, 14, 13))
 	var box := VBoxContainer.new()
@@ -2292,7 +2277,7 @@ func _revenue_sources() -> Control:
 	center.alignment = BoxContainer.ALIGNMENT_CENTER
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	center.add_theme_constant_override("separation", -2)
-	var center_total := UiKit.label(MobileUi.short_money(revenue) + "đ", 11, UiKit.INK, true)
+	var center_total := UiKit.label(UiKit.money(revenue) + " INK", 11, UiKit.INK, true)
 	center_total.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	center.add_child(center_total)
 	var center_sub := UiKit.label("tổng", 7, UiKit.MUTED)
@@ -2381,7 +2366,6 @@ func _build_community() -> void:
 	col.add_child(_community_discussion_feed())
 	col.add_child(_glossary_feedback_panel())
 	col.add_child(_ip_hero(stamped))
-	col.add_child(_escrow_link_row())
 	col.add_child(_sub_head("Bình chọn cốt truyện", "＋ Bình chọn mới", _open_new_poll))
 	col.add_child(_poll_card(_seed_poll()))
 	for poll in extra_polls:
@@ -3188,19 +3172,18 @@ func _open_chapters(story: Dictionary) -> void:
 
 
 func _open_pricing(story: Dictionary) -> void:
-	var sheet: Dictionary = app.open_sheet("Giá khoá & Story Pass", 500.0)
+	var sheet: Dictionary = app.open_sheet("Giá khoá chương", 500.0)
 	var box: VBoxContainer = sheet["box"]
 	var story_ref := story
-	var form := {"price": str(int(story.get("price", 0))), "pass": str(float(story.get("pass_price", 0.0)))}
+	var form := {"price": str(int(story.get("default_chapter_price_leaf", StoryDetailData.DEFAULT_CHAPTER_PRICE_INK)))}
 	box.add_child(UiKit.wrap("Áp dụng cho mọi chương ngoài %d chương miễn phí của “%s”." % [int(story.get("free_count", 3)), str(story.get("title", ""))], 9, UiKit.MUTED))
-	box.add_child(_choice_row("Giá mở khoá chương", [["0", "Miễn phí"], ["1500", "1.500đ"], ["2000", "2.000đ"], ["2500", "2.500đ"], ["3000", "3.000đ"]], form["price"], func(value: String) -> void: form["price"] = value))
-	box.add_child(_choice_row("Story Pass", [["0", "Không bán"], ["2.9", "2,9 USDC"], ["3.9", "3,9 USDC"], ["4.9", "4,9 USDC"], ["5.9", "5,9 USDC"]], form["pass"], func(value: String) -> void: form["pass"] = value))
+	box.add_child(_choice_row("Giá mở khoá mỗi chương", [["0", "Miễn phí"], ["5", "5 INK"], ["8", "8 INK"], ["10", "10 INK"], ["12", "12 INK"], ["15", "15 INK"]], form["price"], func(value: String) -> void: form["price"] = value))
 	var info := UiKit.panel(UiKit.PAPER, 12, UiKit.LINE, 1, Vector4(11, 9, 11, 9))
 	var info_box := VBoxContainer.new()
 	info_box.add_theme_constant_override("separation", 3)
 	info.add_child(info_box)
-	info_box.add_child(UiKit.label("Tác giả nhận 88% mỗi giao dịch", 10, UiKit.OK))
-	info_box.add_child(UiKit.wrap("Phí nền tảng 12%. Bản dịch được chia theo tỷ lệ dự án và trừ từ phần tác giả.", 8, UiKit.MUTED))
+	info_box.add_child(UiKit.label("Tác giả nhận 90% mỗi chương gốc", 10, UiKit.OK))
+	info_box.add_child(UiKit.wrap("Nền tảng luôn nhận 10%. Với bản dịch, tác giả và dịch giả chia theo tỷ lệ đã đăng tuyển, nền tảng vẫn 10%.", 8, UiKit.MUTED))
 	box.add_child(info)
 	var actions := _form_actions()
 	var cancel: Button = actions["cancel"]
@@ -3208,10 +3191,11 @@ func _open_pricing(story: Dictionary) -> void:
 	var save: Button = actions["save"]
 	save.text = "Lưu giá"
 	save.pressed.connect(func() -> void:
-		app.store.update_story(str(story_ref.get("id", "")), {"price": int(form["price"]), "pass_price": float(form["pass"])})
+		var leaf := float(form["price"])
+		app.store.update_story(str(story_ref.get("id", "")), {"default_chapter_price_leaf": leaf, "price": int(leaf)})
 		app._close_sheets()
 		app.show_studio()
-		app.toast("Đã cập nhật giá khoá và Story Pass")
+		app.toast("Đã cập nhật giá khoá chương")
 	)
 	_sheet_footer(sheet).add_child(actions["row"])
 
@@ -3298,22 +3282,24 @@ func _open_split(project: Dictionary) -> void:
 	bar.custom_minimum_size = Vector2(0, 8)
 	bar.setup([
 		{"weight": float(current), "color": UiKit.ACCENT},
-		{"weight": float(100 - current), "color": UiKit.OK}
+		{"weight": float(90 - current), "color": UiKit.OK},
+		{"weight": 10.0, "color": UiKit.GOLD}
 	])
 	box.add_child(bar)
-	var legend := UiKit.label("Tác giả %d%% · Dịch giả %d%%" % [current, 100 - current], 9, UiKit.INK_2)
+	var legend := UiKit.label("Tác giả %d%% · Dịch giả %d%% · Nền tảng 10%%" % [current, 90 - current], 9, UiKit.INK_2)
 	box.add_child(legend)
 	var money_line := UiKit.label(_split_preview(current), 10, UiKit.OK)
 	box.add_child(money_line)
-	box.add_child(_choice_row("Tác giả nhận", [["80", "80 / 20"], ["70", "70 / 30"], ["60", "60 / 40"], ["50", "50 / 50"]], str(current), func(value: String) -> void:
+	box.add_child(_choice_row("Tác giả nhận", [["80", "80 / 10"], ["70", "70 / 20"], ["60", "60 / 30"], ["50", "50 / 40"]], str(current), func(value: String) -> void:
 		var author_share := int(value)
 		form["author"] = author_share
 		bar.setup([
 			{"weight": float(author_share), "color": UiKit.ACCENT},
-			{"weight": float(100 - author_share), "color": UiKit.OK}
+			{"weight": float(90 - author_share), "color": UiKit.OK},
+			{"weight": 10.0, "color": UiKit.GOLD}
 		])
 		bar.queue_redraw()
-		legend.text = "Tác giả %d%% · Dịch giả %d%%" % [author_share, 100 - author_share]
+		legend.text = "Tác giả %d%% · Dịch giả %d%% · Nền tảng 10%%" % [author_share, 90 - author_share]
 		money_line.text = _split_preview(author_share)
 	))
 	box.add_child(UiKit.wrap("Tự động chia mỗi lượt mở khoá bản dịch. Dịch giả nhận phần của mình ngay khi giao dịch được xác nhận trên chuỗi.", 9, UiKit.MUTED))
@@ -3324,17 +3310,17 @@ func _open_split(project: Dictionary) -> void:
 	save.text = "Lưu tỷ lệ"
 	save.pressed.connect(func() -> void:
 		var author_share := int(form["author"])
-		project_splits[str(project_ref.get("id", "p1"))] = [author_share, 100 - author_share]
+		project_splits[str(project_ref.get("id", "p1"))] = [author_share, 90 - author_share]
 		app._close_sheets()
 		app.show_studio()
-		app.toast("Đã lưu tỷ lệ %d / %d cho bản dịch" % [author_share, 100 - author_share])
+		app.toast("Đã lưu tỷ lệ %d / %d / 10 cho bản dịch" % [author_share, 90 - author_share])
 	)
 	_sheet_footer(sheet).add_child(actions["row"])
 
 
 func _split_preview(author_share: int) -> String:
-	var translator_share := 100 - author_share
-	return "Trên 100.000đ: tác giả %s · dịch giả %s" % [UiKit.money(author_share * 1000), UiKit.money(translator_share * 1000)]
+	var translator_share := 90 - author_share
+	return "Trên 100 INK: tác giả %s INK · dịch giả %s INK · nền tảng 10 INK" % [UiKit.money(author_share), UiKit.money(translator_share)]
 
 
 func _open_invite() -> void:
@@ -3399,7 +3385,7 @@ func _open_translation_chapters(project: Dictionary) -> void:
 func _open_ledger_sheet() -> void:
 	var sheet: Dictionary = app.open_sheet("Sao kê auto-split", 620.0)
 	var box: VBoxContainer = sheet["box"]
-	box.add_child(UiKit.wrap("Mỗi giao dịch được chia ngay: phí nền tảng 12%, phần dịch giả theo tỷ lệ dự án, phần còn lại vào ví tác giả.", 9, UiKit.MUTED))
+	box.add_child(UiKit.wrap("Mỗi giao dịch được chia ngay: nền tảng 10%, phần dịch giả theo tỷ lệ dự án, phần còn lại vào ví tác giả.", 9, UiKit.MUTED))
 	for row_data in _ledger_rows():
 		var item: Dictionary = row_data
 		var card := UiKit.panel(UiKit.PAPER, 12, UiKit.LINE, 1, Vector4(11, 9, 11, 9))
@@ -3435,7 +3421,7 @@ func _open_payout() -> void:
 	box.add_child(UiKit.tracked("SỐ TIỀN CÓ THỂ RÚT", 7, UiKit.ACCENT, 2))
 	box.add_child(UiKit.label(UiKit.money(holding), 30, UiKit.INK, true))
 	box.add_child(UiKit.vline(1, UiKit.LINE))
-	for row_data in [["Ngưỡng tối thiểu", "200.000đ"], ["Phí giải ngân", "0đ"], ["Tài khoản nhận", "VCB ••1234 · chính chủ"], ["Thời gian", "1–2 ngày làm việc"]]:
+	for row_data in [["Ngưỡng tối thiểu", "1.000 INK"], ["Phí giải ngân", "0 INK"], ["Ví nhận", "Ví INK · chính chủ"], ["Thời gian", "Tức thời trong bản mô phỏng"]]:
 		var row := HBoxContainer.new()
 		row.add_child(UiKit.label(str(row_data[0]), 10, UiKit.MUTED))
 		var fill := Control.new()
@@ -3445,30 +3431,30 @@ func _open_payout() -> void:
 		box.add_child(row)
 	box.add_child(UiKit.vline(1, UiKit.LINE))
 	var confirm := UiKit.button("Xác nhận giải ngân", true, 12)
-	confirm.disabled = holding < 200000
+	confirm.disabled = holding < 1000
 	confirm.pressed.connect(func() -> void:
 		var error: String = app.store.request_payout(_author())
 		if error.is_empty():
 			app._close_sheets()
 			app.show_studio()
-			app.toast("Đã tạo lệnh giải ngân, đối soát trong 1–2 ngày")
+			app.toast("Đã chuyển INK khả dụng về ví tác giả")
 		else:
 			app.toast(error)
 	)
 	_sheet_footer(sheet).add_child(confirm)
-	if holding < 200000:
-		box.add_child(UiKit.wrap("Số dư khả dụng cần đạt 200.000đ để tạo lệnh giải ngân.", 9, UiKit.MUTED))
+	if holding < 1000:
+		box.add_child(UiKit.wrap("Số dư khả dụng cần đạt 1.000 INK để tạo lệnh giải ngân.", 9, UiKit.MUTED))
 	else:
-		box.add_child(UiKit.wrap("Tiền về tài khoản đã KYC. Mọi khoản chia dịch giả được xử lý riêng và hiển thị trong sao kê.", 9, UiKit.MUTED))
+		box.add_child(UiKit.wrap("INK chuyển về ví trong ứng dụng. Phần chia dịch giả được xử lý riêng và hiển thị trong sao kê.", 9, UiKit.MUTED))
 
 
 func _open_reconcile() -> void:
 	var sheet: Dictionary = app.open_sheet("Đối soát doanh thu", 460.0)
 	var box: VBoxContainer = sheet["box"]
 	var revenue := _revenue()
-	var platform := int(round(float(revenue) / 0.88 * 0.12))
+	var platform := int(round(float(revenue) / 0.90 * 0.10))
 	box.add_child(UiKit.label("Kỳ 01–20/11 · %s" % _author(), 10, UiKit.MUTED))
-	for row_data in [["Tổng người đọc trả", UiKit.money(revenue + platform), UiKit.INK], ["Nền tảng 12%", "−" + UiKit.money(platform), UiKit.WARN_INK], ["Tác giả 88%", "+" + UiKit.money(revenue), UiKit.OK], ["Đang giữ 10 ngày", UiKit.money(_holding()), UiKit.GOLD]]:
+	for row_data in [["Tổng người đọc trả", UiKit.money(revenue + platform) + " INK", UiKit.INK], ["Nền tảng 10%", "−" + UiKit.money(platform) + " INK", UiKit.WARN_INK], ["Tác giả 90%", "+" + UiKit.money(revenue) + " INK", UiKit.OK], ["Đang giữ 10 ngày", UiKit.money(_holding()) + " INK", UiKit.GOLD]]:
 		var row := HBoxContainer.new()
 		row.add_child(UiKit.label(str(row_data[0]), 11, UiKit.MUTED))
 		var fill := Control.new()
@@ -3477,7 +3463,7 @@ func _open_reconcile() -> void:
 		row.add_child(UiKit.label(str(row_data[1]), 12, row_data[2]))
 		box.add_child(row)
 	box.add_child(UiKit.vline(1, UiKit.LINE))
-	box.add_child(UiKit.wrap("Mọi giao dịch mở khoá và Pass đều có bút toán đối ứng. Số dư khả dụng chuyển về VCB ••1234 sau 1–2 ngày làm việc.", 9, UiKit.MUTED))
+	box.add_child(UiKit.wrap("Mọi giao dịch mở khoá đều có bút toán đối ứng. INK khả dụng được rút về ví trong ứng dụng.", 9, UiKit.MUTED))
 
 
 func _open_create() -> void:
@@ -3506,8 +3492,8 @@ func _open_story_form(existing_story: Dictionary) -> void:
 		"default_chapter_price_leaf": float(existing_story.get("default_chapter_price_leaf", 8.0)),
 		"open_for_translation": bool(existing_story.get("open_for_translation", false)),
 		"translation_target_language": str(existing_story.get("translation_target_language", "en")),
-		"author_pct": float(existing_story.get("author_pct", 30.0)),
-		"translator_pct": float(existing_story.get("translator_pct", 60.0)),
+		"author_pct": float(existing_story.get("author_pct", 60.0)),
+		"translator_pct": float(existing_story.get("translator_pct", 30.0)),
 		"platform_pct": 10.0,
 		"rights_confirmed": bool(existing_story.get("rights_confirmed", false)),
 		"open_job_after_save": false,
@@ -3533,7 +3519,7 @@ func _open_story_form(existing_story: Dictionary) -> void:
 	var box: VBoxContainer = sheet["box"]
 	var footer: VBoxContainer = sheet["footer"]
 	box.add_theme_constant_override("separation", 9)
-	box.add_child(UiKit.wrap("Bìa dọc 2:3 · thông tin truyện · chương mở đầu · xác minh chính chủ. Xuất bản lần đầu sẽ khóa 1.000 INK = 10 Pi trong 90 ngày.", 8, UiKit.MUTED))
+	box.add_child(UiKit.wrap("Bìa dọc 2:3 · thông tin truyện · chương mở đầu · xác minh chính chủ. Xuất bản lần đầu sẽ khóa 1.000 INK trong 90 ngày.", 8, UiKit.MUTED))
 
 	box.add_child(_form_group_title("01 · BÌA & NHẬN DIỆN"))
 	box.add_child(_field_label("Tên truyện · 3–120 ký tự"))
@@ -3763,11 +3749,11 @@ func _open_story_form(existing_story: Dictionary) -> void:
 	price_leaf.value = float(form.default_chapter_price_leaf)
 	price_leaf.custom_minimum_size = Vector2(0, 34)
 	box.add_child(price_leaf)
-	var price_pi := UiKit.label("%s INK ≈ %s Pi · tỷ giá tham chiếu 100 INK = 1 Pi" % [UiKit.token(float(form.default_chapter_price_leaf)), UiKit.token(float(form.default_chapter_price_leaf) / AUTHOR_STORIES_DATA.RATE_INK_PER_PI)], 8, UiKit.MUTED)
-	box.add_child(price_pi)
+	var price_hint := UiKit.label("%s INK mỗi chương" % UiKit.token(float(form.default_chapter_price_leaf)), 8, UiKit.MUTED)
+	box.add_child(price_hint)
 	price_leaf.value_changed.connect(func(value: float) -> void:
 		form.default_chapter_price_leaf = value
-		price_pi.text = "%s INK ≈ %s Pi · 100 INK = 1 Pi" % [UiKit.token(value), UiKit.token(value / AUTHOR_STORIES_DATA.RATE_INK_PER_PI)]
+		price_hint.text = "%s INK mỗi chương" % UiKit.token(value)
 	)
 	box.add_child(_build_deposit_check_card(form, editing, existing_story))
 	var rights := CheckBox.new()
@@ -3959,8 +3945,8 @@ func _import_story_cover(source_path: String, form: Dictionary, cover_url: LineE
 
 func _update_story_share_preview(label: Label, form: Dictionary) -> void:
 	var price := float(form.get("default_chapter_price_leaf", 0.0))
-	var author_share := float(form.get("author_pct", 30.0))
-	var translator_share := float(form.get("translator_pct", 60.0))
+	var author_share := float(form.get("author_pct", 60.0))
+	var translator_share := float(form.get("translator_pct", 30.0))
 	var platform_share := float(form.get("platform_pct", 10.0))
 	label.text = "Mỗi lượt %s INK · Tác giả %s%% (%s) · Dịch giả %s%% (%s) · Nền tảng %s%% (%s)" % [
 		UiKit.token(price), UiKit.token(author_share), UiKit.token(price * author_share / 100.0),
@@ -4035,7 +4021,7 @@ func _open_publish(story: Dictionary) -> void:
 	var free := int(story.get("free_chapters_count", story.get("free_count", 3)))
 	var price_leaf := float(story.get("default_chapter_price_leaf", 0.0))
 	box.add_child(UiKit.label(str(story.get("title", "")), 12, UiKit.INK, true))
-	var pricing := "Miễn phí" if next_index <= free or price_leaf <= 0.0 else "Trả phí %s INK · ≈ %s Pi" % [UiKit.token(price_leaf), UiKit.token(price_leaf / AUTHOR_STORIES_DATA.RATE_INK_PER_PI)]
+	var pricing := "Miễn phí" if next_index <= free or price_leaf <= 0.0 else "Trả phí %s INK" % UiKit.token(price_leaf)
 	box.add_child(UiKit.wrap("Chương %d · %s" % [next_index, pricing], 9, UiKit.MUTED))
 	var title := _line_edit("Chương %d: " % next_index)
 	box.add_child(title)
@@ -4149,7 +4135,7 @@ static func _seed_demo() -> void:
 	if _seeded:
 		return
 	_seeded = true
-	project_splits = {"p1": [70, 30], "p2": [80, 20], "p3": [70, 30]}
+	project_splits = {"p1": [70, 20], "p2": [80, 10], "p3": [70, 20]}
 	translator_requests = [
 		{"id": "r1", "name": "Lê Vy", "from": "VI", "to": "EN", "quality": 4.7, "chapters": 5, "status": "pending"},
 		{"id": "r2", "name": "Kenji", "from": "VI", "to": "JA", "quality": 4.5, "chapters": 3, "status": "pending"},
@@ -4248,7 +4234,7 @@ func _projects() -> Array:
 func _split_of(project: Dictionary) -> Array:
 	var project_id := str(project.get("id", "p1"))
 	if not project_splits.has(project_id):
-		project_splits[project_id] = [70, 30]
+		project_splits[project_id] = [60, 30]
 	return project_splits[project_id]
 
 
@@ -4268,12 +4254,12 @@ func _ledger_rows() -> Array:
 	var t1 := _story_title(0)
 	var t2 := _story_title(1)
 	return [
-		{"title": "Mở khoá chương 5", "story": t1, "at": "18/11 · 21:04", "gross": 2500, "fee": 300, "trans": 660, "net": 1540, "tx": "0x7f4a…a2c1"},
-		{"title": "Story Pass", "story": t1, "at": "18/11 · 18:22", "gross": 124000, "fee": 14880, "trans": 32736, "net": 76384, "tx": "0x2d9e…5b03"},
-		{"title": "Mở khoá chương 3", "story": t2, "at": "18/11 · 09:47", "gross": 2500, "fee": 300, "trans": 0, "net": 2200, "tx": "0x9c31…e48f"},
-		{"title": "Tip từ fan", "story": t2, "at": "17/11 · 22:10", "gross": 20000, "fee": 2400, "trans": 0, "net": 17600, "tx": "0x51ab…7d92"},
-		{"title": "Mở khoá chương 4", "story": t2, "at": "17/11 · 20:33", "gross": 2500, "fee": 300, "trans": 0, "net": 2200, "tx": "0xa3d7…10bc"},
-		{"title": "Bản dịch chương 2 · EN", "story": t1, "at": "17/11 · 16:08", "gross": 4000, "fee": 480, "trans": 1056, "net": 2464, "tx": "0x68ef…9a4d"}
+		{"title": "Mở khoá chương 5", "story": t1, "at": "18/11 · 21:04", "gross": 2500, "fee": 250, "trans": 500, "net": 1750, "tx": "0x7f4a…a2c1"},
+		{"title": "Mở khoá chương 6", "story": t1, "at": "18/11 · 18:22", "gross": 12000, "fee": 1200, "trans": 0, "net": 10800, "tx": "0x2d9e…5b03"},
+		{"title": "Mở khoá chương 3", "story": t2, "at": "18/11 · 09:47", "gross": 2500, "fee": 250, "trans": 0, "net": 2250, "tx": "0x9c31…e48f"},
+		{"title": "Tip từ fan", "story": t2, "at": "17/11 · 22:10", "gross": 20000, "fee": 2000, "trans": 0, "net": 18000, "tx": "0x51ab…7d92"},
+		{"title": "Mở khoá chương 4", "story": t2, "at": "17/11 · 20:33", "gross": 2500, "fee": 250, "trans": 0, "net": 2250, "tx": "0xa3d7…10bc"},
+		{"title": "Bản dịch chương 2 · EN", "story": t1, "at": "17/11 · 16:08", "gross": 4000, "fee": 400, "trans": 800, "net": 2800, "tx": "0x68ef…9a4d"}
 	]
 
 
@@ -4286,820 +4272,45 @@ func _comments() -> Array:
 
 
 func _build_gate() -> void:
-	if app.store.author_status() == "revoked":
-		_build_revoked()
-		return
-	col.add_child(_join_hero())
-	col.add_child(_join_benefits())
-	col.add_child(_join_steps())
-	col.add_child(_policy_card())
-	col.add_child(UiKit.wrap("Bản mô phỏng trên máy. Giao dịch Pi trong demo không dùng tiền thật.", 8, UiKit.MUTED))
-
-
-func _join_hero() -> Control:
-	var card := UiKit.panel(UiKit.PINE, 22, Color(UiKit.GOLD_BRIGHT.r, UiKit.GOLD_BRIGHT.g, UiKit.GOLD_BRIGHT.b, 0.34), 1, Vector4(16, 15, 16, 15))
-	var glow := TextureRect.new()
-	glow.texture = UiKit.radial_glow(Color(0.95, 0.75, 0.45, 0.3))
-	glow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	glow.stretch_mode = TextureRect.STRETCH_SCALE
-	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.add_child(glow)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 11)
-	card.add_child(box)
-	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 8)
-	top.add_child(UiKit.tracked("CHƯƠNG TRÌNH TÁC GIẢ", 7, UiKit.GOLD_BRIGHT, 2))
-	var fill := Control.new()
-	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(fill)
-	top.add_child(UiKit.badge("HUY HIỆU ✓", UiKit.GOLD_BRIGHT, Color(1, 1, 1, 0.08)))
-	box.add_child(top)
-	var title := UiKit.label("Viết trên giấy\ncủa mình.", 29, UiKit.CREAM, true)
-	title.add_theme_constant_override("line_spacing", 2)
-	box.add_child(title)
-	box.add_child(UiKit.wrap("Ký quỹ 100 Pi để mở toàn bộ Creator Studio và nhận huy hiệu tác giả ngay khi giao dịch xác nhận. Đây là tiền cọc hoàn lại, không phải phí nền tảng.", 10, Color(0.96, 0.92, 0.85, 0.72)))
-	var stats := HBoxContainer.new()
-	stats.add_theme_constant_override("separation", 0)
-	stats.add_child(_dark_stat("KÝ QUỸ", "100 Pi"))
-	stats.add_child(_dark_rule())
-	stats.add_child(_dark_stat("THỬ THÁCH", "45 ngày"))
-	stats.add_child(_dark_rule())
-	stats.add_child(_dark_stat("TỐI THIỂU", "10 chương"))
-	box.add_child(stats)
-	var cta := UiKit.cream_button("Bắt đầu — ký quỹ 100 Pi", 12)
-	cta.custom_minimum_size = Vector2(0, 42)
-	cta.pressed.connect(open_author_join)
-	box.add_child(cta)
-	var note := UiKit.label("Đọc cam kết bản quyền trong bước tiếp theo", 8, Color(0.96, 0.92, 0.85, 0.45))
-	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(note)
-	return card
-
-
-func _join_benefits() -> Control:
-	var card := UiKit.panel(UiKit.SURFACE, 18, UiKit.LINE, 1, Vector4(14, 13, 14, 13))
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 9)
-	card.add_child(box)
-	box.add_child(UiKit.tracked("BẠN NHẬN ĐƯỢC", 7, UiKit.MUTED, 2))
-	box.add_child(UiKit.label("Một huy hiệu. Cả studio.", 17, UiKit.INK, true))
-	box.add_child(_benefit_row("✓", "Huy hiệu xác thực ngay", "Hiện trên hồ sơ, trang truyện và bình luận.", UiKit.OK))
-	box.add_child(_benefit_row("✎", "Mở toàn bộ Creator Studio", "Đăng truyện, đặt giá chương, bật chia sẻ dịch thuật.", UiKit.ACCENT))
-	box.add_child(_benefit_row("π", "88% doanh thu + Tip", "Nhận tiền trực tiếp, kể cả trong 45 ngày thử thách.", UiKit.GOLD))
-	return card
-
-
-func _benefit_row(glyph: String, title_text: String, body: String, tone: Color) -> Control:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	var square := UiKit.panel(_tone_soft(tone), 9, Color(0, 0, 0, 0), 0, Vector4(0, 0, 0, 0))
-	square.custom_minimum_size = Vector2(30, 30)
-	square.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	var mark := UiKit.label(glyph, 12, tone, true)
-	mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	mark.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	square.add_child(mark)
-	row.add_child(square)
-	var text := VBoxContainer.new()
-	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	text.add_theme_constant_override("separation", 1)
-	text.add_child(UiKit.label(title_text, 10, UiKit.INK))
-	text.add_child(UiKit.wrap(body, 8, UiKit.MUTED))
-	row.add_child(text)
-	return row
-
-
-func _join_steps() -> Control:
-	var steps := [
-		["Đăng ký & khóa 100 Pi", "Chuyển vào ví ký quỹ của ứng dụng."],
-		["Cấp huy hiệu tức thì", "Giao dịch xác nhận là studio mở ngay."],
-		["Thử thách 45 ngày", "Viết đều, nhận doanh thu và Tip bình thường."],
-		["Xét duyệt hoàn cọc", "Đủ 10 chương, đủ ngày, không vi phạm."],
-		["Rút cọc hoặc tái ký quỹ", "Giữ huy hiệu dù rút; để lại quỹ để tăng uy tín."]
-	]
-	var card := UiKit.panel(UiKit.PAPER_2, 18, UiKit.LINE, 1, Vector4(14, 13, 14, 13))
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 10)
-	card.add_child(box)
-	box.add_child(UiKit.tracked("NĂM BƯỚC", 7, UiKit.MUTED, 2))
-	box.add_child(UiKit.label("Từ ký quỹ đến hoàn cọc", 17, UiKit.INK, true))
-	for i in steps.size():
-		box.add_child(_join_step(i + 1, str(steps[i][0]), str(steps[i][1])))
-	return card
-
-
-func _join_step(index: int, title_text: String, body: String) -> Control:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	var num := UiKit.panel(UiKit.PINE, 999, Color(0, 0, 0, 0), 0, Vector4(0, 0, 0, 0))
-	num.custom_minimum_size = Vector2(24, 24)
-	num.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	var num_label := UiKit.label(str(index), 9, UiKit.GOLD_BRIGHT, true)
-	num_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	num_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	num.add_child(num_label)
-	row.add_child(num)
-	var text := VBoxContainer.new()
-	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	text.add_theme_constant_override("separation", 1)
-	text.add_child(UiKit.label(title_text, 10, UiKit.INK))
-	text.add_child(UiKit.wrap(body, 8, UiKit.MUTED))
-	row.add_child(text)
-	return row
-
-
-func _policy_card() -> Control:
-	var card := UiKit.panel(UiKit.SURFACE, 18, UiKit.LINE, 1, Vector4(14, 13, 14, 13))
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 9)
-	card.add_child(box)
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 8)
-	var title := UiKit.label("Khi vi phạm", 17, UiKit.INK, true)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(title)
-	head.add_child(UiKit.badge("CÔNG KHAI", UiKit.PINE, UiKit.GOLD_BRIGHT))
-	box.add_child(head)
-	box.add_child(_policy_row("!", "Vi phạm nhẹ", "Cảnh báo và lùi ngày hoàn cọc thêm 7–14 ngày: chậm cập nhật, sai nhãn ngôn ngữ, lỗi định dạng.", UiKit.WARN_INK, UiKit.WARN_BG))
-	box.add_child(_policy_row("×", "Vi phạm nghiêm trọng", "Thu hồi huy hiệu, khoá quyền đăng bài và tịch thu một phần hoặc toàn bộ 100 Pi: đạo văn, re-up, nội dung cấm.", UiKit.ACCENT, UiKit.ACCENT_SOFT))
-	box.add_child(UiKit.vline(1, UiKit.LINE))
-	box.add_child(UiKit.tracked("PHÂN BỔ TIỀN TỊCH THU", 7, UiKit.MUTED, 1))
-	var split := SplitBar.new()
-	split.custom_minimum_size = Vector2(0, 7)
-	split.setup([
-		{"weight": 50, "color": UiKit.ACCENT},
-		{"weight": 30, "color": UiKit.GOLD},
-		{"weight": 20, "color": UiKit.PINE_2}
-	])
-	box.add_child(split)
-	box.add_child(_alloc_row(UiKit.ACCENT, "Người tố cáo đúng", "50%"))
-	box.add_child(_alloc_row(UiKit.GOLD, "Tác giả gốc đã xác minh", "30%"))
-	box.add_child(_alloc_row(UiKit.PINE_2, "Quỹ vận hành & kiểm duyệt", "20%"))
-	box.add_child(UiKit.wrap("Nếu tác giả gốc chưa tham gia nền tảng, phần 30% được giữ chờ xác minh, không chuyển cho bên khác.", 8, UiKit.MUTED))
-	return card
-
-
-func _policy_row(glyph: String, title_text: String, body: String, fg: Color, bg: Color) -> Control:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 9)
-	var square := UiKit.panel(bg, 9, Color(0, 0, 0, 0), 0, Vector4(0, 0, 0, 0))
-	square.custom_minimum_size = Vector2(28, 28)
-	square.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	var mark := UiKit.label(glyph, 13, fg, true)
-	mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	mark.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	square.add_child(mark)
-	row.add_child(square)
-	var text := VBoxContainer.new()
-	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	text.add_theme_constant_override("separation", 1)
-	text.add_child(UiKit.label(title_text, 10, UiKit.INK))
-	text.add_child(UiKit.wrap(body, 8, UiKit.INK_2))
-	row.add_child(text)
-	return row
-
-
-func _alloc_row(color: Color, label_text: String, value: String) -> Control:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 7)
-	row.add_child(UiKit.dot(color, 7))
-	var label := UiKit.label(label_text, 9, UiKit.INK_2)
-	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(label)
-	row.add_child(UiKit.label(value, 9, color, true))
-	return row
-
-
-func _build_revoked() -> void:
-	var severe: Dictionary = app.store.author_last_severe()
-	var hero := UiKit.panel(UiKit.PINE, 22, Color(UiKit.ACCENT.r, UiKit.ACCENT.g, UiKit.ACCENT.b, 0.6), 1, Vector4(16, 15, 16, 15))
-	var glow := TextureRect.new()
-	glow.texture = UiKit.radial_glow(Color(0.65, 0.2, 0.16, 0.3))
-	glow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	glow.stretch_mode = TextureRect.STRETCH_SCALE
-	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hero.add_child(glow)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 10)
-	hero.add_child(box)
-	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 9)
-	var seal := UiKit.panel(UiKit.ACCENT, 999, Color(0, 0, 0, 0), 0, Vector4(0, 0, 0, 0))
-	seal.custom_minimum_size = Vector2(38, 38)
-	var mark := UiKit.label("!", 18, UiKit.CREAM, true)
-	mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	mark.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	seal.add_child(mark)
-	top.add_child(seal)
-	var text := VBoxContainer.new()
-	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	text.add_theme_constant_override("separation", 1)
-	text.add_child(UiKit.tracked("KÝ QUỸ TÁC GIẢ · TẠM KHOÁ", 7, UiKit.GOLD_BRIGHT, 2))
-	text.add_child(UiKit.label("Quyền đăng bài đã khoá", 18, UiKit.CREAM, true))
-	top.add_child(text)
-	box.add_child(top)
-	box.add_child(UiKit.wrap("%s. Huy hiệu tác giả đã bị thu hồi theo quy chế bản quyền." % str(severe.get("label", "Vi phạm nghiêm trọng")), 10, Color(0.96, 0.92, 0.85, 0.74)))
-	var stats := HBoxContainer.new()
-	stats.add_theme_constant_override("separation", 0)
-	stats.add_child(_dark_stat("CÒN TRONG QUỸ", "%s Pi" % MobileUi.pi_text(app.store.author_escrow())))
-	stats.add_child(_dark_rule())
-	stats.add_child(_dark_stat("ĐIỂM UY TÍN", str(app.store.author_reputation())))
-	stats.add_child(_dark_rule())
-	stats.add_child(_dark_stat("VI PHẠM", str(app.store.author_severe_count())))
-	box.add_child(stats)
-	col.add_child(hero)
-
-	var info := UiKit.panel(UiKit.SURFACE, 18, UiKit.LINE, 1, Vector4(14, 13, 14, 13))
-	var info_box := VBoxContainer.new()
-	info_box.add_theme_constant_override("separation", 9)
-	info.add_child(info_box)
-	info_box.add_child(UiKit.label("Điều gì đang xảy ra", 16, UiKit.INK, true))
-	info_box.add_child(_benefit_row("×", "Huy hiệu đã thu hồi", "Tên tác giả không còn dấu xác thực trên hồ sơ và trang truyện.", UiKit.ACCENT))
-	info_box.add_child(_benefit_row("✎", "Đăng bài bị khoá", "Không thể đăng truyện mới, chương mới hoặc mở dự án dịch thuật.", UiKit.ACCENT))
-	info_box.add_child(_benefit_row("π", "Cọc bị tịch thu một phần", "Số Pi còn lại được giữ để xử lý kháng nghị và khiếu nại của tác giả gốc.", UiKit.GOLD))
-	col.add_child(info)
-
-	var history: Array = app.store.author_program.get("slash_history", [])
-	if not history.is_empty():
-		var last: Dictionary = history[history.size() - 1]
-		var alloc := UiKit.panel(UiKit.PAPER_2, 18, UiKit.LINE, 1, Vector4(14, 13, 14, 13))
-		var alloc_box := VBoxContainer.new()
-		alloc_box.add_theme_constant_override("separation", 8)
-		alloc.add_child(alloc_box)
-		alloc_box.add_child(UiKit.tracked("PHÂN BỔ KHOẢN TỊCH THU", 7, UiKit.MUTED, 1))
-		alloc_box.add_child(UiKit.label("%s Pi đã được phân bổ" % MobileUi.pi_text(float(last.get("amount", 0.0))), 15, UiKit.INK, true))
-		alloc_box.add_child(_alloc_row(UiKit.ACCENT, "Thưởng người tố cáo đúng", "%s Pi" % MobileUi.pi_text(float(last.get("whistleblower", 0.0)))))
-		alloc_box.add_child(_alloc_row(UiKit.GOLD, "Tác giả gốc (giữ chờ nếu chưa xác minh)", "%s Pi" % MobileUi.pi_text(float(last.get("original", 0.0)))))
-		alloc_box.add_child(_alloc_row(UiKit.PINE_2, "Quỹ vận hành & kiểm duyệt", "%s Pi" % MobileUi.pi_text(float(last.get("platform", 0.0)))))
-		col.add_child(alloc)
-
-	var appeal := UiKit.button("Gửi kháng nghị", true, 11)
-	appeal.custom_minimum_size = Vector2(0, 40)
-	appeal.pressed.connect(_open_appeal)
-	col.add_child(appeal)
-	var rules := UiKit.ghost_button("Xem quy chế ký quỹ", 10)
-	rules.pressed.connect(open_author_policy)
-	col.add_child(rules)
-
-
-func _escrow_card() -> Control:
-	var status: String = app.store.author_status()
-	if status in ["withdrawn", "committed"]:
-		return _escrow_settled_card(status)
-	var escrow_amount: float = app.store.author_escrow()
-	var escrow_ready: bool = escrow_amount >= 100.0
-	var chapters: int = app.store.author_chapters_logged()
-	var days: int = app.store.author_days_logged()
-	var required_days: int = app.store.author_required_days()
-	var open: int = app.store.author_open_violations()
-	var eligible: bool = app.store.author_eligible()
-	var card := UiKit.panel(UiKit.PINE, 22, Color(UiKit.GOLD_BRIGHT.r, UiKit.GOLD_BRIGHT.g, UiKit.GOLD_BRIGHT.b, 0.34), 1, Vector4(16, 15, 16, 14))
-	var glow := TextureRect.new()
-	glow.texture = UiKit.radial_glow(Color(0.95, 0.75, 0.45, 0.24))
-	glow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	glow.stretch_mode = TextureRect.STRETCH_SCALE
-	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.add_child(glow)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 9)
-	card.add_child(box)
-	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 8)
-	top.add_child(UiKit.tracked("KÝ QUỸ TÁC GIẢ · ESCROW", 7, UiKit.GOLD_BRIGHT, 2))
-	var fill := Control.new()
-	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(fill)
-	var deposit_status := "Đang hoạt động" if escrow_ready else "Cần bổ sung ký quỹ"
-	top.add_child(UiKit.badge(deposit_status, UiKit.PINE if escrow_ready else UiKit.WARN_INK, UiKit.OK_SOFT if escrow_ready else UiKit.WARN_BG))
-	box.add_child(top)
-	box.add_child(UiKit.label("%s / 100 Pi ký quỹ" % MobileUi.pi_text(escrow_amount), 16, UiKit.CREAM, true))
-	box.add_child(UiKit.label("Bảo chứng trách nhiệm xuất bản · quyền đăng chương và mở khóa trả phí", 8, Color(0.96, 0.92, 0.85, 0.65)))
-	var metrics := HBoxContainer.new()
-	metrics.add_theme_constant_override("separation", 12)
-	metrics.add_child(_escrow_metric("%d/%d" % [chapters, 10], "CHƯƠNG", float(chapters) / 10.0, UiKit.GOLD_BRIGHT))
-	metrics.add_child(_escrow_metric("%d/%d" % [days, required_days], "NGÀY", float(days) / float(maxi(1, required_days)), UiKit.CREAM))
-	metrics.add_child(_escrow_metric(str(open), "VI PHẠM", 1.0 if open == 0 else 0.0, Color("#9ed3b8") if open == 0 else Color("#e79a8c")))
-	box.add_child(metrics)
-	box.add_child(UiKit.wrap(app.store.author_progress_text(), 8, Color(0.96, 0.91, 0.84, 0.52)))
-	box.add_child(UiKit.wrap(app.store.author_next_hint(), 9, Color(0.96, 0.92, 0.85, 0.8)))
-	if not escrow_ready:
-		var top_up := UiKit.cream_button("Bổ sung ký quỹ nhanh", 10)
-		top_up.custom_minimum_size = Vector2(0, 36)
-		top_up.pressed.connect(_open_deposit_topup)
-		box.add_child(top_up)
-	if eligible:
-		var withdraw := UiKit.cream_button("Rút lại 100 Pi ký quỹ", 11)
-		withdraw.custom_minimum_size = Vector2(0, 38)
-		withdraw.pressed.connect(open_withdraw)
-		box.add_child(withdraw)
-	else:
-		var locked := UiKit.cream_button("Rút lại 100 Pi ký quỹ", 11)
-		locked.disabled = true
-		locked.custom_minimum_size = Vector2(0, 38)
-		locked.add_theme_stylebox_override("disabled", UiKit.box(Color(1, 1, 1, 0.07), 10, Color(1, 1, 1, 0.12), 1, Vector4(16, 9, 16, 9)))
-		locked.add_theme_color_override("font_disabled_color", Color(0.96, 0.92, 0.85, 0.52))
-		box.add_child(locked)
-		var unlock := UiKit.label("Mở khoá khi đủ 10 chương · 45 ngày · 0 vi phạm", 7, Color(0.96, 0.92, 0.85, 0.4))
-		unlock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		box.add_child(unlock)
-	var link := HBoxContainer.new()
-	link.add_theme_constant_override("separation", 4)
-	link.add_child(UiKit.label("Chi tiết ký quỹ & quy chế vi phạm", 9, UiKit.GOLD_BRIGHT))
-	var lfill := Control.new()
-	lfill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	link.add_child(lfill)
-	link.add_child(UiKit.label("›", 13, UiKit.GOLD_BRIGHT))
-	MobileUi.ignore_mouse(link)
-	MobileUi.press(link, open_author_escrow)
-	box.add_child(link)
-	return card
-
-
-func _open_deposit_topup() -> void:
-	var current: float = app.store.author_escrow()
-	var needed := maxf(0.0, 100.0 - current)
-	var balance := float(app.store.tokens.get("PI", 0.0))
-	var sheet: Dictionary = app.open_sheet("Bổ sung ký quỹ", 420.0)
-	var body: VBoxContainer = sheet["box"]
-	var footer: VBoxContainer = sheet["footer"]
-	body.add_child(UiKit.wrap("Chuyển Pi khả dụng vào Escrow Pool để đạt ngưỡng 100 Pi. Ký quỹ bảo chứng trách nhiệm xuất bản; không phải phí nền tảng.", 9, UiKit.MUTED))
-	body.add_child(UiKit.label("Hiện có %s / 100 Pi · cần thêm %s Pi" % [MobileUi.pi_text(current), MobileUi.pi_text(needed)], 11, UiKit.INK, true))
-	body.add_child(UiKit.label("Ví Pi khả dụng: %s Pi" % MobileUi.pi_text(balance), 9, UiKit.MUTED))
-	var amount := SpinBox.new()
-	amount.min_value = 0.01
-	amount.max_value = minf(needed, balance)
-	amount.step = 0.01
-	amount.value = minf(needed, balance)
-	amount.custom_minimum_size = Vector2(0, 36)
-	amount.add_theme_font_override("font", UiKit.ui_font())
-	body.add_child(amount)
-	var confirm := UiKit.button("Xác nhận bổ sung ký quỹ", true, 10)
-	confirm.disabled = amount.max_value <= 0.0
-	confirm.pressed.connect(func() -> void:
-		var result: Dictionary = app.store.author_top_up_escrow(amount.value)
-		if not bool(result.get("ok", false)):
-			app.toast(str(result.get("message", "Không thể bổ sung ký quỹ.")))
-			return
-		app._close_sheets()
-		app.show_studio()
-		app.toast(str(result.get("message", "Đã cập nhật ký quỹ.")))
-	)
-	footer.add_child(confirm)
-
-
-func _escrow_metric(value: String, caption: String, ratio: float, tone: Color) -> Control:
-	var stack := VBoxContainer.new()
-	stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	stack.add_theme_constant_override("separation", 3)
-	stack.add_child(UiKit.label(value, 19, tone, true))
-	stack.add_child(UiKit.tracked(caption, 7, Color(0.96, 0.92, 0.85, 0.56), 1))
-	stack.add_child(UiKit.progress(clampf(ratio, 0.0, 1.0), 1.0, tone, 4))
-	return stack
-
-
-func _escrow_settled_card(status: String) -> Control:
-	var kept := status == "committed"
-	var card := UiKit.panel(UiKit.OK_SOFT, 18, Color(UiKit.OK.r, UiKit.OK.g, UiKit.OK.b, 0.34), 1, Vector4(15, 13, 15, 13))
+	col.add_child(_role_gate_card())
+	var escrow := UiKit.panel(UiKit.SURFACE, 16, Color(UiKit.GOLD.r, UiKit.GOLD.g, UiKit.GOLD.b, 0.42), 1, Vector4(13, 12, 13, 12))
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 7)
-	card.add_child(box)
-	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 9)
-	var seal := UiKit.panel(UiKit.OK, 999, Color(0, 0, 0, 0), 0, Vector4(0, 0, 0, 0))
-	seal.custom_minimum_size = Vector2(34, 34)
-	var mark := UiKit.label("✓", 14, UiKit.CREAM, true)
-	mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	mark.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	seal.add_child(mark)
-	top.add_child(seal)
-	var text := VBoxContainer.new()
-	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	text.add_theme_constant_override("separation", 1)
-	text.add_child(UiKit.tracked("KÝ QUỸ TÁC GIẢ", 7, UiKit.OK, 2))
-	text.add_child(UiKit.label("100 Pi đang duy trì quỹ" if kept else "Đã hoàn 100 Pi ký quỹ", 15, UiKit.INK, true))
-	top.add_child(text)
-	top.add_child(UiKit.badge("ƯU TIÊN" if kept else "ĐÃ HOÀN", UiKit.OK, UiKit.CREAM))
-	box.add_child(top)
-	box.add_child(UiKit.wrap("Huy hiệu Tác giả Xác thực vẫn còn. Điểm uy tín %d/100%s." % [app.store.author_reputation(), " · hồ sơ được ưu tiên đề xuất" if kept else ""], 9, UiKit.INK_2))
-	var link := UiKit.ghost_button("Chi tiết ký quỹ", 9)
-	link.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	link.pressed.connect(open_author_escrow)
-	box.add_child(link)
-	return card
+	escrow.add_child(box)
+	box.add_child(UiKit.tracked("KÝ QUỸ THEO TÁC PHẨM", 7, UiKit.GOLD, 2))
+	box.add_child(UiKit.label("1.000 INK · 90 ngày", 17, UiKit.INK, true))
+	box.add_child(UiKit.wrap("Mỗi tác phẩm đăng bán được ký quỹ 1.000 INK trong 90 ngày, hoàn lại khi tác phẩm đủ điều kiện.", 9, UiKit.INK_2))
+	var chips := HFlowContainer.new()
+	chips.add_theme_constant_override("h_separation", 6)
+	chips.add_theme_constant_override("v_separation", 6)
+	chips.add_child(UiKit.badge("Chương gốc: tác giả 90% · nền tảng 10%", UiKit.OK, UiKit.OK_SOFT))
+	chips.add_child(UiKit.badge("Bản dịch: tác giả chọn tỷ lệ tuyển dịch", UiKit.ACCENT, UiKit.ACCENT_SOFT))
+	box.add_child(chips)
+	col.add_child(escrow)
+	col.add_child(UiKit.wrap("Bản mô phỏng trên máy. INK là đơn vị duy nhất trong ứng dụng; Pi chỉ dùng ở cổng nạp, quy đổi và rút.", 8, UiKit.MUTED))
 
 
-func _escrow_link_row() -> Control:
-	var status: String = app.store.author_status()
-	if status in ["withdrawn", "committed"]:
-		var done := UiKit.panel(UiKit.OK_SOFT, 13, Color(0, 0, 0, 0), 0, Vector4(12, 9, 12, 9))
-		var done_row := HBoxContainer.new()
-		done_row.add_theme_constant_override("separation", 7)
-		done_row.add_child(UiKit.dot(UiKit.OK, 7))
-		done_row.add_child(UiKit.label("Ký quỹ đã hoàn tất · huy hiệu vẫn còn", 9, UiKit.OK))
-		done.add_child(done_row)
-		return done
-	var row := UiKit.panel(UiKit.SURFACE, 13, Color(UiKit.GOLD.r, UiKit.GOLD.g, UiKit.GOLD.b, 0.42), 1, Vector4(12, 9, 12, 9))
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 2)
-	row.add_child(box)
-	var line := HBoxContainer.new()
-	line.add_theme_constant_override("separation", 6)
-	line.add_child(UiKit.tracked("KÝ QUỸ BẢN QUYỀN", 7, UiKit.GOLD, 1))
-	var fill := Control.new()
-	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	line.add_child(fill)
-	line.add_child(UiKit.label("Xem quy chế ›", 8, UiKit.ACCENT))
-	box.add_child(line)
-	box.add_child(UiKit.label("%s Pi đang bảo chứng · %d vi phạm" % [MobileUi.pi_text(app.store.author_escrow()), app.store.author_open_violations()], 10, UiKit.INK))
-	MobileUi.ignore_mouse(row)
-	MobileUi.press(row, open_author_escrow)
-	return row
-
-
-func open_author_policy() -> void:
-	var sheet: Dictionary = app.open_sheet("Quy chế ký quỹ", 724.0)
-	var box: VBoxContainer = sheet["box"]
-	box.add_child(UiKit.wrap("Khoản ký quỹ 100 Pi bảo vệ người đọc và tác giả gốc. Quy chế áp dụng cho mọi tác giả, mọi ngôn ngữ, kể cả bản dịch.", 10, UiKit.INK_2))
-	box.add_child(_policy_card())
-	box.add_child(UiKit.tracked("QUY TRÌNH XÉT DUYỆT", 7, UiKit.MUTED, 1))
-	for i in 3:
-		var steps := ["Hồ sơ được đối chiếu chương, ngày hoạt động và khiếu nại.", "Nút hoàn cọc mở khi cả ba điều kiện đạt.", "Rút 100 Pi vẫn giữ huy hiệu; để lại quỹ tăng điểm uy tín."]
-		box.add_child(UiKit.wrap("• " + steps[i], 9, UiKit.INK_2))
-	var close := UiKit.button("Đã hiểu", true, 11)
-	close.pressed.connect(app._close_sheets)
-	_sheet_footer(sheet).add_child(close)
-
-
-func open_author_escrow() -> void:
-	var sheet: Dictionary = app.open_sheet("Ký quỹ tác giả", 762.0)
-	var box: VBoxContainer = sheet["box"]
-	box.add_child(_vault_card())
-	box.add_child(_criteria_card())
-	box.add_child(_violations_card())
-	box.add_child(_policy_card())
-	var footer := _sheet_footer(sheet)
-	if app.store.author_eligible():
-		var withdraw := UiKit.button("Rút lại 100 Pi ký quỹ", true, 11)
-		withdraw.custom_minimum_size = Vector2(0, 40)
-		withdraw.pressed.connect(open_withdraw)
-		footer.add_child(withdraw)
-	elif app.store.author_status() == "revoked":
-		var appeal := UiKit.button("Gửi kháng nghị", true, 11)
-		appeal.custom_minimum_size = Vector2(0, 40)
-		appeal.pressed.connect(_open_appeal)
-		footer.add_child(appeal)
-	elif app.store.author_status() in ["withdrawn", "committed"]:
-		var note := UiKit.label("Huy hiệu tác giả vẫn còn hiệu lực.", 9, UiKit.OK)
-		note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		footer.add_child(note)
-	else:
-		var locked := UiKit.button("Rút lại 100 Pi ký quỹ", false, 11)
-		locked.disabled = true
-		locked.custom_minimum_size = Vector2(0, 40)
-		footer.add_child(locked)
-		var unlock := UiKit.label("Chưa đủ điều kiện · %s" % app.store.author_next_hint(), 8, UiKit.MUTED)
-		unlock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		unlock.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		footer.add_child(unlock)
-
-
-func _vault_card() -> Control:
-	var status: String = app.store.author_status()
-	var label := "ĐANG KHÓA"
-	var tone := UiKit.GOLD_BRIGHT
-	if status == "withdrawn":
-		label = "ĐÃ HOÀN"
-		tone = UiKit.OK
-	elif status == "committed":
-		label = "ĐANG DUY TRÌ"
-		tone = UiKit.OK
-	elif status == "revoked":
-		label = "TẠM KHOÁ"
-		tone = Color("#e79a8c")
-	var card := UiKit.panel(UiKit.PINE, 20, Color(UiKit.GOLD_BRIGHT.r, UiKit.GOLD_BRIGHT.g, UiKit.GOLD_BRIGHT.b, 0.3), 1, Vector4(15, 14, 15, 14))
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 7)
-	card.add_child(box)
-	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 8)
-	top.add_child(UiKit.tracked("VÍ KÝ QUỸ · ESCROW POOL", 7, UiKit.GOLD_BRIGHT, 2))
-	var fill := Control.new()
-	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(fill)
-	top.add_child(UiKit.badge(label, UiKit.PINE, tone))
-	box.add_child(top)
-	var amount := HBoxContainer.new()
-	amount.add_theme_constant_override("separation", 6)
-	amount.add_child(UiKit.label(MobileUi.pi_text(app.store.author_escrow()), 34, UiKit.CREAM, true))
-	var unit := UiKit.label("Pi", 14, tone)
-	unit.size_flags_vertical = Control.SIZE_SHRINK_END
-	amount.add_child(unit)
-	box.add_child(amount)
-	box.add_child(UiKit.label("Escrow Pool · InkDAO", 8, Color(0.96, 0.92, 0.85, 0.55)))
-	box.add_child(UiKit.vline(1, Color(1, 1, 1, 0.12)))
-	var rows := [
-		["Khóa từ", _program_date()],
-		["Ví nhận hoàn", str(app.store.author_program.get("payout_wallet", "pi1havu…c4a2"))],
-		["Giao dịch", str(app.store.author_program.get("tx", "—"))],
-		["Điểm uy tín", "%d/100" % app.store.author_reputation()]
-	]
-	for pair in rows:
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 8)
-		var label_node := UiKit.label(str(pair[0]), 8, Color(0.96, 0.92, 0.85, 0.5))
-		label_node.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(label_node)
-		row.add_child(UiKit.label(str(pair[1]), 9, UiKit.CREAM))
-		box.add_child(row)
-	var pool := HBoxContainer.new()
-	pool.add_theme_constant_override("separation", 6)
-	pool.add_child(UiKit.label("Pool", 8, Color(0.96, 0.92, 0.85, 0.5)))
-	var address := UiKit.label(NetStore.ESCROW_POOL_ADDRESS.substr(0, 10) + "…" + NetStore.ESCROW_POOL_ADDRESS.substr(NetStore.ESCROW_POOL_ADDRESS.length() - 4, 4), 8, UiKit.GOLD_BRIGHT)
-	address.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pool.add_child(address)
-	var copy := UiKit.ghost_light("Sao chép", 8)
-	copy.custom_minimum_size = Vector2(0, 26)
-	copy.pressed.connect(func() -> void:
-		DisplayServer.clipboard_set(NetStore.ESCROW_POOL_ADDRESS)
-		app.toast("Đã sao chép địa chỉ ví ký quỹ")
-	)
-	pool.add_child(copy)
-	box.add_child(pool)
-	return card
-
-
-func _program_date() -> String:
-	var locked_at := int(app.store.author_program.get("locked_at", 0))
-	if locked_at <= 0:
-		return "—"
-	var d := Time.get_datetime_dict_from_unix_time(locked_at)
-	return "%02d/%02d/%04d" % [int(d.day), int(d.month), int(d.year)]
-
-
-func _criteria_card() -> Control:
-	var chapters: int = app.store.author_chapters_logged()
-	var days: int = app.store.author_days_logged()
-	var required_days: int = app.store.author_required_days()
-	var open: int = app.store.author_open_violations()
-	var disputes: int = app.store.author_open_disputes()
-	var card := UiKit.panel(UiKit.SURFACE, 16, UiKit.LINE, 1, Vector4(13, 12, 13, 12))
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 9)
-	card.add_child(box)
-	var head := HBoxContainer.new()
-	var title := UiKit.label("Điều kiện hoàn cọc", 15, UiKit.INK, true)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(title)
-	head.add_child(UiKit.badge("ĐÃ ĐẠT" if app.store.author_eligible() else "ĐANG XÉT", UiKit.OK if app.store.author_eligible() else UiKit.WARN_INK, UiKit.OK_SOFT if app.store.author_eligible() else UiKit.WARN_BG))
-	box.add_child(head)
-	box.add_child(_criterion_row("Chương đã đăng trong thời gian thử thách", "%d/10" % chapters, float(chapters) / 10.0, chapters >= 10))
-	box.add_child(_criterion_row("Thời gian hoạt động", "%d/%d ngày" % [days, required_days], float(days) / float(maxi(1, required_days)), days >= required_days))
-	box.add_child(_criterion_row("Vi phạm chưa khắc phục", "%d" % open, 1.0 if open == 0 else 0.0, open == 0))
-	box.add_child(_criterion_row("Khiếu nại bản quyền đang mở", "%d" % disputes, 1.0 if disputes == 0 else 0.0, disputes == 0))
-	box.add_child(UiKit.wrap("Vi phạm nhẹ đã khắc phục không chặn hoàn cọc, nhưng thời gian lùi 7–14 ngày vẫn được giữ.", 8, UiKit.MUTED))
-	return card
-
-
-func _criterion_row(title_text: String, value: String, ratio: float, met: bool) -> Control:
-	var stack := VBoxContainer.new()
-	stack.add_theme_constant_override("separation", 4)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 7)
-	var mark := UiKit.panel(UiKit.OK_SOFT if met else UiKit.PAPER_DEEP, 999, Color(0, 0, 0, 0), 0, Vector4(0, 0, 0, 0))
-	mark.custom_minimum_size = Vector2(18, 18)
-	mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var glyph := UiKit.label("✓" if met else "·", 8, UiKit.OK if met else UiKit.MUTED, true)
-	glyph.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	glyph.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	mark.add_child(glyph)
-	row.add_child(mark)
-	var label := UiKit.label(title_text, 9, UiKit.INK_2)
-	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	row.add_child(label)
-	row.add_child(UiKit.label(value, 9, UiKit.OK if met else UiKit.INK, true))
-	stack.add_child(row)
-	stack.add_child(_bar(clampf(ratio, 0.0, 1.0), 1.0, UiKit.OK if met else UiKit.GOLD, 4))
-	return stack
-
-
-func _violations_card() -> Control:
-	var violations: Array = app.store.author_program.get("violations", [])
+func _role_gate_card() -> Control:
 	var card := UiKit.panel(UiKit.SURFACE, 16, UiKit.LINE, 1, Vector4(13, 12, 13, 12))
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
 	card.add_child(box)
 	var head := HBoxContainer.new()
-	var title := UiKit.label("Lịch sử vi phạm", 15, UiKit.INK, true)
+	head.add_theme_constant_override("separation", 8)
+	var title := UiKit.label("Cần vai Tác giả để sáng tác", 14, UiKit.INK, true)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)
-	head.add_child(_count_chip(app.store.author_open_violations()))
+	head.add_child(UiKit.badge("SÁNG TÁC KHOÁ", UiKit.WARN_INK, UiKit.WARN_BG))
 	box.add_child(head)
-	if violations.is_empty():
-		var clean := UiKit.panel(UiKit.OK_SOFT, 10, Color(0, 0, 0, 0), 0, Vector4(10, 8, 10, 8))
-		var line := HBoxContainer.new()
-		line.add_theme_constant_override("separation", 7)
-		line.add_child(UiKit.dot(UiKit.OK, 7))
-		line.add_child(UiKit.label("Không có vi phạm. Hồ sơ đang sạch.", 9, UiKit.OK))
-		clean.add_child(line)
-		box.add_child(clean)
-	else:
-		for violation in violations:
-			box.add_child(_violation_row(violation))
-	return card
-
-
-func _violation_row(violation: Dictionary) -> Control:
-	var severe := str(violation.get("kind", "")) == "severe"
-	var resolved := str(violation.get("status", "open")) == "resolved"
-	var tone := UiKit.ACCENT if severe else UiKit.WARN_INK
-	var bg := UiKit.ACCENT_SOFT if severe else UiKit.WARN_BG
-	var stack := VBoxContainer.new()
-	stack.add_theme_constant_override("separation", 5)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 9)
-	var square := UiKit.panel(bg, 8, Color(0, 0, 0, 0), 0, Vector4(0, 0, 0, 0))
-	square.custom_minimum_size = Vector2(26, 26)
-	square.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	var mark := UiKit.label("×" if severe else "!", 11, tone, true)
-	mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	mark.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	square.add_child(mark)
-	row.add_child(square)
-	var text := VBoxContainer.new()
-	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	text.add_theme_constant_override("separation", 1)
-	text.add_child(UiKit.label(str(violation.get("label", "Vi phạm")), 9, UiKit.INK))
-	var meta := "%s · %s" % ["Nghiêm trọng" if severe else "Nhẹ", str(violation.get("at", ""))]
-	if severe:
-		meta += " · tịch thu %s Pi" % MobileUi.pi_text(float(violation.get("slash", 0.0)))
-	else:
-		meta += " · lùi %d ngày" % int(violation.get("days", 0))
-	meta += " · Đã khắc phục" if resolved else " · Đang mở"
-	var meta_label := UiKit.label(meta, 7, tone if not resolved else UiKit.MUTED)
-	meta_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	text.add_child(meta_label)
-	row.add_child(text)
-	stack.add_child(row)
-	if not severe and not resolved:
-		var fix := UiKit.ghost_button("Đánh dấu đã khắc phục", 8)
-		fix.size_flags_horizontal = Control.SIZE_SHRINK_END
-		var vid := str(violation.get("id", ""))
-		fix.pressed.connect(func() -> void:
-			app.store.author_resolve_violation(vid)
-			open_author_escrow()
-			app.toast("Đã ghi nhận khắc phục · thời gian lùi vẫn giữ")
-		)
-		stack.add_child(fix)
-	return stack
-
-
-func _step_track(current: int) -> Control:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 5)
-	for i in 3:
-		var seg := PanelContainer.new()
-		seg.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		seg.custom_minimum_size = Vector2(0, 4)
-		var color := UiKit.ACCENT if i < current else UiKit.LINE
-		seg.add_theme_stylebox_override("panel", UiKit.box(color, 2, Color(0, 0, 0, 0), 0, Vector4(0, 0, 0, 0)))
-		row.add_child(seg)
-	return row
-
-
-func open_author_join() -> void:
-	if app.store.author_badge_active():
-		open_author_escrow()
-		return
-	var sheet: Dictionary = app.open_sheet("Trở thành Tác giả", 762.0)
-	var box: VBoxContainer = sheet["box"]
-	box.add_theme_constant_override("separation", 12)
-	box.add_child(_step_track(1))
-	box.add_child(UiKit.tracked("BƯỚC 1/3 · CAM KẾT BẢN QUYỀN", 7, UiKit.ACCENT, 2))
-	box.add_child(UiKit.label("Viết trên giấy của mình.", 24, UiKit.INK, true))
-	box.add_child(UiKit.wrap("Đọc và xác nhận bốn cam kết dưới đây. Khoản 100 Pi là tiền cọc hoàn lại, không phải phí nền tảng.", 10, UiKit.INK_2))
-	var escrow := UiKit.panel(UiKit.PINE, 14, Color(UiKit.GOLD_BRIGHT.r, UiKit.GOLD_BRIGHT.g, UiKit.GOLD_BRIGHT.b, 0.28), 1, Vector4(13, 11, 13, 11))
-	var escrow_row := HBoxContainer.new()
-	escrow_row.add_theme_constant_override("separation", 8)
-	escrow.add_child(escrow_row)
-	var amount := VBoxContainer.new()
-	amount.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	amount.add_theme_constant_override("separation", 0)
-	amount.add_child(UiKit.tracked("KÝ QUỸ VÀO ESCROW POOL", 7, UiKit.GOLD_BRIGHT, 1))
-	amount.add_child(UiKit.label("100 Pi", 24, UiKit.CREAM, true))
-	amount.add_child(UiKit.label("Hoàn lại sau 45 ngày · 10 chương · 0 vi phạm", 8, Color(0.96, 0.92, 0.85, 0.6)))
-	escrow_row.add_child(amount)
-	var seal := UiKit.badge("π", UiKit.GOLD_BRIGHT, Color(1, 1, 1, 0.08))
-	seal.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	escrow_row.add_child(seal)
-	box.add_child(escrow)
-	var ui_state := {"checks": [false, false, false, false], "squares": [], "ticks": [], "next": null}
-	var refresh := func() -> void:
-		var checks: Array = ui_state["checks"]
-		var all := true
-		for i in checks.size():
-			var on := bool(checks[i])
-			var square: Panel = ui_state["squares"][i]
-			var tick: Label = ui_state["ticks"][i]
-			square.add_theme_stylebox_override("panel", UiKit.box(UiKit.ACCENT if on else Color(0, 0, 0, 0), 6, UiKit.ACCENT if on else UiKit.LINE_STRONG, 1, Vector4(0, 0, 0, 0)))
-			tick.visible = on
-			if not on:
-				all = false
-		var next_node: Button = ui_state["next"]
-		if next_node != null and is_instance_valid(next_node):
-			next_node.disabled = not all
-			next_node.text = "Đọc cam kết & tiếp tục" if all else "Đánh dấu đủ 4 cam kết"
-			next_node.add_theme_stylebox_override("normal", UiKit.box(UiKit.ACCENT if all else UiKit.PAPER_DEEP, 10, UiKit.ACCENT if all else UiKit.LINE_STRONG, 1, Vector4(16, 10, 16, 10)))
-			next_node.add_theme_color_override("font_color", Color("#fff8f2") if all else UiKit.MUTED)
-	var pledges := [
-		"Tôi là tác giả của nội dung mình đăng, hoặc có quyền chuyển ngữ hợp pháp.",
-		"Tôi không đăng lại, re-up hay dịch lậu truyện của người khác.",
-		"Tôi chấp nhận bị lùi hoàn cọc 7–14 ngày khi vi phạm nhẹ.",
-		"Tôi hiểu vi phạm nghiêm trọng có thể bị thu hồi huy hiệu và tịch thu cọc."
-	]
-	for i in pledges.size():
-		box.add_child(_pledge_row(str(pledges[i]), i, ui_state, refresh))
-	box.add_child(UiKit.wrap("Quy chế đầy đủ áp dụng cho truyện gốc và mọi bản dịch. Khiếu nại được xử lý trong 24 giờ.", 8, UiKit.MUTED))
-	var footer := _sheet_footer(sheet)
-	var next := UiKit.button("Đánh dấu đủ 4 cam kết", false, 11)
-	next.disabled = true
-	next.custom_minimum_size = Vector2(0, 42)
-	next.pressed.connect(open_author_escrow_confirm)
-	footer.add_child(next)
-	ui_state["next"] = next
-	refresh.call()
-
-
-func _pledge_row(text: String, index: int, ui_state: Dictionary, refresh: Callable) -> Control:
-	var row := UiKit.panel(UiKit.PAPER, 12, UiKit.LINE, 1, Vector4(10, 9, 10, 9))
-	var line := HBoxContainer.new()
-	line.add_theme_constant_override("separation", 9)
-	row.add_child(line)
-	var box := Panel.new()
-	box.custom_minimum_size = Vector2(20, 20)
-	box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	box.add_theme_stylebox_override("panel", UiKit.box(Color(0, 0, 0, 0), 6, UiKit.LINE_STRONG, 1, Vector4(0, 0, 0, 0)))
-	var tick := UiKit.label("✓", 11, UiKit.CREAM, true)
-	tick.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tick.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	tick.visible = false
-	box.add_child(tick)
-	line.add_child(box)
-	var label := UiKit.wrap(text, 10, UiKit.INK_2)
-	line.add_child(label)
-	ui_state["squares"].append(box)
-	ui_state["ticks"].append(tick)
-	MobileUi.ignore_mouse(row)
-	MobileUi.press(row, func() -> void:
-		var checks: Array = ui_state["checks"]
-		checks[index] = not bool(checks[index])
-		refresh.call()
+	box.add_child(UiKit.wrap("Vai hiện tại là %s. Huy hiệu Tác giả mở Creator Studio, đăng truyện, đặt giá và tuyển dịch giả. Không cần ký quỹ tài khoản; mỗi tác phẩm đăng bán ký quỹ 1.000 INK trong 90 ngày." % app.store.role_name(), 9, UiKit.INK_2))
+	var btn := UiKit.button("Kích hoạt huy hiệu Tác giả", true, 10)
+	btn.custom_minimum_size = Vector2(0, 36)
+	btn.pressed.connect(func() -> void:
+		app.apply_account_role("author")
+		app.show_studio()
 	)
-	return row
-
-
-func open_author_escrow_confirm() -> void:
-	var balance := float(app.store.tokens.get("PI", 0.0))
-	var sheet: Dictionary = app.open_sheet("Xác nhận ký quỹ", 720.0)
-	var box: VBoxContainer = sheet["box"]
-	box.add_theme_constant_override("separation", 11)
-	box.add_child(_step_track(2))
-	box.add_child(UiKit.tracked("BƯỚC 2/3 · GIAO DỊCH KÝ QUỸ", 7, UiKit.ACCENT, 2))
-	box.add_child(UiKit.label("Chuyển 100 Pi vào quỹ.", 23, UiKit.INK, true))
-	box.add_child(UiKit.wrap("Khoản này nằm trong hợp đồng ký quỹ, chỉ hoàn về ví của bạn khi đạt điều kiện.", 10, UiKit.INK_2))
-	var wallet := UiKit.panel(UiKit.SURFACE, 16, UiKit.LINE, 1, Vector4(13, 12, 13, 12))
-	var wallet_box := VBoxContainer.new()
-	wallet_box.add_theme_constant_override("separation", 9)
-	wallet.add_child(wallet_box)
-	wallet_box.add_child(UiKit.tracked("VÍ PI CỦA BẠN", 7, UiKit.MUTED, 1))
-	wallet_box.add_child(_money_line("Số dư hiện tại", "%s Pi" % MobileUi.pi_text(balance), UiKit.INK))
-	wallet_box.add_child(_money_line("Ký quỹ vào Escrow Pool", "−100 Pi", UiKit.ACCENT, true))
-	wallet_box.add_child(_money_line("Phí mạng (ước tính)", "0,01 Pi", UiKit.MUTED))
-	wallet_box.add_child(UiKit.vline(1, UiKit.LINE))
-	wallet_box.add_child(_money_line("Còn lại trong ví", "%s Pi" % MobileUi.pi_text(maxf(0.0, balance - 100.0)), UiKit.OK, true))
-	box.add_child(wallet)
-	var pool := UiKit.panel(UiKit.PAPER_2, 13, UiKit.LINE, 1, Vector4(12, 10, 12, 10))
-	var pool_box := VBoxContainer.new()
-	pool_box.add_theme_constant_override("separation", 3)
-	pool.add_child(pool_box)
-	pool_box.add_child(UiKit.tracked("VÍ KÝ QUỸ NHẬN TIỀN", 7, UiKit.MUTED, 1))
-	pool_box.add_child(UiKit.label("InkDAO Escrow Pool", 10, UiKit.INK))
-	var addr := UiKit.label(NetStore.ESCROW_POOL_ADDRESS.substr(0, 12) + "…" + NetStore.ESCROW_POOL_ADDRESS.substr(NetStore.ESCROW_POOL_ADDRESS.length() - 6, 6), 8, UiKit.MUTED)
-	addr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	pool_box.add_child(addr)
-	box.add_child(pool)
-	var note := UiKit.panel(UiKit.WARN_BG, 12, UiKit.WARN_LINE, 1, Vector4(11, 9, 11, 9))
-	note.add_child(UiKit.wrap("Giao dịch mô phỏng trên máy này. Không có Pi thật bị chuyển. Trong bản phát hành, giao dịch được ký bằng ví Pi của bạn.", 8, UiKit.WARN_INK))
-	box.add_child(note)
-	var footer := _sheet_footer(sheet)
-	var confirm := UiKit.button("Xác nhận & ký quỹ 100 Pi", true, 11)
-	confirm.custom_minimum_size = Vector2(0, 42)
-	confirm.pressed.connect(_confirm_escrow.bind(confirm))
-	footer.add_child(confirm)
-	var back := UiKit.ghost_button("‹ Quay lại cam kết", 9)
-	back.pressed.connect(open_author_join)
-	footer.add_child(back)
+	box.add_child(btn)
+	return card
 
 
 func _money_line(label_text: String, value: String, tone: Color, strong: bool = false) -> Control:
@@ -5110,271 +4321,6 @@ func _money_line(label_text: String, value: String, tone: Color, strong: bool = 
 	row.add_child(label)
 	row.add_child(UiKit.label(value, 11 if strong else 10, tone, strong))
 	return row
-
-
-func _confirm_escrow(button: Button) -> void:
-	button.disabled = true
-	button.text = "Đang chờ mạng xác nhận…"
-	await get_tree().create_timer(1.1).timeout
-	if not is_instance_valid(button):
-		return
-	var result: Dictionary = app.store.join_author_program()
-	if not bool(result.get("ok", false)):
-		button.disabled = false
-		button.text = "Xác nhận & ký quỹ 100 Pi"
-		app.toast(str(result.get("message", "Không thể ký quỹ.")))
-		return
-	app._close_sheets()
-	open_author_success()
-
-
-func open_author_success() -> void:
-	var sheet: Dictionary = app.open_sheet("Đã cấp huy hiệu", 762.0)
-	var box: VBoxContainer = sheet["box"]
-	box.add_theme_constant_override("separation", 12)
-	box.add_child(_step_track(3))
-	box.add_child(UiKit.tracked("BƯỚC 3/3 · ĐÃ CẤP QUYỀN", 7, UiKit.OK, 2))
-	var seal_wrap := CenterContainer.new()
-	var seal := Panel.new()
-	seal.custom_minimum_size = Vector2(94, 94)
-	var seal_style := UiKit.box(UiKit.PINE, 47, Color(UiKit.GOLD_BRIGHT.r, UiKit.GOLD_BRIGHT.g, UiKit.GOLD_BRIGHT.b, 0.7), 2, Vector4(0, 0, 0, 0))
-	seal_style.shadow_color = Color(0.1, 0.08, 0.05, 0.28)
-	seal_style.shadow_size = 16
-	seal_style.shadow_offset = Vector2(0, 7)
-	seal.add_theme_stylebox_override("panel", seal_style)
-	var mark := UiKit.label("✓", 40, UiKit.GOLD_BRIGHT, true)
-	mark.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	mark.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	seal.add_child(mark)
-	seal_wrap.add_child(seal)
-	box.add_child(seal_wrap)
-	var title := UiKit.label("Bạn là Tác giả Xác thực.", 23, UiKit.INK, true)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(title)
-	var badge_wrap := CenterContainer.new()
-	badge_wrap.add_child(MobileUi.verified_badge("VERIFIED AUTHOR · ĐÃ XÁC THỰC", 8))
-	box.add_child(badge_wrap)
-	box.add_child(UiKit.wrap("Huy hiệu có hiệu lực ngay và vẫn còn khi bạn hoàn cọc. Giao dịch đã được ghi nhận trên mạng Pi.", 9, UiKit.INK_2))
-	var tx := UiKit.label("TX  " + str(app.store.author_program.get("tx", "—")), 8, UiKit.MUTED)
-	tx.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(tx)
-	var probation := UiKit.panel(UiKit.PINE, 16, Color(UiKit.GOLD_BRIGHT.r, UiKit.GOLD_BRIGHT.g, UiKit.GOLD_BRIGHT.b, 0.24), 1, Vector4(13, 12, 13, 12))
-	var probation_box := VBoxContainer.new()
-	probation_box.add_theme_constant_override("separation", 6)
-	probation.add_child(probation_box)
-	probation_box.add_child(UiKit.tracked("GIAI ĐOẠN THỬ THÁCH BẮT ĐẦU", 7, UiKit.GOLD_BRIGHT, 1))
-	var stats := HBoxContainer.new()
-	stats.add_theme_constant_override("separation", 0)
-	stats.add_child(_dark_stat("THỜI GIAN", "45 ngày"))
-	stats.add_child(_dark_rule())
-	stats.add_child(_dark_stat("TỐI THIỂU", "10 chương"))
-	stats.add_child(_dark_rule())
-	stats.add_child(_dark_stat("VI PHẠM", "0"))
-	probation_box.add_child(stats)
-	probation_box.add_child(UiKit.label("Bạn vẫn nhận 88% doanh thu bán chương và Tip trong suốt thời gian này.", 8, Color(0.96, 0.92, 0.85, 0.65)))
-	box.add_child(probation)
-	var unlocked := UiKit.panel(UiKit.SURFACE, 16, UiKit.LINE, 1, Vector4(13, 12, 13, 12))
-	var unlocked_box := VBoxContainer.new()
-	unlocked_box.add_theme_constant_override("separation", 8)
-	unlocked.add_child(unlocked_box)
-	unlocked_box.add_child(UiKit.label("Đã mở khoá", 13, UiKit.INK, true))
-	unlocked_box.add_child(_benefit_row("✎", "Đăng truyện & chương mới", "Kèm nhãn ngôn ngữ, giá chương và lịch cập nhật.", UiKit.OK))
-	unlocked_box.add_child(_benefit_row("π", "Đặt giá chương & nhận Tip", "88% doanh thu về ví tác giả.", UiKit.OK))
-	unlocked_box.add_child(_benefit_row("文", "Bật chia sẻ dịch thuật", "Duyệt dịch giả và tỷ lệ chia cho từng dự án.", UiKit.OK))
-	box.add_child(unlocked)
-	var rules := UiKit.ghost_button("Xem quy chế ký quỹ", 9)
-	rules.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	rules.pressed.connect(open_author_policy)
-	box.add_child(rules)
-	var footer := _sheet_footer(sheet)
-	var go := UiKit.button("Mở Creator Studio", true, 12)
-	go.custom_minimum_size = Vector2(0, 42)
-	go.pressed.connect(func() -> void:
-		app._close_sheets()
-		app.studio_section = "dashboard"
-		app.show_studio()
-	)
-	footer.add_child(go)
-
-
-func open_withdraw() -> void:
-	if not app.store.author_eligible():
-		app.toast("Chưa đủ điều kiện hoàn cọc")
-		return
-	var sheet: Dictionary = app.open_sheet("Hoàn cọc tác giả", 742.0)
-	var box: VBoxContainer = sheet["box"]
-	box.add_theme_constant_override("separation", 12)
-	var badge_wrap := CenterContainer.new()
-	badge_wrap.add_child(MobileUi.verified_badge("HUY HIỆU ĐƯỢC GIỮ NGUYÊN", 8))
-	box.add_child(badge_wrap)
-	box.add_child(UiKit.label("Lấy lại 100 Pi.", 24, UiKit.INK, true))
-	box.add_child(UiKit.wrap("Bạn đã hoàn tất thử thách. Chọn rút cọc về ví hoặc để lại quỹ. Huy hiệu tác giả không bị ảnh hưởng.", 10, UiKit.INK_2))
-	var withdraw_card := UiKit.panel(UiKit.PINE, 16, Color(UiKit.GOLD_BRIGHT.r, UiKit.GOLD_BRIGHT.g, UiKit.GOLD_BRIGHT.b, 0.32), 1, Vector4(14, 13, 14, 13))
-	var withdraw_box := VBoxContainer.new()
-	withdraw_box.add_theme_constant_override("separation", 5)
-	withdraw_card.add_child(withdraw_box)
-	withdraw_box.add_child(UiKit.tracked("RÚT VỀ VÍ PI CÁ NHÂN", 7, UiKit.GOLD_BRIGHT, 1))
-	var amount_row := HBoxContainer.new()
-	amount_row.add_theme_constant_override("separation", 6)
-	amount_row.add_child(UiKit.label("100", 30, UiKit.CREAM, true))
-	var unit := UiKit.label("Pi", 13, UiKit.GOLD_BRIGHT)
-	unit.size_flags_vertical = Control.SIZE_SHRINK_END
-	amount_row.add_child(unit)
-	withdraw_box.add_child(amount_row)
-	withdraw_box.add_child(UiKit.label("Ví pi1havu…c4a2 · về trong 1–2 phút", 8, Color(0.96, 0.92, 0.85, 0.6)))
-	withdraw_box.add_child(UiKit.label("Điểm uy tín giữ nguyên %d/100." % app.store.author_reputation(), 8, Color(0.96, 0.92, 0.85, 0.6)))
-	box.add_child(withdraw_card)
-	var keep_card := UiKit.panel(UiKit.SURFACE, 16, Color(UiKit.OK.r, UiKit.OK.g, UiKit.OK.b, 0.34), 1, Vector4(14, 13, 14, 13))
-	var keep_box := VBoxContainer.new()
-	keep_box.add_theme_constant_override("separation", 5)
-	keep_card.add_child(keep_box)
-	keep_box.add_child(UiKit.tracked("HOẶC ĐỂ LẠI TRONG QUỸ", 7, UiKit.OK, 1))
-	keep_box.add_child(UiKit.label("+12 điểm uy tín", 18, UiKit.INK, true))
-	keep_box.add_child(UiKit.wrap("Hồ sơ được ưu tiên đề xuất, hiển thị nổi bật hơn trong khám phá và đề xuất truyện.", 9, UiKit.INK_2))
-	keep_box.add_child(UiKit.label("100 Pi vẫn thuộc về bạn và có thể rút sau.", 8, UiKit.MUTED))
-	box.add_child(keep_card)
-	var footer := _sheet_footer(sheet)
-	var withdraw := UiKit.button("Rút 100 Pi về ví", true, 11)
-	withdraw.custom_minimum_size = Vector2(0, 42)
-	withdraw.pressed.connect(_do_withdraw.bind(withdraw))
-	footer.add_child(withdraw)
-	var keep := UiKit.ghost_button("Để lại 100 Pi trong quỹ", 10)
-	keep.custom_minimum_size = Vector2(0, 34)
-	keep.pressed.connect(_do_keep.bind(keep))
-	footer.add_child(keep)
-
-
-func _do_withdraw(button: Button) -> void:
-	button.disabled = true
-	button.text = "Đang hoàn cọc…"
-	await get_tree().create_timer(0.9).timeout
-	if not is_instance_valid(button):
-		return
-	var result: Dictionary = app.store.author_withdraw()
-	if not bool(result.get("ok", false)):
-		button.disabled = false
-		button.text = "Rút 100 Pi về ví"
-		app.toast(str(result.get("message", "Không thể hoàn cọc.")))
-		return
-	app._close_sheets()
-	open_withdraw_success(result)
-
-
-func _do_keep(button: Button) -> void:
-	button.disabled = true
-	var result: Dictionary = app.store.author_keep_escrow()
-	if not bool(result.get("ok", false)):
-		button.disabled = false
-		app.toast(str(result.get("message", "Không thể tái ký quỹ.")))
-		return
-	app._close_sheets()
-	app.studio_section = "dashboard"
-	app.show_studio()
-	app.toast("Đã để lại 100 Pi · uy tín tăng lên %d" % int(result.get("reputation", 0)))
-
-
-func open_withdraw_success(result: Dictionary) -> void:
-	var amount := float(result.get("amount", 100.0))
-	var sheet: Dictionary = app.open_sheet("Hoàn cọc thành công", 700.0)
-	var box: VBoxContainer = sheet["box"]
-	box.add_theme_constant_override("separation", 11)
-	var seal_wrap := CenterContainer.new()
-	var seal := Panel.new()
-	seal.custom_minimum_size = Vector2(88, 88)
-	seal.add_theme_stylebox_override("panel", UiKit.box(UiKit.OK, 44, Color(0, 0, 0, 0), 0, Vector4(0, 0, 0, 0)))
-	var mark := UiKit.label("✓", 38, UiKit.CREAM, true)
-	mark.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	mark.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	seal.add_child(mark)
-	seal_wrap.add_child(seal)
-	box.add_child(seal_wrap)
-	var title := UiKit.label("Đã hoàn %s Pi." % MobileUi.pi_text(amount), 23, UiKit.INK, true)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(title)
-	box.add_child(UiKit.wrap("Huy hiệu Tác giả Xác thực vẫn còn trên hồ sơ và mọi truyện của bạn.", 10, UiKit.INK_2))
-	var wallet := UiKit.panel(UiKit.SURFACE, 16, UiKit.LINE, 1, Vector4(13, 12, 13, 12))
-	var wallet_box := VBoxContainer.new()
-	wallet_box.add_theme_constant_override("separation", 9)
-	wallet.add_child(wallet_box)
-	wallet_box.add_child(_money_line("Ví Pi của bạn", "%s Pi" % MobileUi.pi_text(float(app.store.tokens.get("PI", 0.0))), UiKit.OK, true))
-	wallet_box.add_child(_money_line("Điểm uy tín", "%d/100" % app.store.author_reputation(), UiKit.INK))
-	wallet_box.add_child(_money_line("Huy hiệu tác giả", "Đang hiệu lực", UiKit.OK))
-	box.add_child(wallet)
-	box.add_child(UiKit.wrap("Muốn tăng độ ưu tiên? Bạn có thể tái ký quỹ bất cứ lúc nào từ Creator Studio.", 8, UiKit.MUTED))
-	var footer := _sheet_footer(sheet)
-	var done := UiKit.button("Xong", true, 11)
-	done.custom_minimum_size = Vector2(0, 42)
-	done.pressed.connect(func() -> void:
-		app._close_sheets()
-		app.studio_section = "dashboard"
-		app.show_studio()
-	)
-	footer.add_child(done)
-
-
-func open_slash_result(result: Dictionary) -> void:
-	if not bool(result.get("ok", false)):
-		app.toast(str(result.get("message", "Không thể xử lý vi phạm.")))
-		return
-	var amount := float(result.get("amount", 0.0))
-	var sheet: Dictionary = app.open_sheet("Xử lý vi phạm nghiêm trọng", 730.0)
-	var box: VBoxContainer = sheet["box"]
-	box.add_theme_constant_override("separation", 11)
-	var hero := UiKit.panel(UiKit.PINE, 16, Color(UiKit.ACCENT.r, UiKit.ACCENT.g, UiKit.ACCENT.b, 0.6), 1, Vector4(14, 13, 14, 13))
-	var hero_box := VBoxContainer.new()
-	hero_box.add_theme_constant_override("separation", 6)
-	hero.add_child(hero_box)
-	hero_box.add_child(UiKit.tracked("QUYẾT ĐỊNH KIỂM DUYỆT", 7, Color("#e79a8c"), 2))
-	hero_box.add_child(UiKit.label("Đã tịch thu %s Pi." % MobileUi.pi_text(amount), 22, UiKit.CREAM, true))
-	hero_box.add_child(UiKit.wrap("Huy hiệu tác giả đã bị thu hồi và quyền đăng bài đã khoá. Số Pi còn lại %s được giữ để xử lý kháng nghị." % MobileUi.pi_text(float(result.get("remaining", 0.0))), 9, Color(0.96, 0.92, 0.85, 0.7)))
-	box.add_child(hero)
-	var alloc := UiKit.panel(UiKit.SURFACE, 16, UiKit.LINE, 1, Vector4(13, 12, 13, 12))
-	var alloc_box := VBoxContainer.new()
-	alloc_box.add_theme_constant_override("separation", 8)
-	alloc.add_child(alloc_box)
-	alloc_box.add_child(UiKit.tracked("PHÂN BỔ %s PI" % MobileUi.pi_text(amount).to_upper(), 7, UiKit.MUTED, 1))
-	alloc_box.add_child(_alloc_row(UiKit.ACCENT, "Người tố cáo đúng · 50%", "%s Pi" % MobileUi.pi_text(float(result.get("whistleblower", 0.0)))))
-	alloc_box.add_child(_alloc_row(UiKit.GOLD, "Tác giả gốc · 30%", "%s Pi" % MobileUi.pi_text(float(result.get("original", 0.0)))))
-	alloc_box.add_child(_alloc_row(UiKit.PINE_2, "Quỹ vận hành & kiểm duyệt · 20%", "%s Pi" % MobileUi.pi_text(float(result.get("platform", 0.0)))))
-	if bool(result.get("original_held", false)):
-		alloc_box.add_child(UiKit.wrap("Tác giả gốc chưa xác minh trên nền tảng: phần 30% được giữ chờ, không chuyển cho bên khác.", 8, UiKit.WARN_INK))
-	box.add_child(alloc)
-	box.add_child(UiKit.wrap("Đạo văn, re-up truyện của người khác và nội dung cấm đều bị xử lý theo cùng quy chế. Bạn có thể gửi kháng nghị trong 7 ngày.", 9, UiKit.MUTED))
-	var rules := UiKit.ghost_button("Xem quy chế ký quỹ", 9)
-	rules.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	rules.pressed.connect(open_author_policy)
-	box.add_child(rules)
-	var footer := _sheet_footer(sheet)
-	var done := UiKit.button("Đã hiểu", true, 11)
-	done.custom_minimum_size = Vector2(0, 42)
-	done.pressed.connect(func() -> void:
-		app._close_sheets()
-		app.studio_section = "dashboard"
-		app.show_studio()
-	)
-	footer.add_child(done)
-
-
-func _open_appeal() -> void:
-	var sheet: Dictionary = app.open_sheet("Kháng nghị quyết định", 640.0)
-	var box: VBoxContainer = sheet["box"]
-	box.add_child(UiKit.wrap("Bạn có 7 ngày để gửi bằng chứng. Trong thời gian xem xét, số Pi còn lại trong quỹ được giữ nguyên, huy hiệu tạm thu hồi.", 10, UiKit.INK_2))
-	box.add_child(_field_label("Nội dung kháng nghị"))
-	var body := _text_area("", 150, "Trình bày ngắn gọn và đính kèm đường dẫn bằng chứng nếu có…")
-	box.add_child(body)
-	box.add_child(UiKit.label("Hội đồng kiểm duyệt phản hồi trong 5 ngày làm việc.", 8, UiKit.MUTED))
-	var send := UiKit.button("Gửi kháng nghị", true, 11)
-	send.pressed.connect(func() -> void:
-		var text := body.text.strip_edges()
-		if text.length() < 20:
-			app.toast("Cần ít nhất 20 ký tự để gửi kháng nghị")
-			return
-		app._close_sheets()
-		app.toast("Đã gửi kháng nghị · hồ sơ đang được xem xét")
-	)
-	_sheet_footer(sheet).add_child(send)
 
 
 class TrendChart:
@@ -5542,3 +4488,5 @@ class PollOption:
 			draw_style_box(UiKit.box(Color(0, 0, 0, 0), radius, UiKit.ACCENT, 1, Vector4(0, 0, 0, 0)), Rect2(Vector2.ZERO, size))
 		else:
 			draw_style_box(UiKit.box(Color(0, 0, 0, 0), radius, UiKit.LINE, 1, Vector4(0, 0, 0, 0)), Rect2(Vector2.ZERO, size))
+
+

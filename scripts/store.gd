@@ -1,4 +1,4 @@
-class_name NetStore
+﻿class_name NetStore
 extends RefCounted
 
 const SAVE_PATH := "user://netchu_save.json"
@@ -11,10 +11,6 @@ const AUTHOR_PROFILES := {
 	"Đỗ Nam": {"handle": "@donam", "followers": 7300, "verified": false, "color": "#8a7a4a", "bio": "Quán trà cuối hẻm, mở lúc bốn giờ sáng."}
 }
 
-const ESCROW_AMOUNT := 100.0
-const PROBATION_DAYS := 45
-const PROBATION_CHAPTERS := 10
-const ESCROW_POOL_ADDRESS := "pi1q7x4m2f9k8v3s6d1a5c0e7h2l9n4r6t8y"
 const AUTHOR_BADGE_NAME := "Verified Author"
 const TRANSLATOR_DEMO_PATH := "res://content/translator_demo.json"
 const TRANSLATOR_REVIEW_TARGET := 10
@@ -67,7 +63,7 @@ var ledger: Array = []
 var settings := {"theme": "sepia", "size": 18, "spacing": 1.9}
 var comments: Dictionary = {}
 
-var tokens := {"READ": 0.0, "USDC": 0.0}
+var tokens := {"PI": 0.0}
 var streak := 0
 var last_read_day := ""
 var xp_pending := 0.0
@@ -75,7 +71,6 @@ var xp_lifetime := 0.0
 var xp_cycle_cap := 5000.0
 var saved: Dictionary = {}
 var offline: Dictionary = {}
-var passes: Array = []
 var read_log: Dictionary = {}
 var earn_today: Dictionary = {}
 var follows: Dictionary = {}
@@ -84,17 +79,18 @@ var edits: Dictionary = {}
 var extra_chapters: Array = []
 var creator: Dictionary = {}
 var creator_author := "Hạ Vũ"
+var platform_revenue_ink := 0.0
 var custom_stories: Array = []
 var author_program: Dictionary = {}
 var translator: Dictionary = {}
 var translator_demo: Dictionary = {}
+var current_role := "reader"
 
 
 func _init() -> void:
 	_load_content()
 	_seed_defaults()
 	_load_save()
-	_ensure_detail_nft_seed()
 	_ensure_native_reviewer_state()
 	_ensure_native_validation_reviewers()
 	_apply_edits()
@@ -141,7 +137,7 @@ func _continuation(story: Dictionary, number: int, title: String) -> Array:
 
 
 func _seed_defaults() -> void:
-	tokens = {"READ": 1240.0, "USDC": 18.50, "PI": 240.0}
+	tokens = {"PI": 240.0}
 	streak = 12
 	last_read_day = _today()
 	xp_pending = 4820.0
@@ -156,57 +152,9 @@ func _seed_defaults() -> void:
 		"s2": {"chapter": 3, "ratio": 0.61},
 		"s5": {"chapter": 1, "ratio": 0.16}
 	}
-	passes = [
-		{"id": "p1", "kind": "pass", "story_id": "s1", "name": "Hội viên Vàng", "tier": "GOLD", "serial": "#0042", "since": "12/09/2025", "expires": "12/12/2025", "color": "#3f5a52", "perks": ["Đọc sớm 3 ngày", "500 READ mỗi tháng", "Huy hiệu vàng ở bình luận"]},
-		{"id": "p2", "kind": "nft", "story_id": "s3", "name": "Người Dẫn Đường", "tier": "EDITION 1/500", "serial": "#0117", "since": "02/10/2025", "expires": "Không hết hạn", "color": "#4d6a7a", "perks": ["Bìa giới hạn", "Chương ngoại truyện", "1.000 XP sáng tác"]},
-		{"id": "p4", "kind": "nft", "story_id": "s1", "name": "Người Gác Hải Đăng", "tier": "EDITION 1/500", "serial": "#0088", "since": "21/11/2026", "expires": "Không hết hạn", "color": "#3f5a52", "perks": ["NFT phiên bản giới hạn", "Huy hiệu người bảo trợ"]},
-		{"id": "p3", "kind": "pass", "story_id": "s6", "name": "Hội viên Bạc", "tier": "SILVER", "serial": "#0311", "since": "20/11/2025", "expires": "20/12/2025", "color": "#5a3a6a", "perks": ["Đọc sớm 24 giờ", "Read-to-Earn x2 cuối tuần", "Huy hiệu bạc"]}
-	]
 	ledger = _sample_ledger()
-	_seed_author_program()
+	author_program = {"status": "inactive"}
 	_seed_translator()
-
-
-func _ensure_detail_nft_seed() -> void:
-	for pass_item in passes:
-		if str(pass_item.get("kind", "")) == "nft" and str(pass_item.get("story_id", "")) == "s1":
-			return
-	passes.push_front({
-		"id": "p4",
-		"kind": "nft",
-		"story_id": "s1",
-		"name": "Người Gác Hải Đăng",
-		"tier": "EDITION 1/500",
-		"serial": "#0088",
-		"since": "21/11/2026",
-		"expires": "Không hết hạn",
-		"color": "#3f5a52",
-		"perks": ["NFT phiên bản giới hạn", "Huy hiệu người bảo trợ"]
-	})
-
-
-func _seed_author_program() -> void:
-	var published := 0
-	for story in stories_by_author(creator_author):
-		published += chapters_of(str(story.get("id", ""))).size()
-	author_program = {
-		"status": "probation",
-		"escrow": ESCROW_AMOUNT,
-		"locked_at": int(Time.get_unix_time_from_system()) - 32 * 86400,
-		"chapters_baseline": maxi(0, published - 7),
-		"extension_days": 0,
-		"violations": [],
-		"reputation": 68,
-		"priority": false,
-		"withdrawn": false,
-		"kept": false,
-		"tx": "0x7c1e…9b02",
-		"payout_wallet": "pi1havu…c4a2",
-		"slash_history": [],
-		"whistleblower_pool": 0.0,
-		"original_author_pool": 0.0,
-		"platform_pool": 0.0
-	}
 
 
 func _load_translator_demo() -> void:
@@ -358,7 +306,7 @@ func _seed_translator() -> void:
 		"ledger": [
 			{"label": "Chia bản dịch EN · Bản Đồ Những Ngày Đã Mất", "amount": 42000, "at": "18/11 · 21:04"},
 			{"label": "Tip riêng cho dịch giả · Học Viện Bóng Đêm", "amount": 35000, "at": "17/11 · 20:18"},
-			{"label": "Story Pass bản dịch JA · Học Viện Bóng Đêm", "amount": 68000, "at": "16/11 · 09:30"},
+			{"label": "Doanh thu bản dịch JA · Học Viện Bóng Đêm", "amount": 68000, "at": "16/11 · 09:30"},
 			{"label": "Chia bản dịch EN · Mùa Hạ Không Có Mưa", "amount": 28000, "at": "15/11 · 22:41"}
 		],
 		"error_reports": [
@@ -371,11 +319,8 @@ func _seed_translator() -> void:
 
 func _sample_ledger() -> Array:
 	return [
-		{"label": "Chia doanh thu chương 4 · Người Giữ Đèn Biển", "amount": 42500, "at": "19/11 · 21:04"},
-		{"label": "Read-to-Earn 5 chương · Học Viện Bóng Đêm", "amount": 0, "read": 60, "at": "19/11 · 20:12"},
-		{"label": "Mua Story Pass · Bản Đồ Những Ngày Đã Mất", "amount": 0, "usdc": -4.90, "at": "18/11 · 09:30"},
-		{"label": "Mở khoá chương 4 · Người Giữ Đèn Biển", "amount": -2500, "at": "17/11 · 22:41"},
-		{"label": "Nạp tiền qua VNPay (mô phỏng)", "amount": 100000, "at": "15/11 · 08:20"}
+		{"label": "Chia doanh thu chương 4 · Người Giữ Đèn Biển", "amount": 9000, "unit": "INK", "at": "19/11 · 21:04"},
+		{"label": "Mở khoá chương 4 · Người Giữ Đèn Biển", "amount": -10000, "unit": "INK", "at": "17/11 · 22:41"}
 	]
 
 
@@ -447,21 +392,9 @@ func unlock(chapter: Dictionary) -> String:
 		"amount": -price,
 		"at": _now()
 	})
-	_credit_creator(story, price)
+	_credit_creator(story, price, 90.0)
 	_save()
 	return ""
-
-
-func topup(amount: int) -> void:
-	var fee := int(round(float(amount) * 0.0165))
-	wallet += amount - fee
-	ledger.push_front({
-		"label": "Nạp tiền qua VNPay (mô phỏng) · phí %s" % UiKit.money(fee),
-		"story": "",
-		"amount": amount - fee,
-		"at": _now()
-	})
-	_save()
 
 
 func progress_of(story_id: String) -> Dictionary:
@@ -502,14 +435,13 @@ func _save() -> void:
 		"settings": settings,
 		"ledger": ledger,
 		"comments": comments,
-		"tokens": tokens,
+		"tokens": {"PI": float(tokens.get("PI", 0.0))},
 		"streak": streak,
 		"last_read_day": last_read_day,
 		"xp_pending": xp_pending,
 		"xp_lifetime": xp_lifetime,
 		"saved": saved.keys(),
 		"offline": offline.keys(),
-		"passes": passes,
 		"read_log": read_log.keys(),
 		"earn_today": earn_today,
 		"follows": follows.keys(),
@@ -518,9 +450,11 @@ func _save() -> void:
 		"extra_chapters": extra_chapters,
 		"creator": creator,
 		"creator_author": creator_author,
+		"platform_revenue_ink": platform_revenue_ink,
 		"custom_stories": custom_stories,
-		"author_program": author_program,
-		"translator": translator
+		"author_program": {"status": str(author_program.get("status", "inactive"))},
+		"translator": translator,
+		"account_role": current_role
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
@@ -548,9 +482,7 @@ func _load_save() -> void:
 	var saved_comments: Dictionary = parsed.get("comments", {})
 	for key in saved_comments.keys():
 		comments[str(key)] = saved_comments[key]
-	var saved_tokens: Dictionary = parsed.get("tokens", {})
-	for key in saved_tokens.keys():
-		tokens[str(key)] = float(saved_tokens[key])
+	tokens = {"PI": float(parsed.get("tokens", {}).get("PI", tokens.get("PI", 0.0)))}
 	streak = int(parsed.get("streak", streak))
 	last_read_day = str(parsed.get("last_read_day", last_read_day))
 	xp_pending = float(parsed.get("xp_pending", xp_pending))
@@ -559,8 +491,6 @@ func _load_save() -> void:
 		saved[str(id)] = true
 	for id in parsed.get("offline", []):
 		offline[str(id)] = true
-	if parsed.has("passes"):
-		passes = parsed.get("passes", passes)
 	for id in parsed.get("read_log", []):
 		read_log[str(id)] = true
 	var saved_earn: Dictionary = parsed.get("earn_today", {})
@@ -577,12 +507,15 @@ func _load_save() -> void:
 	for key in saved_creator.keys():
 		creator[str(key)] = saved_creator[key]
 	creator_author = str(parsed.get("creator_author", creator_author))
+	platform_revenue_ink = float(parsed.get("platform_revenue_ink", platform_revenue_ink))
 	var saved_program: Dictionary = parsed.get("author_program", {})
-	for key in saved_program.keys():
-		author_program[str(key)] = saved_program[key]
+	author_program = {"status": str(saved_program.get("status", "inactive"))}
 	var saved_translator: Dictionary = parsed.get("translator", {})
 	for key in saved_translator.keys():
 		translator[str(key)] = saved_translator[key]
+	current_role = str(parsed.get("account_role", current_role))
+	if current_role != "reader" and current_role != "translator" and current_role != "author":
+		current_role = "reader"
 	for custom in parsed.get("custom_stories", []):
 		if typeof(custom) != TYPE_DICTIONARY:
 			continue
@@ -617,8 +550,6 @@ func _apply_edits() -> void:
 			story["free_count"] = int(data["free_chapters_count"])
 		if data.has("price"):
 			story["price"] = int(data["price"])
-		if data.has("pass_price"):
-			story["pass_price"] = float(data["pass_price"])
 		_sync_chapter_prices(story)
 
 
@@ -799,78 +730,6 @@ func offline_size_mb() -> String:
 	return "%.1f MB" % (float(offline.size()) * 0.18)
 
 
-func owns_pass(story_id: String) -> bool:
-	for pass_item in passes:
-		if str(pass_item.get("story_id", "")) == story_id:
-			return true
-	return false
-
-
-func pass_for(story_id: String) -> Dictionary:
-	for pass_item in passes:
-		if str(pass_item.get("story_id", "")) == story_id:
-			return pass_item
-	return {}
-
-
-func buy_pass(story: Dictionary) -> String:
-	var story_id := str(story.get("id", ""))
-	if owns_pass(story_id):
-		return "Bạn đã sở hữu Pass của truyện này."
-	var price := float(story.get("pass_price", 0.0))
-	if price <= 0.0:
-		return "Truyện này chưa mở bán Story Pass."
-	var balance := float(tokens.get("USDC", 0.0))
-	if balance < price:
-		return "Không đủ USDC. Cần thêm %.2f USDC." % (price - balance)
-	tokens["USDC"] = snappedf(balance - price, 0.01)
-	var serial := "#%04d" % (400 + randi() % 600)
-	passes.push_front({
-		"id": "p_%d" % Time.get_ticks_msec(),
-		"kind": "pass",
-		"story_id": story_id,
-		"name": "Hội viên Độc giả",
-		"tier": "PASS",
-		"serial": serial,
-		"since": _date_label(),
-		"expires": "Sau 30 ngày",
-		"color": str(story.get("c1", "#4b4a63")),
-		"perks": ["Đọc sớm chương mới", "Đọc lại miễn phí toàn bộ", "Huy hiệu độc giả trung thành"]
-	})
-	ledger.push_front({"label": "Mua Story Pass · %s" % str(story.get("title", "")), "amount": 0, "usdc": -price, "at": _now()})
-	_credit_creator(story, int(round(price * 26000.0)))
-	_save()
-	return ""
-
-
-func buy_nft(item: Dictionary) -> String:
-	var source := str(item.get("id", ""))
-	for pass_item in passes:
-		if str(pass_item.get("source", "")) == source and not source.is_empty():
-			return "Bạn đã sở hữu NFT này."
-	var price := float(item.get("price", 0.0))
-	var balance := float(tokens.get("USDC", 0.0))
-	if balance < price:
-		return "Không đủ USDC. Cần thêm %.2f USDC." % (price - balance)
-	tokens["USDC"] = snappedf(balance - price, 0.01)
-	passes.push_front({
-		"id": "nft_%d" % Time.get_ticks_msec(),
-		"kind": "nft",
-		"source": source,
-		"story_id": str(item.get("story_id", "")),
-		"name": str(item.get("name", "NFT")),
-		"tier": str(item.get("edition", "EDITION")),
-		"serial": "#%04d" % (randi() % 400 + 1),
-		"since": _date_label(),
-		"expires": "Không hết hạn",
-		"color": str(item.get("color", "#3f5a52")),
-		"perks": item.get("perks", [])
-	})
-	ledger.push_front({"label": "Mua NFT · %s" % str(item.get("name", "")), "amount": 0, "usdc": -price, "at": _now()})
-	_save()
-	return ""
-
-
 func earn_campaign(story: Dictionary) -> Dictionary:
 	var campaign: Variant = story.get("read_earn", {})
 	if typeof(campaign) != TYPE_DICTIONARY:
@@ -918,18 +777,17 @@ func claim_reward() -> Dictionary:
 	if xp_pending < 1.0:
 		return {"ok": false, "message": "Chưa có XP để chốt kỳ này."}
 	var claimed := xp_pending
-	var reward := snappedf(claimed / 100.0, 0.01)
-	var bonus := 25.0 if claimed >= xp_cycle_cap else 0.0
-	tokens["READ"] = float(tokens.get("READ", 0.0)) + reward + bonus
+	var bonus_xp := 250.0 if claimed >= xp_cycle_cap else 0.0
 	xp_pending = 0.0
+	xp_lifetime += claimed + bonus_xp
 	ledger.push_front({
-		"label": "Chốt chu kỳ XP · %s XP%s" % [UiKit.group_int(int(round(claimed))), " + thưởng chu kỳ" if bonus > 0.0 else ""],
+		"label": "Chốt chu kỳ đọc · %s XP%s" % [UiKit.group_int(int(round(claimed + bonus_xp))), " + thưởng chu kỳ" if bonus_xp > 0.0 else ""],
 		"amount": 0,
-		"read": reward + bonus,
+		"unit": "XP",
 		"at": _now()
 	})
 	_save()
-	return {"ok": true, "read": reward + bonus, "xp": claimed}
+	return {"ok": true, "xp": claimed + bonus_xp, "claimed": claimed}
 
 
 func read_today() -> bool:
@@ -943,16 +801,46 @@ func creator_stats(author: String) -> Dictionary:
 	return stats
 
 
-func _credit_creator(story: Dictionary, gross: int) -> void:
+func _credit_creator(story: Dictionary, gross: int, author_pct: float = 90.0) -> void:
 	if story.is_empty() or gross <= 0:
 		return
 	var author := str(story.get("author", ""))
 	var stats: Dictionary = creator.get(author, {"revenue": 0, "holding": 0, "xp": 0, "rank": "Mới"})
-	var share := int(round(float(gross) * 0.88))
+	var share := int(round(float(gross) * author_pct / 100.0))
 	stats["revenue"] = int(stats.get("revenue", 0)) + share
 	stats["holding"] = int(stats.get("holding", 0)) + share
 	stats["xp"] = int(stats.get("xp", 0)) + 12
 	creator[author] = stats
+	platform_revenue_ink = snappedf(platform_revenue_ink + float(gross) * 0.10, 0.01)
+
+
+func credit_chapter_revenue(story: Dictionary, author_ink: float, translator_name: String, translator_ink: float, platform_ink: float) -> void:
+	if story.is_empty():
+		return
+	var author := str(story.get("author", ""))
+	if author_ink > 0.0 and not author.is_empty():
+		var stats: Dictionary = creator.get(author, {"revenue": 0, "holding": 0, "xp": 0, "rank": "Mới"})
+		var gain := int(round(author_ink))
+		stats["revenue"] = int(stats.get("revenue", 0)) + gain
+		stats["holding"] = int(stats.get("holding", 0)) + gain
+		stats["xp"] = int(stats.get("xp", 0)) + 12
+		creator[author] = stats
+	if translator_ink > 0.0 and not translator_name.is_empty():
+		var earnings: Dictionary = translator.get("earnings", {"total": 0, "available": 0, "pending": 0, "month": 0})
+		var gain := int(round(translator_ink))
+		earnings["total"] = int(earnings.get("total", 0)) + gain
+		earnings["available"] = int(earnings.get("available", 0)) + gain
+		earnings["month"] = int(earnings.get("month", 0)) + gain
+		translator["earnings"] = earnings
+		var rows: Array = translator.get("ledger", [])
+		rows.push_front({
+			"label": "Chia doanh thu dịch · %s" % str(story.get("title", "Tác phẩm")),
+			"amount": gain,
+			"at": _date_label()
+		})
+		translator["ledger"] = rows
+	platform_revenue_ink = snappedf(platform_revenue_ink + maxf(0.0, platform_ink), 0.01)
+	_save()
 
 
 func request_payout(author: String) -> String:
@@ -962,361 +850,127 @@ func request_payout(author: String) -> String:
 		return "Chưa có số dư khả dụng để rút."
 	stats["holding"] = 0
 	creator[author] = stats
-	ledger.push_front({"label": "Rút tiền về VCB ••1234 · %s" % author, "amount": 0, "payout": holding, "at": _now()})
+	ledger.push_front({"label": "Rút INK về ví · %s" % author, "amount": 0, "unit": "INK", "payout": holding, "at": _now()})
 	_save()
 	return ""
 
 
 func author_status() -> String:
-	return str(author_program.get("status", "reader"))
+	if current_role != "author":
+		return "reader"
+	return "active"
 
 
 func author_badge_active() -> bool:
-	return author_status() in ["probation", "eligible", "withdrawn", "committed"]
+	return current_role == "author"
+
+
+func account_role() -> String:
+	return current_role
+
+
+func role_name() -> String:
+	match current_role:
+		"author":
+			return "Tác giả"
+		"translator":
+			return "Dịch giả"
+		_:
+			return "Độc giả"
+
+
+func role_badge_label() -> String:
+	match current_role:
+		"author":
+			return "TÁC GIẢ"
+		"translator":
+			return "DỊCH GIẢ"
+		_:
+			return "NGƯỜI ĐỌC"
+
+
+func role_unlocks(role: String = "") -> Array:
+	var key := role if not role.is_empty() else current_role
+	match key:
+		"author":
+			return ["Creator Studio, đăng truyện & đặt giá", "Doanh thu 90% mỗi chương", "Huy hiệu Tác giả trên hồ sơ"]
+		"translator":
+			return ["Nhận dự án dịch & nộp bản dịch", "Rút doanh thu bản dịch", "Huy hiệu Dịch giả trên hồ sơ"]
+		_:
+			return ["Đọc, lưu và bình luận truyện", "Kiểm duyệt & xét cấp uy tín", "Thẩm định ngôn ngữ bản địa"]
+
+
+func role_locks(role: String = "") -> Array:
+	var key := role if not role.is_empty() else current_role
+	match key:
+		"author":
+			return ["Trung tâm Dịch giả", "Kiểm duyệt & thẩm định chéo"]
+		"translator":
+			return ["Creator Studio", "Kiểm duyệt & thẩm định chéo"]
+		_:
+			return ["Creator Studio", "Trung tâm Dịch giả"]
+
+
+func role_allows(feature: String) -> bool:
+	match feature:
+		"moderate", "assess":
+			return current_role == "reader"
+		"translate":
+			return current_role == "translator"
+		"create", "publish":
+			return current_role == "author"
+		_:
+			return true
+
+
+func role_feature_line() -> String:
+	match current_role:
+		"author":
+			return "Huy hiệu Tác giả: mở Creator Studio, đăng truyện và ký quỹ 1.000 INK trong 90 ngày; khóa kiểm duyệt và thẩm định chéo."
+		"translator":
+			return "Huy hiệu Dịch giả: mở Trung tâm Dịch giả, nhận dự án và doanh thu khóa 90 ngày; khóa kiểm duyệt và thẩm định chéo."
+		_:
+			return "Độc giả thuần túy: mở kiểm duyệt viên, ví quản trị 20%/80% và bài thẩm định ngôn ngữ; chưa đăng truyện hay nhận dự án dịch."
+
+
+func set_account_role(role: String) -> Dictionary:
+	var target := role
+	if target != "reader" and target != "translator" and target != "author":
+		target = "reader"
+	var previous := current_role
+	current_role = target
+	if target == "author":
+		author_program = {"status": "active"}
+	if target == "translator":
+		var prof: Dictionary = translator.get("profile", {}).duplicate(true)
+		if str(prof.get("tier", "none")) == "none":
+			prof["tier"] = "verified"
+			prof["badge"] = "verified"
+			translator["profile"] = prof
+	_save()
+	return {
+		"ok": true,
+		"role": current_role,
+		"previous": previous,
+		"changed": previous != target,
+		"label": role_name(),
+		"badge": role_badge_label(),
+		"unlocks": role_unlocks(),
+		"locks": role_locks()
+	}
 
 
 func activate_story_author_badge() -> Dictionary:
 	if author_badge_active():
 		return {"ok": true, "already_active": true, "status": author_status()}
-	var published := 0
-	for story in stories_by_author(creator_author):
-		published += chapters_of(str(story.get("id", ""))).size()
-	author_program = {
-		"status": "probation",
-		"escrow": 0.0,
-		"locked_at": int(Time.get_unix_time_from_system()),
-		"chapters_baseline": published,
-		"extension_days": 0,
-		"violations": [],
-		"reputation": 40,
-		"priority": false,
-		"withdrawn": false,
-		"kept": false,
-		"tx": "0x%04x…%04x" % [randi() % 65536, randi() % 65536],
-		"payout_wallet": "pi1havu…c4a2",
-		"slash_history": [],
-		"whistleblower_pool": 0.0,
-		"original_author_pool": 0.0,
-		"platform_pool": 0.0
-	}
+	current_role = "author"
+	author_program = {"status": "active"}
 	_save()
 	return {"ok": true, "already_active": false, "status": author_status()}
 
 
 func author_can_publish() -> bool:
 	return author_badge_active()
-
-
-func author_chapters_logged() -> int:
-	var published := 0
-	for story in stories_by_author(creator_author):
-		published += chapters_of(str(story.get("id", ""))).size()
-	return maxi(0, published - int(author_program.get("chapters_baseline", published)))
-
-
-func author_days_logged() -> int:
-	var locked_at := int(author_program.get("locked_at", 0))
-	if locked_at <= 0:
-		return 0
-	return maxi(0, int((Time.get_unix_time_from_system() - locked_at) / 86400.0))
-
-
-func author_required_days() -> int:
-	return PROBATION_DAYS + int(author_program.get("extension_days", 0))
-
-
-func author_open_violations() -> int:
-	var count := 0
-	for violation in author_program.get("violations", []):
-		if str(violation.get("status", "open")) != "resolved":
-			count += 1
-	return count
-
-
-func author_severe_count() -> int:
-	var count := 0
-	for violation in author_program.get("violations", []):
-		if str(violation.get("kind", "")) == "severe":
-			count += 1
-	return count
-
-
-func author_open_disputes() -> int:
-	var count := 0
-	for violation in author_program.get("violations", []):
-		if str(violation.get("kind", "")) == "severe" and str(violation.get("status", "open")) != "resolved":
-			count += 1
-	return count
-
-
-func author_escrow() -> float:
-	return float(author_program.get("escrow", 0.0))
-
-
-func author_top_up_escrow(amount: float) -> Dictionary:
-	if author_status() not in ["probation", "eligible", "committed"]:
-		return {"ok": false, "message": "Tài khoản hiện không thể bổ sung ký quỹ."}
-	if amount <= 0.0:
-		return {"ok": false, "message": "Nhập số Pi lớn hơn 0."}
-	var missing := maxf(0.0, ESCROW_AMOUNT - author_escrow())
-	if missing <= 0.0:
-		return {"ok": false, "message": "Ký quỹ đã đủ mức chuẩn 100 Pi."}
-	if amount > missing + 0.000001:
-		return {"ok": false, "message": "Chỉ có thể bổ sung tối đa %s Pi để đạt mức chuẩn." % _pi_text(missing)}
-	var balance := float(tokens.get("PI", 0.0))
-	if amount > balance + 0.000001:
-		return {"ok": false, "message": "Số dư Pi khả dụng không đủ."}
-	tokens["PI"] = snappedf(balance - amount, 0.01)
-	author_program["escrow"] = snappedf(author_escrow() + amount, 0.01)
-	ledger.push_front({"label": "Bổ sung ký quỹ tác giả · %s Pi" % _pi_text(amount), "amount": 0, "at": _now()})
-	_save()
-	return {"ok": true, "message": "Đã bổ sung %s Pi vào ký quỹ." % _pi_text(amount), "escrow": author_escrow()}
-
-
-func author_reputation() -> int:
-	return int(author_program.get("reputation", 0))
-
-
-func author_eligible() -> bool:
-	if author_status() in ["reader", "revoked", "withdrawn"]:
-		return false
-	if author_escrow() <= 0.0:
-		return false
-	return author_chapters_logged() >= PROBATION_CHAPTERS \
-		and author_days_logged() >= author_required_days() \
-		and author_open_violations() == 0
-
-
-func author_progress_text() -> String:
-	return "Tiến độ hoàn 100 Pi ký quỹ: %d/%d chương • %d/%d ngày • %d vi phạm" % [
-		author_chapters_logged(), PROBATION_CHAPTERS,
-		author_days_logged(), author_required_days(),
-		author_open_violations()
-	]
-
-
-func author_next_hint() -> String:
-	var status := author_status()
-	if status == "revoked":
-		return "Quyền đăng bài đã khoá. Huy hiệu tác giả đã bị thu hồi."
-	if status == "withdrawn":
-		return "Bạn đã hoàn tất ký quỹ và vẫn giữ huy hiệu tác giả."
-	if status == "committed":
-		return "100 Pi đang duy trì trong quỹ để tăng điểm uy tín."
-	if author_eligible():
-		return "Đủ điều kiện hoàn cọc. Bạn có thể rút 100 Pi hoặc để lại quỹ."
-	var parts: Array = []
-	var chapters_left := maxi(0, PROBATION_CHAPTERS - author_chapters_logged())
-	var days_left := maxi(0, author_required_days() - author_days_logged())
-	var open := author_open_violations()
-	if chapters_left > 0:
-		parts.append("%d chương" % chapters_left)
-	if days_left > 0:
-		parts.append("%d ngày" % days_left)
-	if open > 0:
-		parts.append("%d vi phạm chưa khắc phục" % open)
-	if parts.is_empty():
-		return "Đang hoàn tất bước xét duyệt cuối."
-	var joined := ""
-	for i in parts.size():
-		if i > 0:
-			joined += " và " if i == parts.size() - 1 else ", "
-		joined += str(parts[i])
-	return "Còn " + joined + " để mở khoá hoàn cọc."
-
-
-func author_last_severe() -> Dictionary:
-	var violations: Array = author_program.get("violations", [])
-	for i in range(violations.size() - 1, -1, -1):
-		if str(violations[i].get("kind", "")) == "severe":
-			return violations[i]
-	return {}
-
-
-func join_author_program() -> Dictionary:
-	if author_badge_active():
-		return {"ok": false, "message": "Bạn đã là tác giả xác thực."}
-	var balance := float(tokens.get("PI", 0.0))
-	if balance < ESCROW_AMOUNT:
-		return {"ok": false, "message": "Ví Pi cần tối thiểu 100 Pi để ký quỹ."}
-	var published := 0
-	for story in stories_by_author(creator_author):
-		published += chapters_of(str(story.get("id", ""))).size()
-	tokens["PI"] = balance - ESCROW_AMOUNT
-	var tx := "0x%04x…%04x" % [randi() % 65536, randi() % 65536]
-	author_program = {
-		"status": "probation",
-		"escrow": ESCROW_AMOUNT,
-		"locked_at": int(Time.get_unix_time_from_system()),
-		"chapters_baseline": published,
-		"extension_days": 0,
-		"violations": [],
-		"reputation": 40,
-		"priority": false,
-		"withdrawn": false,
-		"kept": false,
-		"tx": tx,
-		"payout_wallet": "pi1havu…c4a2",
-		"slash_history": [],
-		"whistleblower_pool": 0.0,
-		"original_author_pool": 0.0,
-		"platform_pool": 0.0
-	}
-	ledger.push_front({"label": "Ký quỹ tác giả · 100 Pi vào Escrow Pool", "amount": 0, "at": _now()})
-	_save()
-	return {"ok": true, "tx": tx}
-
-
-func author_light_violation(label: String, days: int = 7) -> Dictionary:
-	if not author_badge_active():
-		return {"ok": false, "message": "Tài khoản chưa có huy hiệu tác giả."}
-	var violation := {
-		"id": "v%d" % int(Time.get_unix_time_from_system()),
-		"kind": "light",
-		"label": label,
-		"days": days,
-		"status": "open",
-		"at": _now()
-	}
-	var violations: Array = author_program.get("violations", [])
-	violations.append(violation)
-	author_program["violations"] = violations
-	author_program["extension_days"] = int(author_program.get("extension_days", 0)) + days
-	ledger.push_front({"label": "Cảnh báo vi phạm nhẹ · lùi hoàn cọc %d ngày" % days, "amount": 0, "at": _now()})
-	_save()
-	return {"ok": true, "violation": violation}
-
-
-func author_resolve_violation(violation_id: String) -> void:
-	var violations: Array = author_program.get("violations", [])
-	for violation in violations:
-		if str(violation.get("id", "")) == violation_id:
-			violation["status"] = "resolved"
-			violation["resolved_at"] = _now()
-	author_program["violations"] = violations
-	_save()
-
-
-func author_severe_violation(label: String, percent: float = 50.0, original_verified: bool = false) -> Dictionary:
-	if not author_badge_active() and author_status() != "revoked":
-		return {"ok": false, "message": "Tài khoản chưa có huy hiệu tác giả."}
-	var escrow := author_escrow()
-	if escrow <= 0.0:
-		return {"ok": false, "message": "Quỹ ký quỹ đã hết, không còn khoản để tịch thu."}
-	var ratio := clampf(percent, 0.0, 100.0) / 100.0
-	var amount := snappedf(escrow * ratio, 0.01)
-	var remaining := snappedf(escrow - amount, 0.01)
-	var whistleblower := snappedf(amount * 0.5, 0.01)
-	var original := snappedf(amount * 0.3, 0.01)
-	var platform := snappedf(amount - whistleblower - original, 0.01)
-	author_program["escrow"] = remaining
-	author_program["status"] = "revoked"
-	author_program["priority"] = false
-	author_program["reputation"] = maxi(0, int(author_program.get("reputation", 0)) - 25)
-	author_program["whistleblower_pool"] = snappedf(float(author_program.get("whistleblower_pool", 0.0)) + whistleblower, 0.01)
-	author_program["original_author_pool"] = snappedf(float(author_program.get("original_author_pool", 0.0)) + original, 0.01)
-	author_program["platform_pool"] = snappedf(float(author_program.get("platform_pool", 0.0)) + platform, 0.01)
-	var violation := {
-		"id": "s%d" % int(Time.get_unix_time_from_system()),
-		"kind": "severe",
-		"label": label,
-		"percent": percent,
-		"slash": amount,
-		"status": "open",
-		"at": _now(),
-		"original_verified": original_verified
-	}
-	var violations: Array = author_program.get("violations", [])
-	violations.append(violation)
-	author_program["violations"] = violations
-	var history: Array = author_program.get("slash_history", [])
-	history.append({"label": label, "amount": amount, "whistleblower": whistleblower, "original": original, "platform": platform, "at": _now()})
-	author_program["slash_history"] = history
-	ledger.push_front({"label": "Tịch thu ký quỹ · %s · %s Pi" % [label, _pi_text(amount)], "amount": 0, "at": _now()})
-	_save()
-	return {
-		"ok": true,
-		"amount": amount,
-		"remaining": remaining,
-		"whistleblower": whistleblower,
-		"original": original,
-		"platform": platform,
-		"original_held": not original_verified,
-		"violation": violation
-	}
-
-
-func author_withdraw() -> Dictionary:
-	if not author_eligible():
-		return {"ok": false, "message": "Chưa đủ điều kiện hoàn cọc."}
-	var amount := author_escrow()
-	tokens["PI"] = snappedf(float(tokens.get("PI", 0.0)) + amount, 0.01)
-	author_program["escrow"] = 0.0
-	author_program["status"] = "withdrawn"
-	author_program["withdrawn"] = true
-	author_program["withdrawn_at"] = _now()
-	ledger.push_front({"label": "Hoàn ký quỹ tác giả · %s Pi về ví Pi" % _pi_text(amount), "amount": 0, "at": _now()})
-	_save()
-	return {"ok": true, "amount": amount}
-
-
-func author_keep_escrow() -> Dictionary:
-	if not author_eligible():
-		return {"ok": false, "message": "Chưa đủ điều kiện xét duyệt."}
-	if author_status() == "committed":
-		return {"ok": false, "message": "100 Pi đang được duy trì trong quỹ rồi."}
-	author_program["status"] = "committed"
-	author_program["kept"] = true
-	author_program["priority"] = true
-	author_program["reputation"] = int(author_program.get("reputation", 0)) + 12
-	ledger.push_front({"label": "Tái ký quỹ 100 Pi · tăng điểm uy tín", "amount": 0, "at": _now()})
-	_save()
-	return {"ok": true, "reputation": int(author_program.get("reputation", 0))}
-
-
-func author_simulate_eligible() -> void:
-	if not author_badge_active():
-		return
-	var published := 0
-	for story in stories_by_author(creator_author):
-		published += chapters_of(str(story.get("id", ""))).size()
-	author_program["chapters_baseline"] = maxi(0, published - PROBATION_CHAPTERS)
-	author_program["locked_at"] = int(Time.get_unix_time_from_system()) - (author_required_days() + 1) * 86400
-	var violations: Array = author_program.get("violations", [])
-	for violation in violations:
-		violation["status"] = "resolved"
-	author_program["violations"] = violations
-	_save()
-
-
-func author_reset_demo() -> void:
-	var escrow := author_escrow()
-	tokens["PI"] = snappedf(float(tokens.get("PI", 0.0)) + escrow, 0.01)
-	author_program = {
-		"status": "reader",
-		"escrow": 0.0,
-		"locked_at": 0,
-		"chapters_baseline": 0,
-		"extension_days": 0,
-		"violations": [],
-		"reputation": 0,
-		"priority": false,
-		"withdrawn": false,
-		"kept": false,
-		"tx": "",
-		"payout_wallet": "pi1havu…c4a2",
-		"slash_history": [],
-		"whistleblower_pool": 0.0,
-		"original_author_pool": 0.0,
-		"platform_pool": 0.0
-	}
-	_save()
-
-
-func author_restore_seed() -> void:
-	_seed_author_program()
-	tokens["PI"] = 240.0
-	_save()
 
 
 func _ensure_native_reviewer_state() -> void:
@@ -1392,6 +1046,8 @@ func translator_reset_demo() -> void:
 
 
 func translator_tier() -> String:
+	if current_role != "translator":
+		return "none"
 	return str(translator_profile().get("tier", "none"))
 
 
@@ -2326,12 +1982,6 @@ func translator_withdraw_earnings() -> Dictionary:
 	return {"ok": true, "amount": amount}
 
 
-func _pi_text(value: float) -> String:
-	if absf(value - roundf(value)) < 0.001:
-		return str(int(roundf(value)))
-	return ("%.2f" % value).replace(".", ",")
-
-
 func update_story(story_id: String, data: Dictionary) -> void:
 	var story := story_by_id(story_id)
 	if story.is_empty():
@@ -2345,19 +1995,16 @@ func update_story(story_id: String, data: Dictionary) -> void:
 		story["free_count"] = int(data["free_chapters_count"])
 	if data.has("price"):
 		story["price"] = int(data["price"])
-	if data.has("pass_price"):
-		story["pass_price"] = float(data["pass_price"])
 	edits[story_id] = {}
 	for key in ["title", "synopsis", "status", "genre", "primary_genre", "tags", "secondary_genres", "source_language", "author_pen_name", "cover_url", "cover_preset_id", "default_chapter_price_leaf", "free_chapters_count", "open_for_translation", "translation_target_language", "author_pct", "translator_pct", "platform_pct", "rights_confirmed"]:
 		if story.has(key):
 			edits[story_id][key] = story[key]
 	edits[story_id]["price"] = int(story.get("price", 0))
-	edits[story_id]["pass_price"] = float(story.get("pass_price", 0.0))
 	_sync_chapter_prices(story)
 	_save()
 
 
-func add_story(author: String, title: String, synopsis: String, genre: String, price: int, pass_price: float, first_chapter: String) -> Dictionary:
+func add_story(author: String, title: String, synopsis: String, genre: String, price: int, first_chapter: String) -> Dictionary:
 	var number := stories.size() + 1
 	var story_id := "c%d" % number
 	while not story_by_id(story_id).is_empty():
@@ -2389,7 +2036,6 @@ func add_story(author: String, title: String, synopsis: String, genre: String, p
 		"rating": 5.0,
 		"free_count": 1,
 		"price": price,
-		"pass_price": pass_price,
 		"read_earn": {"rate": 8, "cap": 40},
 		"updated": "vừa xong",
 		"hero": "Nhân vật",
@@ -2440,11 +2086,10 @@ func create_author_story(author: String, payload: Dictionary, publish_now: bool)
 		"free_chapters_count": int(payload.get("free_chapters_count", 3)),
 		"price": 0,
 		"default_chapter_price_leaf": float(payload.get("default_chapter_price_leaf", 8.0)),
-		"pass_price": 0.0,
 		"open_for_translation": bool(payload.get("open_for_translation", false)),
 		"translation_target_language": str(payload.get("translation_target_language", "en")),
-		"author_pct": float(payload.get("author_pct", 30.0)),
-		"translator_pct": float(payload.get("translator_pct", 60.0)),
+		"author_pct": float(payload.get("author_pct", 60.0)),
+		"translator_pct": float(payload.get("translator_pct", 30.0)),
 		"platform_pct": float(payload.get("platform_pct", 10.0)),
 		"rights_confirmed": bool(payload.get("rights_confirmed", false)),
 		"read_earn": {"rate": 8, "cap": 40},
@@ -2533,14 +2178,13 @@ func reset_all() -> void:
 	comments.clear()
 	ledger.clear()
 	settings = {"theme": "sepia", "size": 18, "spacing": 1.9}
-	tokens = {"READ": 0.0, "USDC": 0.0}
+	tokens = {"PI": 240.0}
 	streak = 0
 	last_read_day = ""
 	xp_pending = 0.0
 	xp_lifetime = 0.0
 	saved.clear()
 	offline.clear()
-	passes.clear()
 	read_log.clear()
 	earn_today.clear()
 	follows.clear()

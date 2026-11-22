@@ -59,22 +59,32 @@ static func avatar(name: String, color: Color, diameter: int = 38, font_size: in
 	return p
 
 
-static func verified_badge(text: String = "TÁC GIẢ XÁC THỰC", size: int = 7) -> Control:
-	var badge := UiKit.panel(UiKit.PINE, 999, Color(UiKit.GOLD_BRIGHT.r, UiKit.GOLD_BRIGHT.g, UiKit.GOLD_BRIGHT.b, 0.55), 1, Vector4(7, 3, 8, 3))
+static func verified_badge(text: String = "TÁC GIẢ XÁC THỰC", size: int = 7, fg: Color = UiKit.GOLD_BRIGHT, bg: Color = UiKit.PINE) -> Control:
+	var badge := UiKit.panel(bg, 999, Color(fg.r, fg.g, fg.b, 0.55), 1, Vector4(7, 3, 8, 3))
 	badge.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 4)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var mark := UiKit.label("✓", size + 1, UiKit.GOLD_BRIGHT, true)
+	var mark := UiKit.label("✓", size + 1, fg, true)
 	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(mark)
-	var label := UiKit.tracked(text, size, UiKit.GOLD_BRIGHT, 1)
+	var label := UiKit.tracked(text, size, fg, 1)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(label)
 	badge.add_child(row)
 	return badge
+
+
+static func role_badge(role: String, size: int = 7) -> Control:
+	match role:
+		"author":
+			return verified_badge("TÁC GIẢ", size, UiKit.GOLD_BRIGHT, UiKit.PINE)
+		"translator":
+			return verified_badge("DỊCH GIẢ", size, UiKit.CREAM, UiKit.ACCENT_DARK)
+		_:
+			return UiKit.badge("NGƯỜI ĐỌC", UiKit.MUTED, UiKit.PAPER_DEEP)
 
 
 static func pi_text(value: float) -> String:

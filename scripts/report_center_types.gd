@@ -1,9 +1,8 @@
 class_name ReportCenterTypes
 extends RefCounted
 
-# ---------------------------------------------------------------- tỷ giá & cọc
+# ---------------------------------------------------------------- cọc & mốc
 
-const INK_PER_PI := 100.0
 const STORY_DEPOSIT_INK := 1000.0
 const STORY_DEPOSIT_DAYS := 90
 const REPORT_DEPOSIT_INK := 20.0
@@ -77,14 +76,6 @@ const APPEAL_NOT_FILED := "not_filed"
 
 const ROUTE_TIER23 := "tier23"
 const ROUTE_TIER1_HALF := "tier1_half"
-
-
-static func pi(ink_amount: float) -> float:
-	return ink_amount / INK_PER_PI
-
-
-static func pi_text(ink_amount: float) -> String:
-	return "≈ %.2f Pi · 100 INK = 1 Pi" % pi(ink_amount)
 
 
 static func weight_permille(tier: int) -> int:

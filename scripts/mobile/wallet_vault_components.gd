@@ -25,7 +25,7 @@ static func hero_card(app: Control) -> Control:
 
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 6)
-	top.add_child(UiKit.tracked("TỔNG TÀI SẢN · 100 INK = 1 PI", 8, UiKit.GOLD_BRIGHT, 2))
+	top.add_child(UiKit.tracked("TỔNG TÀI SẢN · INK", 8, UiKit.GOLD_BRIGHT, 2))
 	var top_gap := Control.new()
 	top_gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(top_gap)
@@ -40,36 +40,35 @@ static func hero_card(app: Control) -> Control:
 	var main_gap := Control.new()
 	main_gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	main_row.add_child(main_gap)
-	var pi_col := VBoxContainer.new()
-	pi_col.add_theme_constant_override("separation", 0)
-	pi_col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var pi_label := UiKit.label("≈ %s Pi" % UiKit.token(float(summary.get("available_pi", 0.0))), 13, UiKit.GOLD_BRIGHT, true)
-	pi_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	pi_col.add_child(pi_label)
-	var pi_note := UiKit.label("khả dụng", 7, Color(0.9, 0.88, 0.81, 0.6))
-	pi_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	pi_col.add_child(pi_note)
-	main_row.add_child(pi_col)
+	var available_tag := UiKit.label("khả dụng", 8, Color(0.9, 0.88, 0.81, 0.6))
+	available_tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	main_row.add_child(available_tag)
 	col.add_child(main_row)
 	col.add_child(UiKit.label("Số dư dùng ngay · chưa gồm các khoản khóa và ký quỹ bên dưới.", 8, Color(0.9, 0.88, 0.81, 0.7)))
 
 	col.add_child(UiKit.vline(1, Color(1, 1, 1, 0.13)))
-	col.add_child(_hero_stat("Đang khóa / ký quỹ / stake", float(summary.get("locked_total", 0.0)), float(summary.get("locked_pi", 0.0)), UiKit.WARN_INK))
-	col.add_child(_hero_stat("Tổng tài sản quy đổi", float(summary.get("total_assets", 0.0)), float(summary.get("total_pi", 0.0)), UiKit.GOLD_BRIGHT))
+	col.add_child(_hero_stat("Đang khóa / ký quỹ / stake", float(summary.get("locked_total", 0.0)), UiKit.WARN_INK))
+	col.add_child(_hero_stat("Tổng tài sản trong ví", float(summary.get("total_assets", 0.0)), UiKit.GOLD_BRIGHT))
+
+	var topup := UiKit.button("＋  Nạp INK", true, 11)
+	topup.custom_minimum_size = Vector2(0, 40)
+	topup.pressed.connect(func() -> void: app.call("open_wallet_deposit"))
+	col.add_child(topup)
 
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 7)
 	grid.add_theme_constant_override("v_separation", 7)
-	grid.add_child(_hero_action("↔", "Quy đổi", "Pi ↔ INK", func() -> void:
-		if app.current_view != null and app.current_view.has_method("scroll_to_swap"):
-			app.current_view.call("scroll_to_swap")
-	))
 	grid.add_child(_hero_action("♥", "Gửi Tip", "Cộng ngay", func() -> void: open_tip_sheet(app)))
 	grid.add_child(_hero_action("↑", "Stake INK", "Hoàn 100% gốc", func() -> void: open_stake_sheet(app)))
-	grid.add_child(_hero_action("＋", "Nạp / Cọc", "Xem khoản khóa", func() -> void: open_deposit_sheet(app)))
+	grid.add_child(_hero_action("⛨", "Khoản cọc", "Ký quỹ & hoàn cọc", func() -> void: open_deposit_sheet(app)))
+	grid.add_child(_hero_action("▤", "Sổ cái", "Xem giao dịch", func() -> void: app.call("scroll_wallet_to_ledger")))
 	col.add_child(grid)
 
+	var convert := UiKit.cream_button("⇄  Quy đổi INK", 9)
+	convert.custom_minimum_size = Vector2(0, 34)
+	convert.pressed.connect(func() -> void: app.call("open_wallet_convert"))
+	col.add_child(convert)
 	var withdraw := UiKit.cream_button("↗  Rút Pi về ví của tôi", 9)
 	withdraw.custom_minimum_size = Vector2(0, 34)
 	withdraw.pressed.connect(func() -> void: app.call("open_wallet_pi_withdrawal"))
@@ -77,13 +76,13 @@ static func hero_card(app: Control) -> Control:
 	return card
 
 
-static func _hero_stat(title: String, ink: float, pi: float, tint: Color) -> Control:
+static func _hero_stat(title: String, ink: float, tint: Color) -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
 	var name_label := UiKit.label(title, 8, Color(0.9, 0.88, 0.81, 0.72))
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(name_label)
-	var value := UiKit.label("%s INK · %s Pi" % [UiKit.token(ink), UiKit.token(pi)], 9, tint)
+	var value := UiKit.label("%s INK" % UiKit.token(ink), 9, tint)
 	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	row.add_child(value)
 	return row
@@ -228,7 +227,7 @@ static func story_card(app: Control) -> Control:
 	var parts := _card_body()
 	var col: VBoxContainer = parts[1]
 	col.add_child(_head("Ký quỹ tác phẩm", "1.000 INK · 90 NGÀY", UiKit.GOLD))
-	col.add_child(UiKit.wrap("Mỗi truyện đăng mới khóa 1.000 INK (= 10 Pi) trong 90 ngày. Sạch vi phạm thì hoàn đủ; bị kết luận VI PHẠM thì tịch thu để chia 20% / 80%.", 8, UiKit.MUTED))
+	col.add_child(UiKit.wrap("Mỗi truyện đăng mới khóa 1.000 INK trong 90 ngày. Sạch vi phạm thì hoàn đủ; bị kết luận VI PHẠM thì tịch thu để chia 20% / 80%.", 8, UiKit.MUTED))
 	var escrows := state.story_escrows()
 	if escrows.is_empty():
 		col.add_child(UiKit.label("Chưa có tác phẩm nào đang ký quỹ.", 9, UiKit.MUTED))
@@ -518,9 +517,6 @@ static func ledger_row(entry: Dictionary, on_open: Callable) -> Control:
 	var amount_label := UiKit.label("%s%s INK" % [prefix, UiKit.token(ink_abs)], 9, UiKit.WARN_INK if negative else UiKit.OK)
 	amount_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	amount.add_child(amount_label)
-	var pi_label := UiKit.label("≈ %s%s Pi" % [prefix, UiKit.token(WalletVaultEngine.to_pi(ink_abs))], 7, UiKit.MUTED)
-	pi_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	amount.add_child(pi_label)
 	row.add_child(amount)
 	MobileUi.ignore_mouse(row)
 	MobileUi.press(row, func() -> void: on_open.call(entry))
@@ -615,11 +611,11 @@ static func open_tip_sheet(app: Control) -> void:
 	box.add_child(UiKit.label("Số INK tip", 9, UiKit.MUTED))
 	var input := _input("25")
 	box.add_child(input)
-	var note := UiKit.label("Quy đổi: 25 INK ≈ 0,25 Pi", 9, UiKit.ACCENT)
+	var note := UiKit.label("Tip cộng ngay vào số dư INK khi xác nhận.", 9, UiKit.ACCENT)
 	box.add_child(note)
 	input.text_changed.connect(func(text: String) -> void:
 		var amount := WalletTypes.parse_amount(text)
-		note.text = "Quy đổi: %s INK ≈ %s Pi · cộng ngay khi xác nhận." % [UiKit.token(amount), UiKit.token(WalletVaultEngine.to_pi(amount))]
+		note.text = "Tip %s INK · cộng ngay khi xác nhận." % UiKit.token(amount)
 	)
 	box.add_child(UiKit.label("Người gửi mẫu: Ngọc Hân · tác phẩm Người Giữ Đèn Biển.", 8, UiKit.MUTED))
 	var confirm := UiKit.button("Nhận Tip", true, 10)
@@ -694,16 +690,13 @@ static func open_deposit_sheet(app: Control) -> void:
 		col.add_child(UiKit.wrap(str(row[2]), 8, UiKit.MUTED))
 		box.add_child(panel)
 	box.add_child(UiKit.label("Số dư khả dụng: %s" % WalletVaultEngine.ink_pi_label(state.wallet.available_leaf), 9, UiKit.ACCENT))
-	var swap := UiKit.button("Nạp Pi → INK", true, 10)
-	swap.custom_minimum_size = Vector2(0, 42)
-	swap.pressed.connect(func() -> void:
-		app.set("wallet_swap_direction", "pi_to_leaf")
+	var topup := UiKit.button("＋ Nạp INK", true, 10)
+	topup.custom_minimum_size = Vector2(0, 42)
+	topup.pressed.connect(func() -> void:
 		app._close_sheets()
-		app.show_wallet_tab()
-		if app.current_view != null and app.current_view.has_method("scroll_to_swap"):
-			app.current_view.call_deferred("scroll_to_swap")
+		app.call("open_wallet_deposit")
 	)
-	sheet["footer"].add_child(swap)
+	sheet["footer"].add_child(topup)
 
 
 static func open_translation_violation_sheet(app: Control, id: String) -> void:
@@ -771,10 +764,6 @@ static func _money_line(ink: float, tint: Color) -> Control:
 	var value := UiKit.label("%s INK" % UiKit.token(ink), 19, tint, true)
 	value.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(value)
-	var pi := UiKit.label("≈ %s Pi" % UiKit.token(WalletVaultEngine.to_pi(ink)), 9, UiKit.MUTED)
-	pi.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	pi.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(pi)
 	return row
 
 

@@ -26,7 +26,7 @@ static func new_draft(post: Dictionary) -> Dictionary:
 		"glossary_notes": "",
 		"weekly_chapters": "2 chương/tuần",
 		"average_words": "2.000–3.000 từ",
-		"translator_percent": 60.0,
+		"translator_percent": 30.0,
 		"chapter_price": 10.0,
 		"acknowledgements": [false, false, false]
 	}
@@ -73,10 +73,10 @@ static func character_count(text: String) -> int:
 	return text.length()
 
 static func author_percent_for(draft: Dictionary) -> float:
-	return 90.0 - float(draft.get("translator_percent", 60.0))
+	return 90.0 - float(draft.get("translator_percent", 30.0))
 
 static func translator_earnings_per_unlock(draft: Dictionary) -> float:
-	return float(draft.get("chapter_price", 10.0)) * float(draft.get("translator_percent", 60.0)) / 100.0
+	return float(draft.get("chapter_price", 10.0)) * float(draft.get("translator_percent", 30.0)) / 100.0
 
 static func author_earnings_per_unlock(draft: Dictionary) -> float:
 	return float(draft.get("chapter_price", 10.0)) * author_percent_for(draft) / 100.0

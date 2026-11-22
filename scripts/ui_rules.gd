@@ -9,7 +9,7 @@ const TOPICS := {
 		"title": "Quy định kinh tế & chia quỹ",
 		"intro": "Hệ thống khép kín: mọi khoản hoàn, chia và mở khóa đều lấy từ cọc/doanh thu thật. Không in thêm INK.",
 		"rows": [
-			["Tỷ giá chuẩn", "100 INK = 1 Pi, hiển thị cạnh mọi số dư và cọc."],
+			["Đơn vị tiền tệ", "INK là đơn vị duy nhất trong toàn bộ ứng dụng."],
 			["Tip trực tiếp", "Cộng thẳng vào số dư khả dụng, dùng ngay."],
 			["Doanh thu mở khóa bản dịch", "Khóa 90 ngày để rà soát; vi phạm thì Phương án A hoàn INK cho độc giả đã trả tiền mở khóa."],
 			["Ký quỹ tác phẩm", "1.000 INK trong 90 ngày; sạch vi phạm hoàn đủ, vi phạm tịch thu."],
@@ -44,6 +44,35 @@ const TOPICS := {
 			["Lộ trình bậc", "Bậc 1 khi vượt bài; Bậc 2: 25 ca + 88% đồng thuận; Bậc 3 Cấp cao: 50 ca (25 ca ở Bậc 2) + 93% + bài nâng cao."],
 			["Rào chắn vai trò", "Chỉ độc giả thuần túy được thẩm định chéo và lên Bậc 2/Bậc 3."],
 			["Chống trùng lặp", "Đề loại biến thể đã gặp, ưu tiên câu ít phơi sáng và xáo phương án theo seed riêng."]
+		]
+	},
+	"translator_cert": {
+		"title": "Quy chế Chứng chỉ Dịch giả",
+		"intro": "Thi theo từng cặp ngôn ngữ, miễn phí, không phát INK thưởng. Chứng chỉ chỉ mở quyền ứng tuyển đúng cặp đã thi đạt.",
+		"rows": [
+			["Cấu trúc đề", "35% sắc thái – xưng hô – thành ngữ, 25% sửa lỗi dịch máy, 40% thực hành dịch đoạn văn 100–150 chữ."],
+			["Rubric Phần 3", "Bốn tiêu chí 0–25: sát nghĩa, tự nhiên, đúng xưng hô/sắc thái, không dịch máy. Tổng 100 điểm phần dịch."],
+			["Điều kiện đạt", "Tổng ≥80/100 và hai tiêu chí Sát nghĩa, Không dịch máy đều trên 12/25."],
+			["Vùng biên 75–79", "Không dính điểm liệt thì ẩn danh chuyển Nhóm Thẩm định Ngôn ngữ Bậc 2–3 là độc giả thuần túy chấm chéo."],
+			["Chống trùng đề", "Bốc theo seed riêng, loại biến thể đã gặp; thi lại ưu tiên câu chưa làm."],
+			["Cooldown", "Mọi lần trượt đều chờ 72 giờ mới được thi lại; bài nộp quá nhanh bị gắn cờ bất thường."],
+			["Vòng đời", "ACTIVE mới được ứng tuyển; PROBATION khi chất lượng thực tế bị đánh giá thấp; REVOKED_SUSPENDED khi bị thu hồi."],
+			["Rào chắn", "Người có huy hiệu Tác giả/Dịch giả không được kiểm duyệt hay thẩm định chéo; không tự Stake vào tác phẩm của mình."]
+		]
+	},
+	"moderator_cert": {
+		"title": "Quy chế Chứng chỉ Kiểm duyệt viên",
+		"intro": "Thi 3 nhóm năng lực 45% / 30% / 25%, miễn phí, không phát INK. Chứng chỉ mở quyền nhận ca đúng ngôn ngữ bản địa đã đạt.",
+		"rows": [
+			["Tư cách dự thi", "Chỉ độc giả thuần túy: không huy hiệu Tác giả và không huy hiệu Dịch giả. Có huy hiệu thì khóa thi và tự dừng phân ca mới."],
+			["Nhóm 1 · 45%", "Quy chuẩn tác phẩm, xác thực chính chủ Web2–Web3, phân biệt sao chép trái phép; nhận diện dịch máy, dịch sơ sài và sai lệch nghĩa theo ngôn ngữ đã đăng ký."],
+			["Nhóm 2 · 30%", "Gom tố cáo cọc 20 INK: ≥5 độc giả trong 30 ngày; phễu 48h gia hạn tối đa 1 lần, cần ≥10 phiếu, ngưỡng ≥90% ở Cấp 1; khiếu nại cọc 100 INK."],
+			["Nhóm 3 · 25%", "Đạo đức kiểm duyệt: bảo mật ẩn danh, không bỏ phiếu cho vụ mình tố cáo, không nhận tiền ngoài luồng, giữ 100 INK = 1 Pi."],
+			["Điều kiện đạt", "Tổng ≥80/100 và đúng 100% câu bắt buộc về chống xung đột lợi ích. Sai câu bắt buộc là trượt dù điểm cao."],
+			["Cooldown", "Mọi lần trượt khóa thi lại 72 giờ; bài dưới 90 giây bị gắn cờ bất thường. Không có phúc khảo."],
+			["Cấp bậc", "Đỗ → LEVEL_1. Chấm chuẩn xác ổn định qua ca thật → LEVEL_2 (xét khiếu nại 100 INK) → LEVEL_3 (trọng tài, trọng số 80% cao nhất)."],
+			["Ngôn ngữ & phân ca", "Chứng chỉ ghi danh sách ngôn ngữ đã thi đạt; ca kiểm duyệt/đánh giá bản dịch chỉ giao đúng ngôn ngữ đó để tránh đánh giá cảm tính."],
+			["Hậu quả khi chốt VI PHẠM", "Bản gốc: tịch thu 1.100 INK, chia 20% tố cáo đúng (hoàn 20 INK) và 80% kiểm duyệt đúng, hoàn INK mở khóa theo Phương án A. Bản dịch: không hoàn tiền mở chương, gửi tác giả xem xét chấm dứt hợp đồng."]
 		]
 	}
 }

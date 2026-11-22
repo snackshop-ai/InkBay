@@ -52,6 +52,13 @@ func _queue_render() -> void:
 
 
 func _render() -> void:
+	if not app.store.role_allows("moderate"):
+		_render_role_gate()
+		return
+	var cert_reason := state.cert_lock_reason()
+	if not cert_reason.is_empty():
+		_render_cert_gate(cert_reason)
+		return
 	var keep := 0
 	if is_instance_valid(page_scroll):
 		keep = int(page_scroll.scroll_vertical)
@@ -80,6 +87,76 @@ func _render() -> void:
 	app.set_sim_groups(self, _sim_groups())
 	if keep > 0:
 		_restore_scroll.call_deferred(keep)
+
+
+func _render_role_gate() -> void:
+	for child in get_children():
+		child.queue_free()
+	var page: Dictionary = MobileUi.page(16, 8, 38)
+	add_child(page["scroll"])
+	page_scroll = page["scroll"]
+	var col: VBoxContainer = page["col"]
+	col.add_theme_constant_override("separation", 12)
+	col.add_child(_back_row())
+	var card := UiKit.panel(UiKit.SURFACE, 16, UiKit.LINE, 1, Vector4(14, 12, 14, 12))
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	card.add_child(box)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 8)
+	var title := UiKit.label("Cần huy hiệu Độc giả", 15, UiKit.INK, true)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(title)
+	head.add_child(MobileUi.role_badge(app.store.account_role(), 6))
+	box.add_child(head)
+	box.add_child(UiKit.wrap("Bạn đang ở vai %s. Trung tâm tố cáo, phiếu kiểm duyệt và xét cấp chỉ mở cho Độc giả thuần tuý; tác giả và dịch giả bị khoá để tránh xung đột lợi ích." % app.store.role_name(), 9, UiKit.INK_2))
+	for entry in app.store.role_unlocks("reader"):
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 6)
+		line.add_child(UiKit.label("✓", 9, UiKit.OK, true))
+		line.add_child(UiKit.wrap(str(entry), 9, UiKit.INK_2))
+		box.add_child(line)
+	var btn := UiKit.button("Bật huy hiệu Độc giả (mô phỏng)", true, 10)
+	btn.custom_minimum_size = Vector2(0, 36)
+	btn.pressed.connect(func() -> void:
+		app.apply_account_role("reader")
+		app.show_report_center()
+	)
+	box.add_child(btn)
+	col.add_child(card)
+	col.add_child(UiKit.wrap("Có thể đổi vai bất cứ lúc nào trong Hồ sơ › Mô phỏng & kiểm thử.", 8, UiKit.MUTED))
+	app.set_sim_groups(self, [])
+
+
+func _render_cert_gate(reason: String) -> void:
+	for child in get_children():
+		child.queue_free()
+	var page: Dictionary = MobileUi.page(16, 8, 38)
+	add_child(page["scroll"])
+	page_scroll = page["scroll"]
+	var col: VBoxContainer = page["col"]
+	col.add_theme_constant_override("separation", 12)
+	col.add_child(_back_row())
+	var card := UiKit.panel(UiKit.SURFACE, 16, UiKit.LINE, 1, Vector4(14, 12, 14, 12))
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	card.add_child(box)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 8)
+	var title := UiKit.label("Cần Chứng chỉ Kiểm duyệt viên", 15, UiKit.INK, true)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(title)
+	head.add_child(UI.status_pill("CHƯA ĐẠT", "danger", 8))
+	box.add_child(head)
+	box.add_child(UiKit.wrap(reason, 9, UiKit.INK_2))
+	box.add_child(UiKit.wrap("Bài thi gồm 3 nhóm: quy chuẩn & xác thực chính chủ 45%, phễu tố cáo & khiếu nại 30%, đạo đức kiểm duyệt 25%. Đạt 80/100 và đúng 100% câu bắt buộc mới được cấp Cấp 1.", 9, UiKit.INK_2))
+	var btn := UiKit.button("Thi cấp Chứng chỉ Kiểm duyệt viên", true, 10)
+	btn.custom_minimum_size = Vector2(0, 36)
+	btn.pressed.connect(func() -> void: app.open_moderator_cert())
+	box.add_child(btn)
+	col.add_child(card)
+	col.add_child(UiKit.wrap("Bài thi miễn phí, không phát INK. Chứng chỉ ghi rõ các ngôn ngữ bản địa đã đạt để phân ca đúng ngôn ngữ; trượt phải chờ 72 giờ.", 8, UiKit.MUTED))
+	app.set_sim_groups(self, [])
 
 
 func _restore_scroll(target: int) -> void:
@@ -523,42 +600,16 @@ func _submit_button(text: String) -> Button:
 	return button
 
 
-func _swap_block(current_text: String, on_text: Callable, on_swap: Callable) -> Control:
+func _deposit_block() -> Control:
 	var wrapper := VBoxContainer.new()
 	wrapper.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	wrapper.add_theme_constant_override("separation", 5)
-	wrapper.add_child(_field_label("Thiếu INK? Đổi Pi theo 100 INK = 1 Pi"))
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
-	var input := _line_edit(current_text)
-	input.placeholder_text = "Số Pi muốn đổi"
-	input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	input.text_changed.connect(func(text: String) -> void: on_text.call(text))
-	row.add_child(input)
-	var swap_button := UiKit.ghost_button("Đổi sang INK", 10)
-	swap_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	swap_button.pressed.connect(func() -> void: on_swap.call(input.text))
-	row.add_child(swap_button)
-	wrapper.add_child(row)
+	wrapper.add_child(UiKit.wrap("Thiếu INK? Nạp thêm vào ví để tiếp tục thao tác.", 7, UiKit.MUTED))
+	var deposit_button := UiKit.ghost_button("Nạp thêm INK", 10)
+	deposit_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	deposit_button.pressed.connect(func() -> void: app.open_wallet_deposit())
+	wrapper.add_child(deposit_button)
 	return wrapper
-
-
-func _swap_pi(pi_text: String, refresh: Callable) -> void:
-	var amount := WalletTypes.parse_amount(pi_text)
-	if amount <= 0.0:
-		app.toast("Nhập số Pi lớn hơn 0 để đổi sang INK.")
-		return
-	var result: Dictionary = app.wallet_state.swap("pi_to_leaf", amount)
-	if not bool(result.get("ok", false)):
-		app.toast(str(result.get("message", "Không thể đổi Pi sang INK.")))
-		return
-	if submit_form.has("swap_pi"):
-		submit_form["swap_pi"] = ""
-	if appeal_form.has("swap_pi"):
-		appeal_form["swap_pi"] = ""
-	app.toast("Đã đổi %s Pi → %s INK · 100 INK = 1 Pi" % [UiKit.token(amount), UiKit.token(float(result.get("output", 0.0)))])
-	if refresh.is_valid():
-		refresh.call()
 
 
 # ---------------------------------------------------------------- form: gửi tố cáo
@@ -570,7 +621,6 @@ func _open_submit_modal() -> void:
 		"scope": "story",
 		"evidence": "",
 		"chapters": "",
-		"swap_pi": "",
 		"blocked": ""
 	}
 	app.wallet_state.sync_pi_from_store()
@@ -623,8 +673,8 @@ func _refresh_submit_form() -> void:
 	var submit_button := _submit_button("Gửi tố cáo · cọc 20 INK")
 
 	box.add_child(components.info_card(
-		"VÍ HIỆN TẠI · 100 INK = 1 PI",
-		"Khả dụng %s INK (≈ %s Pi) · đang khóa %s INK. Mỗi lượt tố cáo khóa 20 INK (0,20 Pi) trong cửa sổ 30 ngày; hết hạn mà chưa đủ 5 độc giả thì hoàn 100%%." % [UiKit.token(state.wallet_available()), MobileUi.pi_text(ReportCenterTypes.pi(state.wallet_available())), UiKit.token(state.wallet_locked())],
+		"VÍ HIỆN TẠI · INK KHẢ DỤNG",
+		"Khả dụng %s INK · đang khóa %s INK. Mỗi lượt tố cáo khóa 20 INK trong cửa sổ 30 ngày; hết hạn mà chưa đủ 5 độc giả thì hoàn 100%%." % [UiKit.token(state.wallet_available()), UiKit.token(state.wallet_locked())],
 		UiKit.PAPER_2,
 		UiKit.LINE,
 		UiKit.ACCENT
@@ -692,10 +742,7 @@ func _refresh_submit_form() -> void:
 	else:
 		box.add_child(UiKit.wrap("Vụ việc mới: cửa sổ 30 ngày mở từ lượt tố cáo hợp lệ đầu tiên. Đủ 5 độc giả khác nhau mới mở phễu 48h với ngưỡng 10 phiếu.", 7, UiKit.MUTED))
 
-	box.add_child(_swap_block(str(submit_form.get("swap_pi", "")),
-		func(text: String) -> void: submit_form["swap_pi"] = text,
-		func(pi_text: String) -> void: _swap_pi(pi_text, _refresh_submit_form)
-	))
+	box.add_child(_deposit_block())
 	box.add_child(UiKit.wrap("Mỗi tài khoản chỉ một lượt độc lập cho cùng vụ việc. Tố cáo không đủ căn cứ có thể mất cọc theo sổ cái.", 7, UiKit.MUTED))
 	box.add_child(hint)
 	submit_button.pressed.connect(func() -> void:
@@ -712,9 +759,9 @@ func _update_submit_state(hint: Label, button: Button) -> void:
 	if problem.is_empty() and str(submit_form.get("scope", "story")) == "chapter" and str(submit_form.get("chapters", "")).strip_edges().is_empty():
 		problem = "Nhập chương cụ thể cần tố cáo."
 	if problem.is_empty() and state.wallet_available() < ReportCenterTypes.REPORT_DEPOSIT_INK - 0.000001:
-		problem = "Cần 20 INK khả dụng. Đổi Pi → INK theo 100 INK = 1 Pi."
+		problem = "Cần 20 INK khả dụng. Hãy nạp thêm INK vào ví."
 	if problem.is_empty():
-		hint.text = "Sẵn sàng gửi · khóa 20 INK (≈ 0,20 Pi) · tối đa 1 lượt / tài khoản / vụ việc."
+		hint.text = "Sẵn sàng gửi · khóa 20 INK · tối đa 1 lượt / tài khoản / vụ việc."
 		hint.add_theme_color_override("font_color", UiKit.OK)
 		button.disabled = false
 	else:
@@ -874,7 +921,7 @@ func _update_vote_state(hint: Label, button: Button) -> void:
 	elif stake > state.wallet_available() + 0.000001:
 		problem = "Số dư khả dụng không đủ cho cọc %s INK." % UiKit.token(stake)
 	if problem.is_empty():
-		hint.text = "Sẽ khóa %s INK (≈ %s Pi) · hoàn 100%% nếu phiếu đúng, mất cọc nếu sai." % [UiKit.token(stake), MobileUi.pi_text(ReportCenterTypes.pi(stake))]
+		hint.text = "Sẽ khóa %s INK · hoàn 100%% nếu phiếu đúng, mất cọc nếu sai." % UiKit.token(stake)
 		hint.add_theme_color_override("font_color", UiKit.OK)
 		button.disabled = false
 	else:
@@ -917,7 +964,7 @@ func _open_appeal_modal(case_id: String) -> void:
 	if not state.is_author_of(case_data):
 		app.toast("Chỉ tác giả của tác phẩm mới khiếu nại được. Đổi sang tài khoản Tác giả · Hạ Vũ để thử.")
 		return
-	appeal_form = {"case_id": case_id, "reason": "", "evidence": "", "swap_pi": ""}
+	appeal_form = {"case_id": case_id, "reason": "", "evidence": ""}
 	app.wallet_state.sync_pi_from_store()
 	_refresh_appeal_form()
 
@@ -940,8 +987,8 @@ func _refresh_appeal_form() -> void:
 	var submit_button := _submit_button("Gửi khiếu nại · cọc 100 INK")
 
 	box.add_child(components.info_card(
-		"CỌC KHIẾU NẠI 100 INK = 1 PI",
-		"Khả dụng %s INK (≈ %s Pi). Khiếu nại được chấp nhận: tác phẩm giữ cọc 1.000 INK và hoàn 100 INK. Khiếu nại thất bại: 100 INK nhập quỹ 1.100 INK chia 20%% / 80%%." % [UiKit.token(state.wallet_available()), MobileUi.pi_text(ReportCenterTypes.pi(state.wallet_available()))],
+		"CỌC KHIẾU NẠI 100 INK",
+		"Khả dụng %s INK. Khiếu nại được chấp nhận: tác phẩm giữ cọc 1.000 INK và hoàn 100 INK. Khiếu nại thất bại: 100 INK nhập quỹ 1.100 INK chia 20%% / 80%%." % UiKit.token(state.wallet_available()),
 		UiKit.WARN_BG,
 		UiKit.WARN_LINE,
 		UiKit.WARN_INK
@@ -969,10 +1016,7 @@ func _refresh_appeal_form() -> void:
 	)
 	box.add_child(evidence)
 
-	box.add_child(_swap_block(str(appeal_form.get("swap_pi", "")),
-		func(text: String) -> void: appeal_form["swap_pi"] = text,
-		func(pi_text: String) -> void: _swap_pi(pi_text, _refresh_appeal_form)
-	))
+	box.add_child(_deposit_block())
 	box.add_child(hint)
 	submit_button.pressed.connect(func() -> void:
 		_submit_appeal(str(appeal_form.get("reason", "")), str(appeal_form.get("evidence", "")))
@@ -988,9 +1032,9 @@ func _update_appeal_state(hint: Label, button: Button) -> void:
 	elif str(appeal_form.get("evidence", "")).strip_edges().length() < 12:
 		problem = "Bổ sung bằng chứng phản biện ít nhất 12 ký tự."
 	elif state.wallet_available() < ReportCenterTypes.APPEAL_DEPOSIT_INK - 0.000001:
-		problem = "Cần 100 INK khả dụng để đặt cọc khiếu nại. Đổi Pi → INK bên dưới."
+		problem = "Cần 100 INK khả dụng để đặt cọc khiếu nại. Hãy nạp thêm INK vào ví."
 	if problem.is_empty():
-		hint.text = "Sẵn sàng gửi · khóa 100 INK (1 Pi) · hoàn nếu khiếu nại được chấp nhận."
+		hint.text = "Sẵn sàng gửi · khóa 100 INK · hoàn nếu khiếu nại được chấp nhận."
 		hint.add_theme_color_override("font_color", UiKit.OK)
 		button.disabled = false
 	else:

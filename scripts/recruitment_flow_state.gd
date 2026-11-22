@@ -435,7 +435,7 @@ static func _author_candidate(application: Dictionary, job: Dictionary, session:
 	var report: Dictionary = session.get("report", {}).duplicate(true)
 	report.erase("outcomes")
 	var target_code := str(application.get("target_language", application.get("lang", job.get("target_language", job.get("code", "en")))))
-	var translator_pct := float(application.get("proposed_translator_pct", profile.get("translator_percent", job.get("translator_pct", job.get("share", 60)))))
+	var translator_pct := float(application.get("proposed_translator_pct", profile.get("translator_percent", job.get("translator_pct", job.get("share", 30)))))
 	var author_pct := float(application.get("proposed_author_pct", 90.0 - translator_pct))
 	if application.has("agreed_translator_pct"):
 		translator_pct = float(application.get("agreed_translator_pct", translator_pct))
@@ -484,8 +484,8 @@ static func author_decision(store: NetStore, author: String, application_id: Str
 		"note": note,
 		"natural_score": int(round(float(candidate.get("report", {}).get("naturalness_median", 0.0)))),
 		"voice_score": int(round(float(candidate.get("report", {}).get("fidelity_median", 0.0)))),
-		"author_pct": float(candidate.get("author_pct", 30.0)),
-		"translator_pct": float(candidate.get("translator_pct", 60.0)),
+		"author_pct": float(candidate.get("author_pct", 60.0)),
+		"translator_pct": float(candidate.get("translator_pct", 30.0)),
 		"platform_pct": TYPES.PLATFORM_PERCENT
 	})
 	if not bool(decision.get("ok", false)):
@@ -502,8 +502,8 @@ static func author_decision(store: NetStore, author: String, application_id: Str
 			application["stake_locked"] = false
 			application["decision_note"] = note.strip_edges()
 			application["revenue_split"] = {
-				"author_pct": float(candidate.get("author_pct", 30.0)),
-				"translator_pct": float(candidate.get("translator_pct", 60.0)),
+				"author_pct": float(candidate.get("author_pct", 60.0)),
+				"translator_pct": float(candidate.get("translator_pct", 30.0)),
 				"platform_pct": TYPES.PLATFORM_PERCENT
 			}
 		if accept:
@@ -513,7 +513,7 @@ static func author_decision(store: NetStore, author: String, application_id: Str
 				"code": str(candidate.get("target_language", "")), "name": TYPES.language_name(str(candidate.get("target_language", ""))),
 				"translator": str(candidate.get("pen_name", "")), "status": "Đã chấp nhận · chờ bản dịch đầu tiên",
 				"merged": false, "application_id": application_id,
-				"revenue_split": {"author_pct": candidate.get("author_pct", 30.0), "translator_pct": candidate.get("translator_pct", 60.0), "platform_pct": TYPES.PLATFORM_PERCENT}
+				"revenue_split": {"author_pct": candidate.get("author_pct", 60.0), "translator_pct": candidate.get("translator_pct", 30.0), "platform_pct": TYPES.PLATFORM_PERCENT}
 			})
 			store.translator["author_translations"] = translations
 		store._save()
@@ -553,8 +553,8 @@ static func _grant_translator_project(store: NetStore, candidate: Dictionary) ->
 		"team": [],
 		"draft": "",
 		"revenue_split": {
-			"author_pct": float(candidate.get("author_pct", 30.0)),
-			"translator_pct": float(candidate.get("translator_pct", 60.0)),
+			"author_pct": float(candidate.get("author_pct", 60.0)),
+			"translator_pct": float(candidate.get("translator_pct", 30.0)),
 			"platform_pct": TYPES.PLATFORM_PERCENT
 		}
 	})

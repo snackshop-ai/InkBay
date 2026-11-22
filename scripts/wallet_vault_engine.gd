@@ -17,7 +17,7 @@ static func pi_label(ink_amount: float) -> String:
 
 
 static func ink_pi_label(ink_amount: float) -> String:
-	return "%s INK ≈ %s" % [UiKit.token(ink_amount), pi_label(ink_amount)]
+	return "%s INK" % UiKit.token(ink_amount)
 
 
 static func to_cents(ink_amount: float) -> int:
@@ -274,7 +274,7 @@ static func category_for(type: String, fallback_bucket: String = "") -> String:
 			return WalletVaultTypes.FILTER_STAKE
 		"swap_in", "swap_out", "tip_author", "tip_translator", "unlock_earning", "chapter_unlock_leaf", "pi_withdrawal", "report_deposit_refund", "moderation_stake_refund", "appeal_deposit_refund", "story_escrow_refund":
 			return WalletVaultTypes.FILTER_AVAILABLE
-		"report_deposit", "moderation_stake", "appeal_deposit", "story_escrow", "translator_fee", "translator_pool", "author_deposit", "report_deposit_forfeit", "moderation_stake_forfeit", "appeal_deposit_forfeit", "story_escrow_forfeit":
+		"report_deposit", "moderation_stake", "appeal_deposit", "story_escrow", "translator_fee", "translator_pool", "report_deposit_forfeit", "moderation_stake_forfeit", "appeal_deposit_forfeit", "story_escrow_forfeit":
 			return WalletVaultTypes.FILTER_DEPOSITS
 		"review_stake", "review_pool", "story_stake", "story_unstake_refund", "AUTO_UNSTAKE_REFUND":
 			return WalletVaultTypes.FILTER_STAKE

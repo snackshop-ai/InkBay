@@ -8,7 +8,7 @@ static func revenue(store: NetStore, author: String, range_key: String) -> Dicti
 	var hub := AUTHOR_TRANSLATIONS.ensure(store, author)
 	var translated_all := 0.0
 	for translation in hub.get("translations", []):
-		var author_pct := float(translation.get("author_pct", 30.0))
+		var author_pct := float(translation.get("author_pct", 60.0))
 		for chapter in translation.get("chapters", []):
 			translated_all += float(chapter.get("gross_leaf", 0.0)) * author_pct / 100.0
 	var original_leaf := float(OVERVIEW_DATA.original_unlock_revenue(range_key))

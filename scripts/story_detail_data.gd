@@ -4,14 +4,10 @@ extends RefCounted
 const INK_PER_PI := 100.0
 const DEFAULT_CHAPTER_PRICE_INK := 10.0
 const STAKE_UNLOCK_DISCOUNT := 0.15
-const NFT_ALLOWLIST_POINTS := 500.0
-const NFT_GUARANTEED_POINTS := 1200.0
-const NFT_REFERENCE_PRICE_INK := 200.0
 const REPORT_DEPOSIT_INK := 20.0
 const REPORT_REWARD_SHARE := 0.20
 const REPORT_REFERENCE_DEPOSIT_INK := 1000.0
 const TIP_PRESETS_INK := [10, 25, 50, 100]
-const NFT_DROP_STORY_IDS := ["s1", "s3", "s6"]
 const TRANSLATED_CHAPTER_COUNTS := {"s1": {"en": 4}}
 const TRANSLATIONS := {
 	"s1": {
@@ -30,9 +26,6 @@ const TRANSLATIONS := {
 static func translation_chapter_count(story_id: String, language_code: String) -> int:
 	var story_counts: Dictionary = TRANSLATED_CHAPTER_COUNTS.get(story_id, {})
 	return int(story_counts.get(language_code, 0))
-
-static func has_nft_drop(story_id: String) -> bool:
-	return story_id in NFT_DROP_STORY_IDS
 
 static func translation_title(story_id: String, language_code: String, chapter_index: int, fallback: String) -> String:
 	var story_data: Dictionary = TRANSLATIONS.get(story_id, {})

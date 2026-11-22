@@ -5,8 +5,6 @@ static func balances() -> Dictionary:
 	return {
 		"available_leaf": 2840.0,
 		"locked_leaf": 1.0,
-		"author_deposit_leaf": 160.0,
-		"required_author_deposit_leaf": 200.0,
 		"unlock_earnings_leaf": 1280.5,
 		"reserve_pi": 125.0,
 		"reserve_leaf": 25000.0,

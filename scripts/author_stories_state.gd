@@ -21,9 +21,9 @@ static func ensure_demo(store: NetStore, author: String) -> void:
 		if not story.has("open_for_translation"):
 			defaults["open_for_translation"] = str(story.get("id", "")) == str(authored[0].get("id", ""))
 		if not story.has("author_pct"):
-			defaults["author_pct"] = 30
+			defaults["author_pct"] = 60
 		if not story.has("translator_pct"):
-			defaults["translator_pct"] = 60
+			defaults["translator_pct"] = 30
 		if not story.has("platform_pct"):
 			defaults["platform_pct"] = 10
 		if not defaults.is_empty():
@@ -46,8 +46,8 @@ static func ensure_demo(store: NetStore, author: String) -> void:
 			"free_chapters_count": 3,
 			"default_chapter_price_leaf": 8,
 			"open_for_translation": false,
-			"author_pct": 30,
-			"translator_pct": 60,
+			"author_pct": 60,
+			"translator_pct": 30,
 			"platform_pct": 10,
 			"rights_confirmed": false
 		}, false)
@@ -70,8 +70,8 @@ static func validate(payload: Dictionary, publish_now: bool, deposit_leaf: float
 	if float(payload.get("default_chapter_price_leaf", 0.0)) < 0.0:
 		return "Giá mở khóa không thể nhỏ hơn 0 INK."
 	if bool(payload.get("open_for_translation", false)):
-		var author_pct := float(payload.get("author_pct", 30.0))
-		var translator_pct := float(payload.get("translator_pct", 60.0))
+		var author_pct := float(payload.get("author_pct", 60.0))
+		var translator_pct := float(payload.get("translator_pct", 30.0))
 		var platform_pct := float(payload.get("platform_pct", 10.0))
 		if not is_equal_approx(author_pct + translator_pct + platform_pct, 100.0):
 			return "Tỷ lệ chia Tác giả / Dịch giả / Nền tảng phải đủ 100%."
@@ -80,7 +80,7 @@ static func validate(payload: Dictionary, publish_now: bool, deposit_leaf: float
 	if publish_now and not bool(payload.get("rights_confirmed", false)):
 		return "Xác nhận quyền tác giả và quy tắc xuất bản trước khi đăng."
 	if publish_now and require_deposit and deposit_leaf < DATA.REQUIRED_DEPOSIT_INK:
-		return "Cần đủ %s INK (10 Pi) ký quỹ 90 ngày trước khi xuất bản." % UiKit.token(DATA.REQUIRED_DEPOSIT_INK)
+		return "Cần đủ %s INK ký quỹ 90 ngày trước khi xuất bản." % UiKit.token(DATA.REQUIRED_DEPOSIT_INK)
 	return ""
 
 static func save_story(store: NetStore, author: String, payload: Dictionary, publish_now: bool) -> Dictionary:
@@ -90,7 +90,7 @@ static func save_story(store: NetStore, author: String, payload: Dictionary, pub
 	var requires_publish_validation := publish_now and (current_story.is_empty() or str(current_story.get("status", "")) == "Bản nháp")
 	var escrow_funded := bool(payload.get("escrow_funded", false))
 	if publish_now and not escrow_funded and float(payload.get("deposit_leaf", 0.0)) < DATA.REQUIRED_DEPOSIT_INK:
-		return {"ok": false, "message": "Cần đủ %s INK (10 Pi) ký quỹ 90 ngày trước khi xuất bản." % UiKit.token(DATA.REQUIRED_DEPOSIT_INK)}
+		return {"ok": false, "message": "Cần đủ %s INK ký quỹ 90 ngày trước khi xuất bản." % UiKit.token(DATA.REQUIRED_DEPOSIT_INK)}
 	if not current_story.is_empty() and not requires_publish_validation:
 		validation_payload["rights_confirmed"] = true
 	var error := validate(validation_payload, requires_publish_validation, float(payload.get("deposit_leaf", 0.0)), not escrow_funded)

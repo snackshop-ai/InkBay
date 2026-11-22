@@ -57,8 +57,8 @@ static func _sync_jobs_to_translator(store: NetStore, hub: Dictionary) -> void:
 				post["sample_source"] = str(job.get("sample_source", ""))
 				post["source_language"] = str(job.get("source_language", "vi"))
 				post["target_language"] = str(job.get("target_language", "en"))
-				post["author_pct"] = float(job.get("author_pct", 30.0))
-				post["translator_pct"] = float(job.get("translator_pct", 60.0))
+				post["author_pct"] = float(job.get("author_pct", 60.0))
+				post["translator_pct"] = float(job.get("translator_pct", 30.0))
 				post["platform_pct"] = float(job.get("platform_pct", TYPES.PLATFORM_PERCENT))
 				post["unlock_price_leaf"] = float(job.get("unlock_price_leaf", 10.0))
 				post["genre"] = str(job.get("genre", "Văn học"))
@@ -71,12 +71,12 @@ static func _sync_jobs_to_translator(store: NetStore, hub: Dictionary) -> void:
 			"story_title": str(job.get("story_title", "")), "code": str(job.get("target_language", "en")),
 			"sample_source": str(job.get("sample_source", "")),
 			"source_language": str(job.get("source_language", "vi")), "target_language": str(job.get("target_language", "en")),
-			"author_pct": float(job.get("author_pct", 30.0)), "translator_pct": float(job.get("translator_pct", 60.0)),
+			"author_pct": float(job.get("author_pct", 60.0)), "translator_pct": float(job.get("translator_pct", 30.0)),
 			"platform_pct": float(job.get("platform_pct", TYPES.PLATFORM_PERCENT)),
 			"unlock_price_leaf": float(job.get("unlock_price_leaf", 10.0)),
 			"genre": str(job.get("genre", "Văn học")), "author": str(job.get("author", "")),
 			"name": language_name(str(job.get("target_language", "en"))),
-			"share": int(job.get("translator_pct", 60)), "pace": str(job.get("weekly_pace", "")),
+			"share": int(job.get("translator_pct", 30)), "pace": str(job.get("weekly_pace", "")),
 			"note": "Tuyển dịch %s → %s · %s" % [language_name(str(job.get("source_language", "vi"))), language_name(str(job.get("target_language", "en"))), str(job.get("genre", ""))],
 			"status": "Đang mở" if str(job.get("status", "")) == TYPES.JOB_OPEN else "Đã đóng",
 			"applicants": int(job.get("applicant_count", 0)), "created": str(job.get("created_at", ""))
@@ -99,8 +99,8 @@ static func create_job(store: NetStore, author: String, payload: Dictionary) -> 
 	var criteria: Array = payload.get("criteria", [])
 	if criteria.size() < 2 or criteria.size() > 3:
 		return {"ok": false, "message": "Chọn 2 hoặc 3 tiêu chí chấm bài."}
-	var author_pct := float(payload.get("author_pct", 30.0))
-	var translator_pct := float(payload.get("translator_pct", 60.0))
+	var author_pct := float(payload.get("author_pct", 60.0))
+	var translator_pct := float(payload.get("translator_pct", 30.0))
 	var platform_pct := float(payload.get("platform_pct", TYPES.PLATFORM_PERCENT))
 	if not is_equal_approx(author_pct + translator_pct + platform_pct, 100.0) or not is_equal_approx(platform_pct, TYPES.PLATFORM_PERCENT):
 		return {"ok": false, "message": "Tỷ lệ chia phải đủ 100%, trong đó nền tảng cố định 10%."}
@@ -202,8 +202,8 @@ static func applications_for(store: NetStore, author: String) -> Array:
 			"sample_translation": str(profile.get("sample_translation", application.get("sample_translation", ""))),
 			"glossary_notes": str(profile.get("glossary_notes", "")),
 			"word_count": DATA.count_words(str(profile.get("sample_translation", application.get("sample_translation", "")))),
-			"proposed_author_pct": int(90 - float(profile.get("translator_percent", job.get("translator_pct", 60)))),
-			"proposed_translator_pct": int(float(profile.get("translator_percent", job.get("translator_pct", 60)))),
+			"proposed_author_pct": int(90 - float(profile.get("translator_percent", job.get("translator_pct", 30)))),
+			"proposed_translator_pct": int(float(profile.get("translator_percent", job.get("translator_pct", 30)))),
 			"platform_pct": 10, "review_scores": {"natural": 0, "voice": 0},
 			"review_note": str(application.get("decision_note", "")), "submitted_at": str(application.get("submitted_at", "")),
 			"source": "store", "stake_id": str(application.get("id", ""))
@@ -242,8 +242,8 @@ static func review_application(store: NetStore, author: String, application_id: 
 	if str(item.get("status", "")) in [TYPES.APPLICATION_APPROVED, TYPES.APPLICATION_REJECTED]:
 		return {"ok": false, "message": "Hồ sơ này đã được chốt trước đó."}
 	var note := str(review_data.get("note", "")).strip_edges()
-	var author_pct := float(review_data.get("author_pct", item.get("proposed_author_pct", 30)))
-	var translator_pct := float(review_data.get("translator_pct", item.get("proposed_translator_pct", 60)))
+	var author_pct := float(review_data.get("author_pct", item.get("proposed_author_pct", 60)))
+	var translator_pct := float(review_data.get("translator_pct", item.get("proposed_translator_pct", 30)))
 	var platform_pct := TYPES.PLATFORM_PERCENT
 	if action == "approve" and not is_equal_approx(author_pct + translator_pct + platform_pct, 100.0):
 		return {"ok": false, "message": "Tỷ lệ chốt phải đủ 100% (Nền tảng cố định 10%)."}
@@ -322,7 +322,7 @@ static func analytics(store: NetStore, author: String, story_id: String = "all",
 			var chapter_unlocks := int(chapter.get("unlocks", 0))
 			var gross := float(chapter.get("gross_leaf", 0.0))
 			unlocks += chapter_unlocks
-			author_leaf += gross * float(translation.get("author_pct", 30.0)) / 100.0
+			author_leaf += gross * float(translation.get("author_pct", 60.0)) / 100.0
 			if chapter_unlocks > 0 or float(chapter.get("median_score", 0.0)) > 0.0:
 				reviewed += 1
 				if bool(chapter.get("first_pass", false)):
@@ -337,7 +337,7 @@ static func analytics(store: NetStore, author: String, story_id: String = "all",
 		var mid := floori(float(sorted_scores.size()) / 2.0)
 		median = sorted_scores[mid] if sorted_scores.size() % 2 == 1 else (sorted_scores[mid - 1] + sorted_scores[mid]) / 2.0
 	return {
-		"author_leaf": author_leaf, "author_pi": author_leaf / TYPES.RATE_INK_PER_PI,
+		"author_leaf": author_leaf,
 		"unlock_count": unlocks, "first_pass_rate": float(passed) * 100.0 / float(maxi(1, reviewed)),
 		"median_score": median, "reviewed_chapters": reviewed, "translations": rows
 	}

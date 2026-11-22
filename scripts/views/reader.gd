@@ -283,8 +283,8 @@ func _build_locked() -> Control:
 	card.add_child(content)
 	content.add_child(UiKit.badge("Chương trả phí", UiKit.WARN_INK, UiKit.WARN_BG))
 	content.add_child(UiKit.label("Mở khóa bằng INK", 20, UiKit.INK, true))
-	content.add_child(UiKit.label("%s INK · ≈ %.2f Pi" % [UiKit.token(price), float(price) / StoryDetailData.INK_PER_PI], 18, UiKit.ACCENT, true))
-	var balance := UiKit.label("Khả dụng %s INK · 100 INK = 1 Pi" % UiKit.token(app.wallet_state.available_leaf), 9, UiKit.MUTED)
+	content.add_child(UiKit.label("%s INK" % UiKit.token(price), 18, UiKit.ACCENT, true))
+	var balance := UiKit.label("Khả dụng %s INK" % UiKit.token(app.wallet_state.available_leaf), 9, UiKit.MUTED)
 	content.add_child(balance)
 	var unlock := UiKit.button("Mở khóa ngay · %s INK" % UiKit.token(price), true, 10)
 	unlock.custom_minimum_size = Vector2(0, 40)
@@ -293,14 +293,10 @@ func _build_locked() -> Control:
 	content.add_child(unlock)
 	if app.wallet_state.available_leaf < price:
 		var shortage: float = price - app.wallet_state.available_leaf
-		var swap := UiKit.button("Đổi %.2f Pi → %s INK" % [shortage / StoryDetailData.INK_PER_PI, UiKit.token(shortage)], false, 9)
-		swap.pressed.connect(func() -> void:
-			var result: Dictionary = app.wallet_state.swap("pi_to_leaf", shortage / StoryDetailData.INK_PER_PI)
-			balance.text = "Khả dụng %s INK · 100 INK = 1 Pi" % UiKit.token(app.wallet_state.available_leaf)
-			unlock.disabled = app.wallet_state.available_leaf < price
-			_toast(str(result.get("message", "Không đổi được Pi.")))
-		)
-		content.add_child(swap)
+		content.add_child(UiKit.label("Còn thiếu %s INK" % UiKit.token(shortage), 9, UiKit.WARN_INK))
+		var deposit_button := UiKit.button("Nạp thêm INK", false, 9)
+		deposit_button.pressed.connect(func() -> void: app.go_tab("wallet"))
+		content.add_child(deposit_button)
 	content.add_child(UiKit.label("Một lần mở khóa, đọc lại mãi mãi · không phát sinh INK thưởng.", 8, UiKit.MUTED))
 
 	var nav_row := HBoxContainer.new()
@@ -356,7 +352,7 @@ func _build_locked_legacy() -> Control:
 	price.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	inner.add_child(price)
 
-	var note := UiKit.wrap("Một lần mở khoá, đọc lại mãi mãi. Ví của bạn: %s." % UiKit.money(app.store.wallet), 12, Color.from_string(str(palette["muted"]), UiKit.MUTED))
+	var note := UiKit.wrap("Một lần mở khoá, đọc lại mãi mãi. Ví của bạn: %s INK." % UiKit.token(app.wallet_state.available_leaf), 12, Color.from_string(str(palette["muted"]), UiKit.MUTED))
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	inner.add_child(note)
 
@@ -371,10 +367,7 @@ func _build_locked_legacy() -> Control:
 	actions.add_child(topup)
 	inner.add_child(actions)
 
-	var fine_text := "Tác giả nhận 88% · nền tảng 12% · tiền được giữ 10 ngày để xử lý khiếu nại bản quyền."
-	var pass_price := float(story.get("pass_price", 0.0))
-	if pass_price > 0.0 and not app.store.owns_pass(str(story.get("id", ""))):
-		fine_text += " Hoặc mua Story Pass %.1f USDC ở trang truyện để mở toàn bộ." % pass_price
+	var fine_text := "Tác giả nhận 90% chương gốc · nền tảng 10% · tiền được giữ 10 ngày để xử lý khiếu nại bản quyền."
 	var fine := UiKit.wrap(fine_text, 11, Color.from_string(str(palette["muted"]), UiKit.MUTED))
 	fine.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	inner.add_child(fine)
@@ -904,7 +897,7 @@ func _build_actions() -> Control:
 	var head_fill := Control.new()
 	head_fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(head_fill)
-	head.add_child(UiKit.badge("100 INK = 1 Pi", UiKit.OK, UiKit.OK_SOFT))
+	head.add_child(UiKit.badge("VÍ INK", UiKit.OK, UiKit.OK_SOFT))
 	box.add_child(head)
 
 	box.add_child(UiKit.label("Tip trực tiếp bằng INK", 15, ink, true))
@@ -940,7 +933,7 @@ func _build_actions() -> Control:
 	stake_head.add_child(stake_fill)
 	stake_head.add_child(UiKit.badge("Chỉ người đọc", UiKit.WARN_INK, UiKit.WARN_BG))
 	box.add_child(stake_head)
-	box.add_child(UiKit.wrap("Stake giữ nguyên 100% gốc, tự hoàn khi đáo hạn 1–90 ngày và tích điểm mở quyền mua NFT. Tác giả và dịch giả phụ trách không thể tự stake.", 9, muted))
+	box.add_child(UiKit.wrap("Stake giữ nguyên 100% gốc, tự hoàn khi đáo hạn 1–90 ngày. Tác giả và dịch giả phụ trách không thể tự stake.", 9, muted))
 
 	var eligibility: Dictionary = app.story_staking.can_stake_story(story_id, app.current_user_id)
 	var active_leaf := detail_engine.active_stake_leaf(story_id)
@@ -961,7 +954,7 @@ func _build_actions() -> Control:
 
 	box.add_child(UiKit.vline(1, line))
 	var reported: bool = app.store.is_reported(story_id)
-	var report_text := "Đã gửi tố cáo · đang xem xét" if reported else "Tố cáo truyện · cọc 20 INK (≈ 0.20 Pi)"
+	var report_text := "Đã gửi tố cáo · đang xem xét" if reported else "Tố cáo truyện · cọc 20 INK"
 	var report := UiKit.ghost_button(report_text, 9) if reported else UiKit.button(report_text, false, 9)
 	report.custom_minimum_size = Vector2(0, 38)
 	report.pressed.connect(_open_report_sheet)
@@ -985,7 +978,7 @@ func _open_tip_sheet(initial_role: String) -> void:
 	var footer: VBoxContainer = sheet["footer"]
 
 	box.add_child(UiKit.label(str(story.get("title", "")), 14, UiKit.INK, true))
-	box.add_child(UiKit.wrap("Tip chuyển thẳng INK vào số dư người nhận và ghi vào lịch sử ví. Quy đổi tham chiếu 100 INK = 1 Pi; không phát sinh INK thưởng.", 9, UiKit.MUTED))
+	box.add_child(UiKit.wrap("Tip chuyển thẳng INK vào số dư người nhận và ghi vào lịch sử ví; không phát sinh INK thưởng.", 9, UiKit.MUTED))
 
 	var recipient := UiKit.label("", 13, UiKit.ACCENT, true)
 	var recipient_meta := UiKit.label("", 8, UiKit.MUTED)
@@ -1049,9 +1042,7 @@ func _open_tip_sheet(initial_role: String) -> void:
 		preset_row.add_child(chip)
 	box.add_child(preset_row)
 
-	var pi_label := UiKit.label("", 8, UiKit.MUTED)
 	var balance := UiKit.label("Khả dụng %s INK" % UiKit.token(app.wallet_state.available_leaf), 8, UiKit.MUTED)
-	box.add_child(pi_label)
 	box.add_child(balance)
 
 	var confirm := UiKit.button("Tip", true, 11)
@@ -1060,29 +1051,21 @@ func _open_tip_sheet(initial_role: String) -> void:
 		var role := str(state["role"])
 		var name := translator if role == "translator" else author
 		var role_label := "Dịch giả" if role == "translator" else "Tác giả"
-		pi_label.text = "≈ %.2f Pi · 100 INK = 1 Pi" % (maxf(amount, 0.0) / WalletTypes.RATE_INK_PER_PI)
 		confirm.text = "Tip %s INK cho %s · %s" % [UiKit.token(amount), role_label, name]
 		confirm.disabled = amount <= 0.0 or amount > app.wallet_state.available_leaf
 		confirm.tooltip_text = ""
 		if amount <= 0.0:
 			confirm.tooltip_text = "Nhập số INK lớn hơn 0."
 		elif amount > app.wallet_state.available_leaf:
-			confirm.tooltip_text = "Số dư INK không đủ; hãy đổi Pi → INK."
+			confirm.tooltip_text = "Số dư INK không đủ; hãy nạp thêm INK."
 	amount_input.text_changed.connect(func(_value: String) -> void: refresh.call())
 
-	var swap := UiKit.button("Thiếu INK? Đổi Pi → INK theo số đang thiếu", false, 9)
-	swap.pressed.connect(func() -> void:
-		var amount := snappedf(WalletTypes.parse_amount(amount_input.text), 0.01)
-		var missing := maxf(0.0, amount - app.wallet_state.available_leaf)
-		if missing <= 0.0:
-			_toast("Số dư INK đã đủ cho mức tip này.")
-			return
-		var result: Dictionary = app.wallet_state.swap("pi_to_leaf", missing / WalletTypes.RATE_INK_PER_PI)
-		_toast(str(result.get("message", "Không đổi được Pi.")))
-		balance.text = "Khả dụng %s INK" % UiKit.token(app.wallet_state.available_leaf)
-		refresh.call()
+	var deposit_button := UiKit.button("Nạp thêm INK", false, 9)
+	deposit_button.pressed.connect(func() -> void:
+		app._close_sheets()
+		app.go_tab("wallet")
 	)
-	box.add_child(swap)
+	box.add_child(deposit_button)
 
 	confirm.pressed.connect(func() -> void:
 		var amount := snappedf(WalletTypes.parse_amount(amount_input.text), 0.01)
@@ -1110,7 +1093,7 @@ func _open_stake_sheet() -> void:
 	var box: VBoxContainer = sheet["box"]
 	var footer: VBoxContainer = sheet["footer"]
 	box.add_child(UiKit.label(str(story.get("title", "")), 14, UiKit.INK, true))
-	box.add_child(UiKit.wrap("Chỉ dành cho người đọc. Stake là khoản giữ nguyên, hoàn 100% gốc khi đáo hạn; không lãi, không thưởng ảo. Điểm stake chỉ mở quyền mua NFT.", 9, UiKit.MUTED))
+	box.add_child(UiKit.wrap("Chỉ dành cho người đọc. Stake là khoản giữ nguyên, hoàn 100% gốc khi đáo hạn; không lãi, không thưởng ảo.", 9, UiKit.MUTED))
 
 	box.add_child(UiKit.label("Xem với vai trò", 8, UiKit.MUTED))
 	var account_row := HBoxContainer.new()
@@ -1133,7 +1116,7 @@ func _open_stake_sheet() -> void:
 	box.add_child(UiKit.badge("Đủ điều kiện · vai trò Độc giả" if eligible else "Không thể stake", UiKit.OK if eligible else UiKit.WARN_INK, UiKit.OK_SOFT if eligible else UiKit.WARN_BG))
 	box.add_child(UiKit.wrap(str(eligibility.get("message", "")), 9, UiKit.MUTED))
 
-	box.add_child(UiKit.label("Số INK stake · 100 INK = 1 Pi", 8, UiKit.MUTED))
+	box.add_child(UiKit.label("Số INK stake", 8, UiKit.MUTED))
 	var amount_input := _sheet_line_edit("100")
 	amount_input.editable = eligible
 	box.add_child(amount_input)
@@ -1165,12 +1148,11 @@ func _open_stake_sheet() -> void:
 	var quote_box := VBoxContainer.new()
 	quote_box.add_theme_constant_override("separation", 4)
 	quote.add_child(quote_box)
-	var pi_label := UiKit.label("", 8, UiKit.MUTED)
+	var amount_label := UiKit.label("", 8, UiKit.MUTED)
 	var score_label := UiKit.label("", 9, UiKit.ACCENT, true)
-	var nft_label := UiKit.label("", 8, UiKit.INK_2)
 	var rank_label := UiKit.label("", 8, UiKit.INK_2)
 	var due_label := UiKit.label("", 8, UiKit.OK)
-	for label in [pi_label, score_label, nft_label, rank_label, due_label, UiKit.label("Tự động hoàn 100% INK gốc · không lãi, không thưởng ảo.", 8, UiKit.OK)]:
+	for label in [amount_label, score_label, rank_label, due_label, UiKit.label("Tự động hoàn 100% INK gốc · không lãi, không thưởng ảo.", 8, UiKit.OK)]:
 		quote_box.add_child(label)
 	box.add_child(quote)
 	box.add_child(UiKit.label("Khả dụng %s INK" % UiKit.token(app.wallet_state.available_leaf), 8, UiKit.MUTED))
@@ -1188,9 +1170,8 @@ func _open_stake_sheet() -> void:
 		var valid: bool = amount > 0.0 and raw_days >= 1 and raw_days <= 90
 		var multiplier: float = app.story_staking.duration_multiplier(days)
 		var boost: float = app.story_staking.boost_score(amount, days)
-		pi_label.text = "≈ %.2f Pi · 100 INK = 1 Pi" % (maxf(amount, 0.0) / StoryDetailData.INK_PER_PI)
+		amount_label.text = "Khóa %s INK trong %d ngày" % [UiKit.token(maxf(amount, 0.0)), days]
 		score_label.text = "Hệ số %.1fx · Boost Score +%.1f" % [multiplier, boost]
-		nft_label.text = "Điểm NFT sau stake %.1f · mốc Allowlist %.0f" % [detail_engine.nft_points(story_id) + boost, StoryDetailData.NFT_ALLOWLIST_POINTS]
 		rank_label.text = "Thứ hạng dự kiến: #%d" % app.story_staking.projected_rank(story_id, amount, days, "reader")
 		var due: int = int(app.story_staking.simulated_now) + days * 86400
 		due_label.text = "Tự động hoàn 100%% %s INK vào %s" % [UiKit.token(amount), app.story_staking.time_label(due)]
@@ -1199,18 +1180,12 @@ func _open_stake_sheet() -> void:
 	days_input.text_changed.connect(func(_value: String) -> void: refresh.call())
 	refresh.call()
 
-	var swap := UiKit.button("Thiếu INK? Đổi Pi → INK theo số đang thiếu", false, 9)
-	swap.pressed.connect(func() -> void:
-		var amount: float = app.story_staking.normalize_amount(WalletTypes.parse_amount(amount_input.text))
-		var missing := maxf(0.0, amount - app.wallet_state.available_leaf)
-		if missing <= 0.0:
-			_toast("Số dư INK hiện đã đủ.")
-			return
-		var result: Dictionary = app.wallet_state.swap("pi_to_leaf", missing / WalletTypes.RATE_INK_PER_PI)
-		_toast(str(result.get("message", "Không đổi được Pi.")))
-		refresh.call()
+	var deposit_button := UiKit.button("Nạp thêm INK", false, 9)
+	deposit_button.pressed.connect(func() -> void:
+		app._close_sheets()
+		app.go_tab("wallet")
 	)
-	box.add_child(swap)
+	box.add_child(deposit_button)
 
 	confirm.pressed.connect(func() -> void:
 		var amount: float = app.story_staking.normalize_amount(WalletTypes.parse_amount(amount_input.text))
@@ -1338,8 +1313,8 @@ func _open_report_sheet() -> void:
 	var deposit_box := VBoxContainer.new()
 	deposit_box.add_theme_constant_override("separation", 4)
 	deposit_panel.add_child(deposit_box)
-	deposit_box.add_child(UiKit.label("Cọc %s INK · ≈ %.2f Pi" % [UiKit.token(deposit), deposit / StoryDetailData.INK_PER_PI], 12, UiKit.ACCENT, true))
-	deposit_box.add_child(UiKit.wrap("100 INK = 1 Pi. Tố cáo đúng: hoàn 20 INK và chia 20% (200 INK) từ cọc 1.000 INK của tác phẩm vi phạm. Tố cáo sai: mất cọc 20 INK.", 8, UiKit.INK_2))
+	deposit_box.add_child(UiKit.label("Cọc %s INK" % UiKit.token(deposit), 12, UiKit.ACCENT, true))
+	deposit_box.add_child(UiKit.wrap("Tố cáo đúng: hoàn 20 INK và chia 20% (200 INK) từ cọc 1.000 INK của tác phẩm vi phạm. Tố cáo sai: mất cọc 20 INK.", 8, UiKit.INK_2))
 	deposit_box.add_child(UiKit.label("Khả dụng %s INK" % UiKit.token(app.wallet_state.available_leaf), 8, UiKit.MUTED))
 	box.add_child(deposit_panel)
 
@@ -1351,16 +1326,12 @@ func _open_report_sheet() -> void:
 	refresh.call()
 
 	if app.wallet_state.available_leaf < deposit:
-		var missing: float = deposit - app.wallet_state.available_leaf
-		var swap := UiKit.button("Đổi %.2f Pi → %s INK để đủ cọc" % [missing / StoryDetailData.INK_PER_PI, UiKit.token(missing)], false, 9)
-		swap.pressed.connect(func() -> void:
-			var result: Dictionary = app.wallet_state.swap("pi_to_leaf", (deposit - app.wallet_state.available_leaf) / StoryDetailData.INK_PER_PI)
-			_toast(str(result.get("message", "Không đổi được Pi.")))
-			if bool(result.get("ok", false)):
-				app._close_sheets()
-				_open_report_sheet()
+		var deposit_button := UiKit.button("Nạp thêm INK", false, 9)
+		deposit_button.pressed.connect(func() -> void:
+			app._close_sheets()
+			app.go_tab("wallet")
 		)
-		box.add_child(swap)
+		box.add_child(deposit_button)
 
 	confirm.pressed.connect(func() -> void:
 		var result: Dictionary = app.report_center.submit_report(story, str(state["reason"]), evidence.text, chapters_input.text, str(state["scope"]), str(app.current_user_label()))

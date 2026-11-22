@@ -1,4 +1,4 @@
-class_name WalletState
+﻿class_name WalletState
 extends RefCounted
 
 signal changed
@@ -10,15 +10,12 @@ var store: Variant
 var pi_balance := 0.0
 var available_leaf := 0.0
 var locked_leaf := 0.0
-var author_deposit_leaf := 0.0
-var required_author_deposit_leaf := 200.0
 var review_locked_leaf := 0.0
 var translator_pool_locked_leaf := 0.0
 var translator_application_locked_leaf := 0.0
 var unlock_earnings_leaf := 0.0
 var reserve_pi := 0.0
 var reserve_leaf := 0.0
-var nft_sale_pool_leaf := 0.0
 var daily_limit_pi := DAILY_LIMIT_PI
 var daily_used_pi := 0.0
 var daily_key := ""
@@ -52,8 +49,6 @@ func initialize(p_store: Variant) -> void:
 	var initial_data := WalletMockData.balances()
 	available_leaf = float(initial_data.available_leaf)
 	locked_leaf = float(initial_data.locked_leaf)
-	author_deposit_leaf = float(initial_data.get("author_deposit_leaf", 0.0))
-	required_author_deposit_leaf = float(initial_data.get("required_author_deposit_leaf", 200.0))
 	review_locked_leaf = locked_leaf
 	translator_pool_locked_leaf = 0.0
 	translator_application_locked_leaf = 0.0
@@ -78,7 +73,6 @@ func initialize(p_store: Variant) -> void:
 	unlock_earnings_leaf = float(initial_data.unlock_earnings_leaf)
 	reserve_pi = float(initial_data.reserve_pi)
 	reserve_leaf = float(initial_data.reserve_leaf)
-	nft_sale_pool_leaf = 0.0
 	daily_limit_pi = float(initial_data.daily_limit_pi)
 	daily_used_pi = float(initial_data.daily_used_pi)
 	daily_key = str(initial_data.daily_key)
@@ -101,26 +95,6 @@ func remaining_daily_pi() -> float:
 	return maxf(0.0, daily_limit_pi - daily_used_pi)
 
 
-func author_deposit_shortfall() -> float:
-	return maxf(0.0, required_author_deposit_leaf - author_deposit_leaf)
-
-
-func top_up_author_deposit(amount: float) -> Dictionary:
-	if amount <= 0.0:
-		return {"ok": false, "message": "Nhập số INK lớn hơn 0."}
-	if amount > author_deposit_shortfall() + 0.000001:
-		return {"ok": false, "message": "Chỉ cần bổ sung tối đa %s INK để đạt ngưỡng." % UiKit.token(author_deposit_shortfall())}
-	if amount > available_leaf + 0.000001:
-		return {"ok": false, "message": "INK khả dụng không đủ để bổ sung ký quỹ."}
-	available_leaf = snappedf(available_leaf - amount, 0.01)
-	author_deposit_leaf = snappedf(author_deposit_leaf + amount, 0.01)
-	var entry := _entry("author_deposit", "Bổ sung ký quỹ Tác giả", -amount, "INK", "Đang ký quỹ", "INK được chuyển khỏi số dư khả dụng vào quỹ bảo chứng mở bán chương trả phí.")
-	entry["deposit_leaf"] = author_deposit_leaf
-	_append(entry)
-	_save()
-	return {"ok": true, "message": "Đã bổ sung %s INK ký quỹ." % UiKit.token(amount), "deposit_leaf": author_deposit_leaf}
-
-
 func validate_swap(direction: String, amount: float) -> String:
 	if amount <= 0.0:
 		return "Nhập số lượng lớn hơn 0."
@@ -138,6 +112,37 @@ func validate_swap(direction: String, amount: float) -> String:
 		if amount / WalletTypes.RATE_INK_PER_PI > reserve_pi + 0.000001:
 			return "Quỹ Pi đối ứng hiện không đủ; vui lòng thử lại sau."
 	return ""
+
+
+func validate_pi_deposit(pi_amount: float) -> String:
+	if pi_amount <= 0.0:
+		return "Nhập số Pi đã thanh toán lớn hơn 0."
+	if pi_amount > 100000.0:
+		return "Mỗi lượt nạp tối đa 100.000 Pi trong bản mô phỏng."
+	return ""
+
+
+func deposit_from_pi(pi_amount: float) -> Dictionary:
+	# Pi chỉ tồn tại ở cổng nạp. Khi giao dịch Pi bên ngoài hoàn tất, nền tảng
+	# ghi có đúng số INK theo tỷ giá và giữ Pi trong quỹ đối ứng.
+	var error := validate_pi_deposit(pi_amount)
+	if not error.is_empty():
+		return {"ok": false, "message": error}
+	var credit := snappedf(pi_amount * WalletTypes.RATE_INK_PER_PI, 0.01)
+	available_leaf = snappedf(available_leaf + credit, 0.01)
+	reserve_pi = snappedf(reserve_pi + pi_amount, 0.0001)
+	var entry := _entry(
+		"pi_deposit",
+		"Nạp %s INK từ thanh toán Pi" % UiKit.token(credit),
+		credit,
+		"INK",
+		"Hoàn tất",
+		"Giao dịch Pi đã hoàn tất và được quy đổi đúng %s INK theo tỷ giá 1 Pi = %s INK." % [UiKit.token(credit), UiKit.token(WalletTypes.RATE_INK_PER_PI)]
+	)
+	entry["pi_paid"] = pi_amount
+	_append(entry)
+	_save()
+	return {"ok": true, "message": "Đã nạp %s INK từ %s Pi." % [UiKit.token(credit), UiKit.token(pi_amount)], "ink": credit, "pi": pi_amount, "entry": entry}
 
 
 func swap(direction: String, amount: float) -> Dictionary:
@@ -514,8 +519,6 @@ func _load() -> void:
 		return
 	available_leaf = float(parsed.get("available_leaf", available_leaf))
 	locked_leaf = float(parsed.get("locked_leaf", locked_leaf))
-	author_deposit_leaf = float(parsed.get("author_deposit_leaf", author_deposit_leaf))
-	required_author_deposit_leaf = float(parsed.get("required_author_deposit_leaf", required_author_deposit_leaf))
 	review_locked_leaf = float(parsed.get("review_locked_leaf", locked_leaf))
 	translator_pool_locked_leaf = float(parsed.get("translator_pool_locked_leaf", 0.0))
 	translator_application_locked_leaf = float(parsed.get("translator_application_locked_leaf", 0.0))
@@ -523,7 +526,6 @@ func _load() -> void:
 	unlock_earnings_leaf = float(parsed.get("unlock_earnings_leaf", unlock_earnings_leaf))
 	reserve_pi = float(parsed.get("reserve_pi", reserve_pi))
 	reserve_leaf = float(parsed.get("reserve_leaf", reserve_leaf))
-	nft_sale_pool_leaf = float(parsed.get("nft_sale_pool_leaf", nft_sale_pool_leaf))
 	daily_used_pi = float(parsed.get("daily_used_pi", daily_used_pi))
 	daily_key = str(parsed.get("daily_key", daily_key))
 	pending_withdraw_pi = float(parsed.get("pending_withdraw_pi", pending_withdraw_pi))
@@ -558,8 +560,6 @@ func _save() -> void:
 		file.store_string(JSON.stringify({
 			"available_leaf": available_leaf,
 			"locked_leaf": locked_leaf,
-			"author_deposit_leaf": author_deposit_leaf,
-			"required_author_deposit_leaf": required_author_deposit_leaf,
 			"review_locked_leaf": review_locked_leaf,
 			"translator_pool_locked_leaf": translator_pool_locked_leaf,
 			"translator_application_locked_leaf": translator_application_locked_leaf,
@@ -567,7 +567,6 @@ func _save() -> void:
 			"unlock_earnings_leaf": unlock_earnings_leaf,
 			"reserve_pi": reserve_pi,
 			"reserve_leaf": reserve_leaf,
-			"nft_sale_pool_leaf": nft_sale_pool_leaf,
 			"daily_used_pi": daily_used_pi,
 			"daily_key": daily_key,
 			"pending_withdraw_pi": pending_withdraw_pi,
@@ -635,49 +634,6 @@ func auto_refund_story_position(position: Dictionary, refunded_at: int) -> bool:
 	_append(refund)
 	return true
 
-func purchase_story_nft_leaf(story: Dictionary, price_leaf: float, allowlist_points: float) -> Dictionary:
-	if store == null or story.is_empty():
-		return {"ok": false, "message": "Không tìm thấy NFT của truyện."}
-	var story_id := str(story.get("id", ""))
-	if not StoryDetailData.has_nft_drop(story_id):
-		return {"ok": false, "message": "Truyện này chưa mở bán NFT phiên bản giới hạn."}
-	if allowlist_points < StoryDetailData.NFT_ALLOWLIST_POINTS:
-		return {"ok": false, "message": "Bạn chưa đạt mốc Allowlist 500 điểm."}
-	if not is_equal_approx(price_leaf, StoryDetailData.NFT_REFERENCE_PRICE_INK):
-		return {"ok": false, "message": "Giá NFT hiện tại không hợp lệ."}
-	for pass_item in store.passes:
-		if str(pass_item.get("kind", "")) == "nft" and str(pass_item.get("story_id", "")) == story_id:
-			return {"ok": false, "message": "Bạn đã sở hữu NFT này."}
-	var amount := snappedf(maxf(0.0, price_leaf), 0.01)
-	if amount <= 0.0:
-		return {"ok": false, "message": "Giá NFT không hợp lệ."}
-	if amount > available_leaf + 0.000001:
-		return {"ok": false, "message": "Số dư INK khả dụng không đủ."}
-	available_leaf = snappedf(available_leaf - amount, 0.01)
-	nft_sale_pool_leaf = snappedf(nft_sale_pool_leaf + amount, 0.01)
-	var serial := "#%04d" % (randi() % 10000)
-	var nft := {
-		"id": "nft_%s_%d" % [story_id, Time.get_ticks_msec()],
-		"kind": "nft",
-		"story_id": story_id,
-		"name": "Người bảo trợ · %s" % str(story.get("title", "Truyện")),
-		"tier": "EDITION 1/500",
-		"serial": serial,
-		"since": Time.get_date_string_from_system(),
-		"expires": "Không hết hạn",
-		"color": str(story.get("c1", "#3f5a52")),
-		"perks": ["NFT phiên bản giới hạn", "Huy hiệu người bảo trợ"]
-	}
-	store.passes.push_front(nft)
-	var entry := _entry("story_nft_purchase", "Mua NFT truyện · %s" % str(story.get("title", "Truyện")), -amount, "INK", "Đã sở hữu NFT", "INK chuyển vào quỹ đối soát NFT; không phát sinh INK mới.")
-	entry["story_id"] = story_id
-	entry["nft_id"] = str(nft.get("id", ""))
-	_append(entry)
-	store.call("_save")
-	_save()
-	changed.emit()
-	return {"ok": true, "message": "Đã sở hữu NFT phiên bản giới hạn.", "nft": nft, "entry": entry}
-
 func unlock_chapter_leaf(chapter: Dictionary, price_leaf: float) -> Dictionary:
 	if store == null or chapter.is_empty():
 		return {'ok': false, 'message': 'Không tìm thấy chương cần mở khóa.'}
@@ -695,14 +651,91 @@ func unlock_chapter_leaf(chapter: Dictionary, price_leaf: float) -> Dictionary:
 	unlock_earnings_leaf = snappedf(unlock_earnings_leaf + amount, 0.01)
 	store.unlocks[chapter_id] = true
 	var story: Dictionary = store.story_by_id(str(chapter.get('story_id', '')))
-	var entry := _entry('chapter_unlock_leaf', 'Mở khóa chương %d · %s' % [int(chapter.get('index', 0)), str(story.get('title', 'Tác phẩm'))], -amount, 'INK', 'Đã mở khóa', 'Đã trừ %s INK từ số dư khả dụng; tham chiếu 100 INK = 1 Pi.' % UiKit.token(amount))
+	var split := chapter_revenue_split(chapter)
+	_credit_chapter_revenue(story, amount, split)
+	var entry := _entry('chapter_unlock_leaf', 'Mở khóa chương %d · %s' % [int(chapter.get('index', 0)), str(story.get('title', 'Tác phẩm'))], -amount, 'INK', 'Đã mở khóa', split_detail_text(amount, split))
 	entry['chapter_id'] = chapter_id
 	entry['story_id'] = str(chapter.get('story_id', ''))
+	entry['split'] = split
+	entry['editor'] = split_detail_text(amount, split)
 	_append(entry)
 	store.call('_save')
 	_save()
 	changed.emit()
 	return {'ok': true, 'message': 'Đã mở khóa chương bằng %s INK.' % UiKit.token(amount), 'entry': entry}
+
+
+func chapter_revenue_split(chapter: Dictionary) -> Dictionary:
+	var edition := str(chapter.get('edition_code', 'vi'))
+	if edition.is_empty() or edition == 'vi':
+		return {'author_pct': 90.0, 'translator_pct': 0.0, 'platform_pct': 10.0, 'edition': 'vi', 'translator': ''}
+	var story_id := str(chapter.get('story_id', ''))
+	if store != null:
+		for translation in store.translator_author_translations():
+			if str(translation.get('story_id', '')) != story_id or str(translation.get('code', '')) != edition:
+				continue
+			var locked_split: Dictionary = translation.get('revenue_split', {})
+			if locked_split.is_empty():
+				locked_split = translation
+			return _normalized_chapter_split(
+				float(locked_split.get('author_pct', 60.0)),
+				float(locked_split.get('translator_pct', 30.0)),
+				edition,
+				str(translation.get('translator', ''))
+			)
+		for language in store.translator_languages_for_story(story_id):
+			if str(language.get('code', '')) != edition:
+				continue
+			return _normalized_chapter_split(
+				float(language.get('author_pct', 60.0)),
+				float(language.get('translator_pct', language.get('share', 30.0))),
+				edition,
+				str(language.get('translator', ''))
+			)
+		for post in store.translator_hiring_posts():
+			if str(post.get('story_id', '')) != story_id or str(post.get('code', '')) != edition:
+				continue
+			var share := float(post.get('translator_pct', post.get('share', 30.0)))
+			return _normalized_chapter_split(float(post.get('author_pct', 90.0 - share)), share, edition, '')
+	return _normalized_chapter_split(60.0, 30.0, edition, '')
+
+
+func _normalized_chapter_split(author_pct: float, translator_pct: float, edition: String, translator_name: String) -> Dictionary:
+	# Nền tảng luôn 10%; 90% còn lại chia cho tác giả và dịch giả theo tỷ lệ tác giả đã chốt khi tuyển.
+	var translator_share := clampf(translator_pct, 0.0, 90.0)
+	var author_share := 90.0 - translator_share
+	if author_pct > 0.0 and translator_pct > 0.0 and is_equal_approx(author_pct + translator_pct, 90.0):
+		author_share = author_pct
+		translator_share = translator_pct
+	return {
+		'author_pct': snappedf(author_share, 0.01),
+		'translator_pct': snappedf(translator_share, 0.01),
+		'platform_pct': 10.0,
+		'edition': edition,
+		'translator': translator_name
+	}
+
+
+func _credit_chapter_revenue(story: Dictionary, amount: float, split: Dictionary) -> void:
+	if store == null or story.is_empty() or amount <= 0.0:
+		return
+	var author_ink := snappedf(amount * float(split.get('author_pct', 90.0)) / 100.0, 0.01)
+	var translator_ink := snappedf(amount * float(split.get('translator_pct', 0.0)) / 100.0, 0.01)
+	var platform_ink := snappedf(amount * float(split.get('platform_pct', 10.0)) / 100.0, 0.01)
+	if store.has_method('credit_chapter_revenue'):
+		store.call('credit_chapter_revenue', story, author_ink, str(split.get('translator', '')), translator_ink, platform_ink)
+
+
+func split_detail_text(amount: float, split: Dictionary) -> String:
+	var author_pct := float(split.get('author_pct', 90.0))
+	var translator_pct := float(split.get('translator_pct', 0.0))
+	var platform_pct := float(split.get('platform_pct', 10.0))
+	var parts := PackedStringArray()
+	parts.append("Tác giả %s%% (%s INK)" % [UiKit.token(author_pct), UiKit.token(amount * author_pct / 100.0)])
+	if translator_pct > 0.0:
+		parts.append("Dịch giả %s%% (%s INK)" % [UiKit.token(translator_pct), UiKit.token(amount * translator_pct / 100.0)])
+	parts.append("Nền tảng %s%% (%s INK)" % [UiKit.token(platform_pct), UiKit.token(amount * platform_pct / 100.0)])
+	return "Đã trừ %s INK từ số dư khả dụng. Chia doanh thu: %s." % [UiKit.token(amount), " · ".join(parts)]
 
 
 func tip_content(story: Dictionary, recipient_role: String, recipient_name: String, amount_leaf: float) -> Dictionary:
@@ -718,7 +751,7 @@ func tip_content(story: Dictionary, recipient_role: String, recipient_name: Stri
 	var role_label := "Tác giả" if recipient_role == "author" else "Dịch giả"
 	available_leaf = snappedf(available_leaf - amount, 0.01)
 	tip_payout_leaf = snappedf(tip_payout_leaf + amount, 0.01)
-	var entry := _entry("tip_" + recipient_role, "Tip %s · %s" % [role_label, str(story.get("title", "Tác phẩm"))], -amount, "INK", "Đã chuyển", "%s INK chuyển trực tiếp cho %s; quy đổi tham chiếu 100 INK = 1 Pi, không phát sinh INK thưởng." % [UiKit.token(amount), recipient_name])
+	var entry := _entry("tip_" + recipient_role, "Tip %s · %s" % [role_label, str(story.get("title", "Tác phẩm"))], -amount, "INK", "Đã chuyển", "%s INK chuyển trực tiếp cho %s; không phát sinh INK thưởng." % [UiKit.token(amount), recipient_name])
 	entry["story_id"] = str(story.get("id", ""))
 	entry["recipient_role"] = recipient_role
 	entry["recipient"] = recipient_name
@@ -777,7 +810,7 @@ func deposit_report(story: Dictionary, reason: String, evidence: String, chapter
 	available_leaf = snappedf(available_leaf - deposit, 0.01)
 	report_deposit_locked_leaf = snappedf(report_deposit_locked_leaf + deposit, 0.01)
 	var scope_label := "cả bộ truyện" if scope == "story" else chapter_numbers.strip_edges()
-	var entry := _entry("report_deposit", "Cọc tố cáo · %s" % str(story.get("title", "Tác phẩm")), -deposit, "INK", "Đang xem xét", "Phạm vi: %s. Cọc %s INK (%s Pi). Tố cáo đúng: hoàn cọc và chia 20%% từ cọc 1.000 INK của tác phẩm vi phạm. Tố cáo sai: mất cọc." % [scope_label, UiKit.token(deposit), UiKit.token(deposit / WalletTypes.RATE_INK_PER_PI)])
+	var entry := _entry("report_deposit", "Cọc tố cáo · %s" % str(story.get("title", "Tác phẩm")), -deposit, "INK", "Đang xem xét", "Phạm vi: %s. Cọc %s INK. Tố cáo đúng: hoàn cọc và chia 20%% từ cọc 1.000 INK của tác phẩm vi phạm. Tố cáo sai: mất cọc." % [scope_label, UiKit.token(deposit)])
 	entry["story_id"] = story_id
 	_append(entry)
 	store.report(story_id, reason, {

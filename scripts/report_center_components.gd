@@ -52,7 +52,7 @@ func header_card(on_toggle: Callable, on_ledger: Callable) -> Control:
 
 	var money_row := HBoxContainer.new()
 	money_row.add_theme_constant_override("separation", 6)
-	money_row.add_child(_dark_stat("INK KHẢ DỤNG", UiKit.token(state.wallet_available()), "≈ %.2f Pi · 100 INK = 1 Pi" % ReportCenterTypes.pi(state.wallet_available()), UiKit.CREAM))
+	money_row.add_child(_dark_stat("INK KHẢ DỤNG", UiKit.token(state.wallet_available()), "dùng cho cọc tố cáo · khiếu nại", UiKit.CREAM))
 	money_row.add_child(_dark_stat("ĐANG KHÓA", UiKit.token(state.wallet_locked()), "cọc tố cáo · khiếu nại · kiểm duyệt", UiKit.GOLD_BRIGHT))
 	box.add_child(money_row)
 
@@ -459,7 +459,7 @@ func appeal_block(case_data: Dictionary) -> Control:
 		box.add_child(UiKit.wrap(str(appeal.get("evidence", "")), 8, UiKit.INK))
 	if str(appeal.get("route", "")) != "":
 		box.add_child(UiKit.label("Tuyến xét lại: %s · %d phiếu đã nộp" % [ReportCenterTypes.route_label(str(appeal.get("route", ""))), state.review_votes(case_data).size()], 7, UiKit.MUTED))
-	box.add_child(UiKit.label("Cọc khiếu nại 100 INK (%s) · hoàn nếu được chấp nhận." % ReportCenterTypes.pi_text(ReportCenterTypes.APPEAL_DEPOSIT_INK), 6, UiKit.MUTED))
+	box.add_child(UiKit.label("Cọc khiếu nại 100 INK · hoàn nếu được chấp nhận.", 6, UiKit.MUTED))
 	return card
 
 
@@ -526,11 +526,11 @@ func allocation_table(plan: Dictionary, verdict: String, with_appeal: bool = fal
 	var total := float(plan.get("total_ink", 0.0))
 	if verdict == ReportCenterTypes.VERDICT_VIOLATION:
 		var fund_text := "%s INK · 1.000 cọc tác phẩm + 100 cọc khiếu nại" % UiKit.token(total) if with_appeal else "%s INK · 1.000 cọc tác phẩm (không khiếu nại)" % UiKit.token(total)
-		box.add_child(_money_row("Tổng quỹ tịch thu", fund_text, UiKit.ACCENT, ReportCenterTypes.pi_text(total)))
+		box.add_child(_money_row("Tổng quỹ tịch thu", fund_text, UiKit.ACCENT, "quỹ xử lý của vụ việc"))
 		var reporter_pool := float(plan.get("reporter_pool_ink", 0.0))
 		var moderator_pool := float(plan.get("moderator_pool_ink", 0.0))
 		var reporter_count := int(plan.get("reporter_count", 0))
-		box.add_child(_money_row("20% cho người tố cáo đúng", "%s INK" % UiKit.token(reporter_pool), UiKit.ACCENT, "%s từ quỹ" % ReportCenterTypes.pi_text(reporter_pool)))
+		box.add_child(_money_row("20% cho người tố cáo đúng", "%s INK" % UiKit.token(reporter_pool), UiKit.ACCENT, "trích từ quỹ xử lý"))
 		if reporter_count > 0:
 			box.add_child(_note("%d người × %s INK chia đều · hoàn thêm 20 INK cọc gốc mỗi người." % [reporter_count, UiKit.token(float(plan.get("reporter_share_ink", 0.0)))]))
 		else:
@@ -546,7 +546,7 @@ func allocation_table(plan: Dictionary, verdict: String, with_appeal: bool = fal
 		_add_tier_shares(box, plan)
 		box.add_child(_note("Hoàn 100%% cọc kiểm duyệt cho phiếu đúng (tổng %s INK)." % UiKit.token(float(plan.get("moderator_refund_total_ink", 0.0)))))
 	box.add_child(_money_row("Phần lẻ về quỹ xử lý", "%s INK" % UiKit.token(float(plan.get("system_remainder_ink", 0.0))), UiKit.MUTED, "không in thêm INK"))
-	box.add_child(UiKit.wrap("Mọi khoản chia lấy từ cọc đã khóa của tác phẩm, cọc khiếu nại và bên thua. Tỷ giá 100 INK = 1 Pi.", 6, UiKit.MUTED))
+	box.add_child(UiKit.wrap("Mọi khoản chia lấy từ cọc đã khóa của tác phẩm, cọc khiếu nại và bên thua.", 6, UiKit.MUTED))
 	return card
 
 
@@ -582,7 +582,7 @@ func resolution_block(case_data: Dictionary) -> Control:
 		box.add_child(UiKit.wrap("Sau 48h và 1 lần gia hạn vẫn chưa đủ 10 phiếu hợp lệ. Vụ được gỡ khỏi danh sách hoạt động; hoàn 20 INK cọc tố cáo cho từng người gửi và 100% cọc kiểm duyệt cho người đã chấm. Cọc tác phẩm tiếp tục chu kỳ 90 ngày.", 8, UiKit.INK_2))
 		var refund_total := float(resolution.get("refund_total_ink", 0.0))
 		if refund_total > 0.0:
-			box.add_child(_money_row("Tổng hoàn cọc (tố cáo + kiểm duyệt)", _signed(refund_total), UiKit.OK, ReportCenterTypes.pi_text(refund_total)))
+			box.add_child(_money_row("Tổng hoàn cọc (tố cáo + kiểm duyệt)", _signed(refund_total), UiKit.OK, "hoàn về ví khả dụng"))
 		return card
 	if str(case_data.get("status", "")) == ReportCenterTypes.STATUS_EXPIRED:
 		box.add_child(UiKit.badge("Quá hạn gom · đã hoàn 20 INK", UiKit.MUTED, UiKit.PAPER_DEEP))
@@ -611,7 +611,7 @@ func resolution_block(case_data: Dictionary) -> Control:
 			var amount := float(line.get("amount_ink", 0.0))
 			total += amount
 			box.add_child(_money_row(str(line.get("label", "Khoản chốt")), _signed(amount), UiKit.OK if amount >= 0.0 else UiKit.ACCENT, ""))
-		box.add_child(UiKit.label("Tổng về ví: %s · %s" % [_signed(total), ReportCenterTypes.pi_text(total)], 8, UiKit.OK if total >= 0.0 else UiKit.ACCENT, true))
+		box.add_child(UiKit.label("Tổng về ví: %s" % _signed(total), 8, UiKit.OK if total >= 0.0 else UiKit.ACCENT, true))
 	return card
 
 
@@ -659,9 +659,6 @@ func ledger_row(entry: Dictionary) -> Control:
 		var value := UiKit.label(_signed(amount), 9, UiKit.OK if amount > 0.0 else UiKit.ACCENT, true)
 		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		value_col.add_child(value)
-		var pi_label := UiKit.label("≈ %.2f Pi" % ReportCenterTypes.pi(absf(amount)), 5, UiKit.MUTED)
-		pi_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		value_col.add_child(pi_label)
 	else:
 		value_col.add_child(UiKit.badge(_ledger_state_text(kind), UiKit.WARN_INK if _is_lock(kind) else UiKit.ACCENT, UiKit.WARN_BG if _is_lock(kind) else UiKit.ACCENT_SOFT))
 	row.add_child(value_col)

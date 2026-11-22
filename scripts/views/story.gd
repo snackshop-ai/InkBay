@@ -39,7 +39,6 @@ func build(p_app: Control, p_slug: String) -> void:
 
 	col.add_child(_build_header(story))
 	col.add_child(_build_actions(story))
-	col.add_child(_build_pass(story))
 	col.add_child(_build_translations(story))
 	col.add_child(_build_chapters(story))
 	col.add_child(_build_report(story))
@@ -69,8 +68,6 @@ func _build_header(story: Dictionary) -> Control:
 	badges.add_theme_constant_override("v_separation", 6)
 	badges.add_child(UiKit.badge(str(story.get("genre", "")), UiKit.ACCENT_LIGHT, UiKit.ACCENT_SOFT))
 	badges.add_child(UiKit.badge(str(story.get("status", "")), UiKit.OK, UiKit.OK_SOFT))
-	if not app.store.earn_campaign(story).is_empty():
-		badges.add_child(UiKit.badge("READ-TO-EARN", UiKit.GOLD, UiKit.WARN_BG))
 	info.add_child(badges)
 
 	var title := UiKit.label(str(story.get("title", "")), 22, UiKit.INK, true)
@@ -105,14 +102,6 @@ func _build_header(story: Dictionary) -> Control:
 		item.add_child(UiKit.label(str(pair[1]), 9, UiKit.MUTED))
 		stats.add_child(item)
 	info.add_child(stats)
-
-	var owned: Dictionary = app.store.pass_for(str(story.get("id", "")))
-	if not owned.is_empty():
-		var owned_row := HBoxContainer.new()
-		owned_row.add_theme_constant_override("separation", 6)
-		owned_row.add_child(UiKit.dot(UiKit.OK, 7))
-		owned_row.add_child(UiKit.label("Đang sở hữu %s %s" % [str(owned.get("name", "Pass")), str(owned.get("serial", ""))], 10, UiKit.OK))
-		info.add_child(owned_row)
 
 	var synopsis := UiKit.wrap(str(story.get("synopsis", "")), 11, UiKit.INK_2)
 	box.add_child(synopsis)
@@ -155,74 +144,7 @@ func _build_actions(story: Dictionary) -> Control:
 	row.add_child(save_button)
 	box.add_child(row)
 
-	var campaign: Dictionary = app.store.earn_campaign(story)
-	if not campaign.is_empty():
-		var earn := PanelContainer.new()
-		earn.add_theme_stylebox_override("panel", UiKit.box(UiKit.WARN_BG, 12, UiKit.WARN_LINE, 1, Vector4(12, 8, 12, 8)))
-		var earn_row := HBoxContainer.new()
-		earn_row.add_theme_constant_override("separation", 8)
-		earn_row.add_child(UiKit.label("◈", 13, UiKit.GOLD))
-		earn_row.add_child(UiKit.label("Đọc nhận %d READ mỗi chương" % app.store.earn_rate(story), 10, UiKit.WARN_INK))
-		var fill := Control.new()
-		fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		earn_row.add_child(fill)
-		earn_row.add_child(UiKit.label("hôm nay %d/%d" % [app.store.earned_today(story_id), app.store.earn_cap(story)], 9, UiKit.MUTED))
-		earn.add_child(earn_row)
-		box.add_child(earn)
 	return box
-
-
-func _build_pass(story: Dictionary) -> Control:
-	var story_id := str(story.get("id", ""))
-	var owned: Dictionary = app.store.pass_for(story_id)
-	if not owned.is_empty():
-		var owned_card := UiKit.panel(UiKit.OK_SOFT, 14, Color(UiKit.OK.r, UiKit.OK.g, UiKit.OK.b, 0.5), 1, Vector4(14, 12, 14, 12))
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 10)
-		owned_card.add_child(row)
-		var owned_col := VBoxContainer.new()
-		owned_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		owned_col.add_theme_constant_override("separation", 2)
-		owned_col.add_child(UiKit.label("%s %s" % [str(owned.get("name", "Story Pass")), str(owned.get("serial", ""))], 13, UiKit.INK, true))
-		owned_col.add_child(UiKit.label("Đang hoạt động · " + str(owned.get("expires", "")), 10, UiKit.OK))
-		row.add_child(owned_col)
-		var open := UiKit.button("Bộ sưu tập", false, 11)
-		open.pressed.connect(func() -> void:
-			app.library_segment = "passes"
-			app.go_tab("library")
-		)
-		row.add_child(open)
-		return owned_card
-
-	var price := float(story.get("pass_price", 0.0))
-	if price <= 0.0:
-		return UiKit.label("", 1, UiKit.MUTED)
-
-	var card := UiKit.panel(UiKit.SURFACE, 14, Color(UiKit.GOLD.r, UiKit.GOLD.g, UiKit.GOLD.b, 0.55), 1, Vector4(14, 12, 14, 12))
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 8)
-	card.add_child(col)
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 8)
-	head.add_child(UiKit.label("Story Pass", 14, UiKit.INK, true))
-	head.add_child(UiKit.badge("%.1f USDC" % price, UiKit.GOLD, UiKit.WARN_BG))
-	var fill := Control.new()
-	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(fill)
-	col.add_child(head)
-	col.add_child(UiKit.label("Đọc sớm chương mới, mở toàn bộ chương trả phí và huy hiệu độc giả.", 10, UiKit.MUTED))
-	var buy := UiKit.button("Mua Story Pass", true, 12)
-	buy.pressed.connect(func() -> void:
-		var error: String = app.buy_pass_for(slug)
-		if error.is_empty():
-			app.refresh_wallet()
-			app.toast("Đã mua Story Pass")
-			app.show_story(slug)
-		else:
-			app.toast(error)
-	)
-	col.add_child(buy)
-	return card
 
 
 func _build_chapters(story: Dictionary) -> Control:

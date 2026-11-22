@@ -173,7 +173,7 @@ func create_stake(story_id: String, amount_leaf: float, duration_days: int, role
 	}
 	var score := _position_score(position)
 	position["boost_score"] = score
-	position["nft_points_earned"] = score
+	position["boost_points_earned"] = score
 	var stake_result: Dictionary = wallet.stake_story_position(position)
 	if not bool(stake_result.get("ok", false)): return stake_result
 	wallet.story_staking_time = simulated_now

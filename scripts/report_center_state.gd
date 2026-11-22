@@ -8,6 +8,7 @@ const SAVE_PATH := "user://report_center.json"
 var store: Variant
 var wallet: Variant
 var rank: ModeratorRankState
+var moderator_cert: ModeratorCertState
 var current_user_id := "reader_demo"
 var cases: Array = []
 var last_result: Dictionary = {}
@@ -38,6 +39,24 @@ func set_rank_state(p_rank: ModeratorRankState) -> void:
 	rank = p_rank
 	if rank != null:
 		rank.set_user(current_user_id)
+
+
+func set_moderator_cert(state: ModeratorCertState) -> void:
+	moderator_cert = state
+
+
+func cert_lock_reason() -> String:
+	if moderator_cert == null:
+		return ""
+	if moderator_cert.status() == ModeratorCertTypes.STATUS_NONE:
+		return "Chưa có Chứng chỉ Kiểm duyệt viên. Thi bài cấp chứng chỉ (45/30/25) để mở quyền nhận ca kiểm duyệt."
+	if moderator_cert.status() == ModeratorCertTypes.STATUS_SUSPENDED:
+		return "Chứng chỉ kiểm duyệt đang SUSPENDED. Không nhận ca mới cho đến khi được phục hồi."
+	return ""
+
+
+func has_moderator_cert() -> bool:
+	return moderator_cert != null and moderator_cert.has_active_cert()
 
 
 func sync_from_store() -> void:
@@ -75,10 +94,14 @@ func completed_votes() -> int:
 
 
 func has_author_badge() -> bool:
+	if store != null and store.has_method("account_role"):
+		return str(store.account_role()) == "author"
 	return bool(profile().get("author", false))
 
 
 func has_translator_badge() -> bool:
+	if store != null and store.has_method("account_role"):
+		return str(store.account_role()) == "translator"
 	return bool(profile().get("translator", false))
 
 
@@ -93,6 +116,8 @@ func badge_lock_reason() -> String:
 func can_moderate() -> bool:
 	if not badge_lock_reason().is_empty():
 		return false
+	if not cert_lock_reason().is_empty():
+		return false
 	if rank != null and not rank.can_moderate():
 		return false
 	return true
@@ -102,6 +127,9 @@ func moderation_lock_reason() -> String:
 	var role_reason := badge_lock_reason()
 	if not role_reason.is_empty():
 		return role_reason
+	var cert_reason := cert_lock_reason()
+	if not cert_reason.is_empty():
+		return cert_reason
 	if rank != null:
 		var rank_status := rank.status()
 		if rank_status == ModeratorRankTypes.STATUS_LOCKED_CONFLICT or rank_status == ModeratorRankTypes.STATUS_INELIGIBLE_ROLE:
@@ -615,7 +643,7 @@ func submit_report(story: Dictionary, reason: String, evidence: String, chapters
 		return {"ok": false, "message": "Cửa sổ gom 30 ngày của vụ này đã đóng và cọc đã được hoàn cho người gửi trước đó."}
 	var deposit := ReportCenterTypes.REPORT_DEPOSIT_INK
 	if wallet_available() < deposit - 0.000001:
-		return {"ok": false, "message": "Cần %s INK để đặt cọc tố cáo; số dư khả dụng không đủ. Có thể đổi Pi → INK theo 100 INK = 1 Pi." % UiKit.token(deposit)}
+		return {"ok": false, "message": "Cần %s INK để đặt cọc tố cáo; số dư khả dụng không đủ. Hãy nạp thêm INK vào ví." % UiKit.token(deposit)}
 	if case_data.is_empty():
 		case_data = _new_case(story, reason, clean_evidence, clean_chapters, scope, source)
 		cases.push_front(case_data)
@@ -645,14 +673,14 @@ func submit_report(story: Dictionary, reason: String, evidence: String, chapters
 		"report_center_case_id": case_id,
 		"status": "Đang gom tố cáo 30 ngày"
 	})
-	_append_ledger("report_deposit", "Khóa cọc tố cáo · %s" % str(story.get("title", "")), 0.0, case_id, "Đã khóa %s INK (%s)." % [UiKit.token(deposit), ReportCenterTypes.pi_text(deposit)])
+	_append_ledger("report_deposit", "Khóa cọc tố cáo · %s" % str(story.get("title", "")), 0.0, case_id, "Đã khóa %s INK." % UiKit.token(deposit))
 	var opened := _maybe_open_l1(case_data, _now())
 	_save()
 	changed.emit()
 	var count := reporter_count(case_data, true)
 	if opened:
 		return {"ok": true, "message": "Đã đủ 5/5 độc giả · vụ việc mở phễu 48h. Cọc %s INK của bạn đang được giữ." % UiKit.token(deposit), "case": case_data}
-	return {"ok": true, "message": "Đã gửi tố cáo · %d/%d độc giả · cọc %s INK (%s) đang giữ trong hạn 30 ngày." % [count, ReportCenterTypes.REPORT_THRESHOLD, UiKit.token(deposit), ReportCenterTypes.pi_text(deposit)], "case": case_data}
+	return {"ok": true, "message": "Đã gửi tố cáo · %d/%d độc giả · cọc %s INK đang giữ trong hạn 30 ngày." % [count, ReportCenterTypes.REPORT_THRESHOLD, UiKit.token(deposit)], "case": case_data}
 
 
 # ---------------------------------------------------------------- bỏ phiếu
@@ -736,7 +764,7 @@ func place_vote(case_id: String, verdict: String, note: String, stake_ink: float
 		votes.append(vote)
 		appeal["votes"] = votes
 		case_data["appeal"] = appeal
-	_append_ledger("moderation_stake", "Khóa cọc kiểm duyệt · %s" % str(case_data.get("story_title", "")), 0.0, case_id, "Cấp %d · đã khóa %s INK (%s)." % [tier, UiKit.token(stake), ReportCenterTypes.pi_text(stake)])
+	_append_ledger("moderation_stake", "Khóa cọc kiểm duyệt · %s" % str(case_data.get("story_title", "")), 0.0, case_id, "Cấp %d · đã khóa %s INK." % [tier, UiKit.token(stake)])
 	var now := _now()
 	var resolved_message := ""
 	if round_key == "l1":
@@ -789,7 +817,7 @@ func author_appeal(case_id: String, reason: String, evidence: String) -> Diction
 	appeal["wallet_locked"] = true
 	appeal["requested_at"] = _now()
 	case_data["appeal"] = appeal
-	_append_ledger("appeal_deposit", "Khóa cọc khiếu nại · %s" % str(case_data.get("story_title", "")), 0.0, case_id, "Đã khóa %s INK (%s)." % [UiKit.token(deposit), ReportCenterTypes.pi_text(deposit)])
+	_append_ledger("appeal_deposit", "Khóa cọc khiếu nại · %s" % str(case_data.get("story_title", "")), 0.0, case_id, "Đã khóa %s INK." % UiKit.token(deposit))
 	_start_review(case_data, _now(), false)
 	_save()
 	changed.emit()

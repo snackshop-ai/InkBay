@@ -1,4 +1,4 @@
-class_name StoryDetailEngine
+﻿class_name StoryDetailEngine
 extends RefCounted
 
 const CURRENT_ACCOUNT := StoryStakingData.CURRENT_ACCOUNT
@@ -114,40 +114,9 @@ func unlock_chapter(story: Dictionary, chapter: Dictionary) -> Dictionary:
 		return {"ok": true, "message": "Chương này đã sẵn sàng để đọc."}
 	return wallet.unlock_chapter_leaf(chapter, float(effective_chapter_price(story, chapter)))
 
-func nft_points(story_id: String) -> float:
-	var seen: Dictionary = {}
-	var total := 0.0
-	var positions: Array = wallet.story_staking_positions.duplicate()
-	for position in wallet.story_staking_history:
-		positions.append(position)
-	for position in positions:
-		var position_id := str(position.get("id", ""))
-		if position_id.is_empty() or seen.has(position_id):
-			continue
-		if str(position.get("actor_id", "")) != CURRENT_ACCOUNT or str(position.get("story_id", "")) != story_id:
-			continue
-		seen[position_id] = true
-		var amount := float(position.get("amount_leaf", 0.0))
-		var days := int(position.get("duration_days", 1))
-		total += float(position.get("nft_points_earned", staking.boost_score(amount, days)))
-	return total
-
-func owned_nft(story_id: String) -> Dictionary:
-	for pass_item in store.passes:
-		if str(pass_item.get("kind", "")) == "nft" and str(pass_item.get("story_id", "")) == story_id:
-			return pass_item
-	return {}
-
 func stake_eligibility(story_id: String) -> Dictionary:
 	return staking.can_stake_story(story_id)
 
 func create_stake(story_id: String, amount_leaf: float, days: int) -> Dictionary:
 	return staking.create_stake(story_id, amount_leaf, days, "reader", str(store.creator_author))
 
-func purchase_nft(story_id: String) -> Dictionary:
-	var story: Dictionary = store.story_by_id(story_id)
-	if story.is_empty() or not StoryDetailData.has_nft_drop(story_id):
-		return {"ok": false, "message": "Truyện này chưa mở bán NFT phiên bản giới hạn."}
-	if nft_points(story_id) < StoryDetailData.NFT_ALLOWLIST_POINTS:
-		return {"ok": false, "message": "Bạn chưa đạt mốc Allowlist 500 điểm."}
-	return wallet.purchase_story_nft_leaf(story, StoryDetailData.NFT_REFERENCE_PRICE_INK, nft_points(story_id))

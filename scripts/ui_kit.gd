@@ -229,7 +229,7 @@ static func money(n: int) -> String:
 		count += 1
 		if count % 3 == 0 and i > 0:
 			out = "." + out
-	return ("-" if neg else "") + out + "đ"
+	return ("-" if neg else "") + out + " INK"
 
 
 static func group_int(n: int) -> String:

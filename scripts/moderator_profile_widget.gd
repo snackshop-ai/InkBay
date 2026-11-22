@@ -427,15 +427,6 @@ func simulator_groups(on_refresh: Callable) -> Array:
 				{"label": "+1 ca chấm đúng", "run": func() -> void: _run_sim(rank.simulate_correct(), on_refresh), "disabled": locked},
 				{"label": "+1 ca chấm sai", "run": func() -> void: _run_sim(rank.simulate_wrong(), on_refresh), "disabled": locked},
 				{"label": "+1 ca quá hạn", "run": func() -> void: _run_sim(rank.simulate_timeout(), on_refresh), "disabled": locked}
-			]
-		},
-		{
-			"title": "Vai trò & xung đột lợi ích",
-			"tag": ModeratorRankTypes.status_label(status),
-			"note": "Nhận huy hiệu Tác giả/Dịch giả sẽ khóa kiểm duyệt và giữ nguyên lịch sử ca.",
-			"items": [
-				{"label": "Chuyển Tác giả", "run": func() -> void: _convert(ModeratorRankTypes.ROLE_AUTHOR, on_refresh), "disabled": locked},
-				{"label": "Chuyển Dịch giả", "run": func() -> void: _convert(ModeratorRankTypes.ROLE_TRANSLATOR, on_refresh), "disabled": locked}
 			],
 			"footer": {"label": "Đặt lại hồ sơ mẫu", "tone": "danger", "run": func() -> void: _run_sim(rank.reset_current(), on_refresh)}
 		},
@@ -456,13 +447,6 @@ func _run_sim(result: Dictionary, on_refresh: Callable) -> void:
 		_toast(str(result.get("message", "Không chạy được mô phỏng.")))
 		return
 	_toast(str(result.get("message", "Đã cập nhật chỉ số uy tín.")))
-	if on_refresh.is_valid():
-		on_refresh.call()
-
-
-func _convert(role: String, on_refresh: Callable) -> void:
-	var result: Dictionary = rank.convert_role(role)
-	_toast(str(result.get("message", "Đã cập nhật vai trò.")))
 	if on_refresh.is_valid():
 		on_refresh.call()
 
