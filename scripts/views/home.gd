@@ -40,7 +40,7 @@ func build(p_app: Control) -> void:
 	col.add_child(_author_section())
 	col.add_child(_updates_section())
 	col.add_child(_suggestions_section())
-	col.add_child(UiKit.label("Nét Chữ · bản demo Web3 · ví và giao dịch mô phỏng trên máy", 9, UiKit.MUTED))
+	col.add_child(UiKit.label("Inkwell · bản demo Web3 · ví và giao dịch mô phỏng trên máy", 9, UiKit.MUTED))
 
 	resized.connect(_on_resized)
 	_on_resized.call_deferred()

@@ -201,7 +201,7 @@ func _data_card() -> Control:
 
 
 func _about_card() -> Control:
-	var parts := _card("Về Nét Chữ")
+	var parts := _card("Về Inkwell")
 	var box: VBoxContainer = parts[1]
 	box.add_child(UiKit.wrap("Nền tảng đọc truyện Web3 của tác giả Việt. Tác giả nhận 88% mỗi giao dịch; XP, READ và số dư đang giữ hiển thị minh bạch.", 11, UiKit.INK_2))
 	box.add_child(UiKit.label("Phiên bản 0.2 · bản dựng Godot · 4 tab di động", 10, UiKit.MUTED))

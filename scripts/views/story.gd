@@ -527,6 +527,7 @@ func _apply_step_sample(sheet: Dictionary, story: Dictionary, form: Dictionary) 
 
 	var submit := UiKit.button("Gửi hồ sơ & bản dịch thử", true, 11)
 	submit.custom_minimum_size = Vector2(0, 40)
+	box.add_child(UiKit.wrap("Khi gửi, 100 INK sẽ bị khóa vào bể thưởng kiểm duyệt. Hệ thống mời riêng 30–40 người bản ngữ đủ điều kiện để lấp 20 suất.", 8, UiKit.MUTED))
 	submit.pressed.connect(func() -> void: _apply_submit(sheet, story, form, draft.text))
 	footer.add_child(submit)
 	var back := UiKit.ghost_button("← Hồ sơ", 10)
@@ -555,11 +556,61 @@ func _apply_submit(sheet: Dictionary, story: Dictionary, form: Dictionary, text:
 		"machine_note": "Ghi nhận thao tác dán nhanh, hội đồng kiểm tra lại." if bool(form.get("paste_flag", false)) else "Chưa ghi nhận cảnh báo.",
 		"fraud": {"paste_detected": bool(form.get("paste_flag", false)), "typing_seconds": elapsed, "similarity": 0.0}
 	}
+	var had_pool_credit: bool = app.wallet_state.has_translation_pool_credit()
+	if not had_pool_credit:
+		var reserve_result: Dictionary = app.wallet_state.reserve_translation_pool()
+		if not bool(reserve_result.get("ok", false)):
+			app.toast(str(reserve_result.get("message", "Cần 100 INK để gửi bản dịch.")))
+			return
 	var result: Dictionary = app.store.translator_apply(slug, str(form["code"]), str(form["experience"]), str(form["pace"]), text, flags)
 	if not bool(result.get("ok", false)):
+		if not had_pool_credit:
+			app.wallet_state.cancel_translation_pool_credit()
 		app.toast(str(result.get("message", "Chưa gửi được hồ sơ")))
 		return
-	_apply_step_done(sheet, story, result.get("application", {}), pct)
+	var application: Dictionary = result.get("application", {})
+	app.wallet_state.bind_translation_pool(str(application.get("id", "")))
+	_apply_assignment_done(sheet, story, application, pct)
+	app.refresh_wallet()
+
+
+func _apply_assignment_done(sheet: Dictionary, _story: Dictionary, application: Dictionary, pct: int) -> void:
+	var box: VBoxContainer = sheet["box"]
+	var footer: VBoxContainer = sheet["footer"]
+	_clear(box)
+	_clear(footer)
+	var seal := UiKit.panel(UiKit.OK_SOFT, 999, Color(UiKit.OK.r, UiKit.OK.g, UiKit.OK.b, 0.4), 1, Vector4(0, 0, 0, 0))
+	seal.custom_minimum_size = Vector2(52, 52)
+	seal.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var mark := UiKit.label("✓", 22, UiKit.OK, true)
+	mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	mark.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	seal.add_child(mark)
+	box.add_child(seal)
+	var title := UiKit.label("Đã khóa bể kiểm duyệt", 18, UiKit.INK, true)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(title)
+	var invites := int(application.get("invite_cohort_size", 0))
+	var body := UiKit.wrap("100 INK đang khóa cho phiên %s. Hệ thống đã gửi %d lời mời riêng tới người bản ngữ đủ điều kiện để nhận tối đa 20 suất. Mỗi suất cọc 1 INK và có 3 giờ để gửi; phiên chốt khi đủ 20 lượt hợp lệ hoặc sau 48 giờ nếu đạt tối thiểu 3 lượt." % [str(application.get("anonymous_id", "ẩn danh")), invites], 9, UiKit.MUTED)
+	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(body)
+	var chips := HFlowContainer.new()
+	chips.add_theme_constant_override("h_separation", 5)
+	chips.add_theme_constant_override("v_separation", 5)
+	chips.add_child(UiKit.badge("Thuật ngữ %d%%" % pct, UiKit.OK, UiKit.OK_SOFT))
+	chips.add_child(UiKit.badge("20 suất mục tiêu", UiKit.GOLD, UiKit.WARN_BG))
+	chips.add_child(UiKit.badge("Double-blind", UiKit.ACCENT, UiKit.ACCENT_SOFT))
+	box.add_child(chips)
+	var open := UiKit.button("Xem trạng thái phiên", true, 11)
+	open.custom_minimum_size = Vector2(0, 40)
+	open.pressed.connect(func() -> void:
+		app._close_sheets()
+		app.open_translator_center("applications")
+	)
+	footer.add_child(open)
+	var close := UiKit.ghost_button("Đóng", 10)
+	close.pressed.connect(func() -> void: app._close_sheets())
+	footer.add_child(close)
 
 
 func _apply_step_done(sheet: Dictionary, _story: Dictionary, application: Dictionary, pct: int) -> void:

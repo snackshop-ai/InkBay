@@ -170,6 +170,62 @@
         "Danh sách lớp dán ở hành lang chính có bốn trăm hai mươi sáu cái tên. Cô đếm ba lần, lần nào cũng ra bốn trăm hai mươi bảy, dù tờ giấy chỉ dài có hai trang.",
         "Đêm thứ ba, cô đi lạc sang phía đông, nơi có một hành lang hẹp mà bản đồ trường không hề vẽ. Đèn ở đó sáng màu mật ong, và ở cuối hành lang có một cánh cửa mở hé, bên trong vọng ra tiếng ai đó đang đọc bài rất khẽ, đúng nhịp như đang chờ cô đến nghe."
       ]
+    },
+    {
+      "id": "s7",
+      "slug": "mua-gio-qua-ngo-nho",
+      "title": "Mùa Gió Qua Ngõ Nhỏ",
+      "author": "Trần Mộc",
+      "genre": "Lãng mạn",
+      "tags": ["Thanh xuân", "Chữa lành", "Thư chưa gửi"],
+      "status": "Đang ra",
+      "featured": false,
+      "synopsis": "Một con ngõ nhỏ có tiệm sửa đồng hồ, một chiếc ghế luôn để trống và lá thư Vy chưa từng gửi đi. Mùa gió năm ấy, cô trở về để tìm người đã lặng lẽ giữ hộ mình một lời hứa.",
+      "c1": "#b87765",
+      "c2": "#38282b",
+      "glyph": "G",
+      "reads": 32400,
+      "rating": 4.7,
+      "free_count": 3,
+      "price": 1200,
+      "pass_price": 0,
+      "updated": "21/11",
+      "hero": "Vy",
+      "place": "con ngõ có tiệm sửa đồng hồ",
+      "chapters": ["Tiệm đồng hồ cuối ngõ", "Lá thư không đề tên", "Chiếc ghế trống", "Mùa gió năm ấy", "Ngày trở về"],
+      "body": [
+        "Ngày Vy trở về, con ngõ vẫn hẹp như trong ký ức. Tiệm sửa đồng hồ cuối đường mở cửa từ sớm, còn chiếc ghế gỗ trước hiên vẫn để trống như thể có người vừa đứng dậy.",
+        "Ông chủ tiệm nhìn cô thật lâu rồi đặt lên bàn một phong thư đã ngả màu. Trên mặt giấy chỉ có một dòng chữ: nếu em còn nhớ, hãy đến vào ngày gió đổi chiều.",
+        "Vy không biết mình đang tìm một người hay tìm lại cô gái năm mười bảy tuổi. Cô chỉ biết lần này mình sẽ không để lá thư nằm im thêm nữa."
+      ]
+    },
+    {
+      "id": "s8",
+      "slug": "vuon-sau-mua",
+      "title": "Khu Vườn Sau Mưa",
+      "author": "Đỗ Nam",
+      "genre": "Đời thường",
+      "tags": ["Chữa lành", "Gia đình", "Miễn phí đọc thử"],
+      "status": "Hoàn thành",
+      "featured": false,
+      "synopsis": "Sau cơn mưa kéo dài suốt một mùa, Phúc trở về căn nhà của bà ngoại và bắt đầu chăm lại khu vườn bỏ quên. Mỗi hạt giống nảy mầm kéo theo một câu chuyện nhỏ về những người từng tìm thấy bình yên ở nơi này.",
+      "c1": "#788c68",
+      "c2": "#26342b",
+      "glyph": "V",
+      "reads": 28600,
+      "rating": 4.9,
+      "free_count": 4,
+      "price": 0,
+      "pass_price": 0,
+      "updated": "20/11",
+      "hero": "Phúc",
+      "place": "khu vườn sau nhà bà ngoại",
+      "chapters": ["Mảnh đất cỏ dại", "Hạt giống đầu mùa", "Chiếc bình màu xanh", "Sau cơn mưa", "Ngày khu vườn nở hoa"],
+      "body": [
+        "Phúc kéo tấm bạt khỏi khu vườn vào một buổi sáng còn đọng mùi đất ướt. Bên dưới lớp lá mục, bà ngoại đã để lại những chiếc chậu nhỏ xếp thành hàng ngay ngắn.",
+        "Trong chiếc bình màu xanh có một mẩu giấy ghi tên từng loại hạt giống. Nét chữ của bà nghiêng về bên phải, giống hệt cách bà vẫn viết tên người lên những gói trà mang tặng hàng xóm.",
+        "Phúc gieo hạt xuống đất, rồi ngồi yên nghe mái hiên nhỏ từng giọt nước cuối cùng. Lần đầu sau nhiều tháng, cậu không thấy cần phải vội đi đâu cả."
+      ]
     }
   ]
 }

@@ -1,5 +1,7 @@
 extends Control
 
+const RecruitmentFlow = preload("res://scripts/recruitment_flow_state.gd")
+
 const DESIGN := Vector2(390.0, 844.0)
 const BEZEL := 12.0
 const STATUS_H := 52.0
@@ -18,7 +20,15 @@ const TAB_TITLES := {
 
 const TAB_NUMBERS := {"explore": "01", "library": "02", "studio": "03", "wallet": "04", "profile": "05"}
 
+const DEMO_ACCOUNTS := [["Độc giả thường · Cấp 1", "reader_demo"], ["Độc giả Cấp 2 · Bảo Trân", "reader_tier2"], ["Độc giả Cấp 3 · Quốc Huy", "reader_tier3"], ["Tác giả · Hạ Vũ", "author_havu"], ["Dịch giả · Minh Anh", "translator_minhanh"]]
+
 var store := NetStore.new()
+var wallet_state := WalletState.new()
+var wallet_vault := WalletVaultState.new()
+var story_staking := StoryStakingEngine.new()
+var report_center := ReportCenterState.new()
+var moderator_rank := ModeratorRankState.new()
+var author_publish: AuthorPublishState
 
 var phone: Control
 var screen: Control
@@ -34,13 +44,27 @@ var status_time: Label
 
 var current_view: Control
 var active_tab := "explore"
-var library_segment := "reading"
+var wallet_swap_direction := "pi_to_leaf"
+var wallet_ledger_filter := WalletVaultTypes.FILTER_ALL
+var wallet_show_all_history := false
+var library_segment := "all"
 var studio_section := "dashboard"
 var current_mode := "tab"
 var tab_items := {}
+var current_user_id := "reader_demo"
 
 
 func _ready() -> void:
+	wallet_state.initialize(store)
+	wallet_vault.initialize(wallet_state, store)
+	story_staking.initialize(store, wallet_state)
+	report_center.initialize(store, wallet_state, current_user_id)
+	moderator_rank.initialize(current_user_id)
+	report_center.set_rank_state(moderator_rank)
+	_sync_wallet_vault_role()
+	author_publish = AuthorPublishState.new(wallet_state, store, report_center)
+	author_publish.ensure_demo()
+	author_publish.process_refunds()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_build_backdrop()
 	_build_phone()
@@ -58,6 +82,44 @@ func _ready() -> void:
 	clock.timeout.connect(_refresh_clock)
 	add_child(clock)
 	_refresh_clock()
+	var review_runtime_clock := Timer.new()
+	review_runtime_clock.wait_time = 15.0
+	review_runtime_clock.autostart = true
+	review_runtime_clock.timeout.connect(_on_review_runtime_clock)
+	add_child(review_runtime_clock)
+
+
+func _on_review_runtime_clock() -> void:
+	var changed := process_review_runtime()
+	if not story_staking.process_due().is_empty():
+		changed = true
+	if report_center.process_due() > 0:
+		changed = true
+	if not author_publish.process_refunds().is_empty():
+		changed = true
+	var vault_changed := false
+	if not wallet_vault.release_due_translations().is_empty():
+		vault_changed = true
+	if not wallet_vault.expire_due_reports().is_empty():
+		vault_changed = true
+	if not wallet_vault.refund_due_stakes().is_empty():
+		vault_changed = true
+	if vault_changed:
+		changed = true
+	if current_view == null:
+		return
+	if current_view.has_method("_update_recruitment_countdowns"):
+		current_view.call("_update_recruitment_countdowns")
+	if not changed:
+		return
+	if active_tab == "studio" and studio_section == "localization":
+		show_studio()
+	elif active_tab == "wallet" and vault_changed:
+		show_wallet_tab()
+	elif active_tab == "library" and current_view.has_method("refresh_library"):
+		current_view.call("refresh_library")
+	elif current_mode == "detail" and current_view.has_method("_render"):
+		current_view.call("_render")
 
 
 func _build_backdrop() -> void:
@@ -116,12 +178,12 @@ func _build_backdrop() -> void:
 	seal.custom_minimum_size = Vector2(38, 38)
 	seal.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	seal.add_theme_stylebox_override("panel", UiKit.box(UiKit.ACCENT, 11, Color(0, 0, 0, 0), 0, Vector4(0, 0, 0, 0)))
-	var seal_text := UiKit.label("N", 20, UiKit.CREAM, true)
+	var seal_text := UiKit.label("I", 20, UiKit.CREAM, true)
 	seal_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	seal_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	seal.add_child(seal_text)
 	side_left.add_child(seal)
-	side_left.add_child(UiKit.tracked("NÉT CHỮ · WEB3", 9, UiKit.GOLD_BRIGHT, 3))
+	side_left.add_child(UiKit.tracked("INKWELL · WEB3", 9, UiKit.GOLD_BRIGHT, 3))
 
 	var headline := UiKit.label("Đọc chậm.\nViết thật.\nNhận đủ.", 42, UiKit.CREAM, true)
 	headline.add_theme_constant_override("line_spacing", 8)
@@ -354,7 +416,41 @@ func _refresh_clock() -> void:
 
 
 func refresh_wallet() -> void:
-	pass
+	wallet_state.sync_pi_from_store()
+	if active_tab == "wallet":
+		show_wallet_tab()
+
+
+func _sync_wallet_vault_role() -> void:
+	wallet_vault.set_role(report_center.has_author_badge(), report_center.has_translator_badge())
+
+
+func open_wallet_pi_withdrawal() -> void:
+	if current_view != null and current_view.has_method("open_pi_withdrawal"):
+		current_view.call("open_pi_withdrawal")
+
+
+func set_current_user_context(user_id: String) -> bool:
+	for account in DEMO_ACCOUNTS:
+		if str(account[1]) == user_id:
+			current_user_id = user_id
+			report_center.set_current_user(user_id)
+			moderator_rank.set_user(user_id)
+			_sync_wallet_vault_role()
+			refresh_wallet()
+			return true
+	return false
+
+
+func demo_account_list() -> Array:
+	return DEMO_ACCOUNTS
+
+
+func current_user_label() -> String:
+	for account in DEMO_ACCOUNTS:
+		if str(account[1]) == current_user_id:
+			return str(account[0])
+	return "Độc giả thường"
 
 
 func _swap(view: Control, mode: String, tab_key: String = "") -> void:
@@ -403,6 +499,8 @@ func show_library() -> void:
 
 
 func show_studio() -> void:
+	author_publish.ensure_demo()
+	author_publish.process_refunds()
 	var view := MStudioView.new()
 	view.build(self)
 	_swap(view, "tab", "studio")
@@ -414,8 +512,44 @@ func show_translator_center(p_section: String = "overview", project_id: String =
 	_swap(view, "detail")
 
 
+func process_review_runtime() -> bool:
+	var changed := false
+	if not RecruitmentFlow.process_due_sessions(store, wallet_state).is_empty():
+		changed = true
+	for expired in store.translator_expire_review_assignments():
+		wallet_state.settle_review_stake(str(expired.get("app_id", "")), false)
+		changed = true
+	for app_id in store.translator_close_due_sessions():
+		var application := store.translator_application(str(app_id))
+		var assignment := store.translator_review_assignment(str(app_id))
+		var session_ready := str(application.get("status", "")) == "ready"
+		if str(assignment.get("status", "")) == "submitted":
+			var count := maxi(1, int(application.get("review_count", 1)))
+			wallet_state.settle_review_stake(str(app_id), true, 100.0 / float(count) if session_ready else 0.0)
+		wallet_state.release_translation_pool(str(app_id), not session_ready)
+		changed = true
+	return changed
+
+
+func cancel_native_review(app_id: String) -> Dictionary:
+	var result: Dictionary = store.translator_cancel_accepted_review(app_id)
+	if bool(result.get("ok", false)):
+		wallet_state.cancel_review_stake(app_id)
+	return result
+
+
 func open_translator_center(p_section: String = "overview") -> void:
 	show_translator_center(p_section)
+
+
+func show_review_center() -> void:
+	var view := MTranslatorView.new()
+	view.build(self, "review", "", true)
+	_swap(view, "detail")
+
+
+func open_review_center() -> void:
+	show_review_center()
 
 
 func open_translator_application(_app_id: String) -> void:
@@ -511,15 +645,32 @@ func author_demo_severe_full() -> void:
 
 
 func show_wallet_tab() -> void:
+	wallet_state.sync_pi_from_store()
+	_sync_wallet_vault_role()
 	var view := MWalletView.new()
 	view.build(self)
 	_swap(view, "tab", "wallet")
+
+func open_story_staking() -> void:
+	var view := MStoryStakingView.new()
+	view.build(self)
+	_swap(view, "detail")
 
 
 func show_profile() -> void:
 	var view := MProfileView.new()
 	view.build(self)
 	_swap(view, "tab", "profile")
+
+
+func show_report_center() -> void:
+	var view := MReportCenterView.new()
+	view.build(self)
+	_swap(view, "detail")
+
+
+func open_report_center() -> void:
+	show_report_center()
 
 
 func show_settings() -> void:
@@ -538,15 +689,25 @@ func show_discover() -> void:
 	show_search("")
 
 
-func show_story(slug: String) -> void:
-	var view := StoryView.new()
-	view.build(self, slug)
+func show_story(slug: String, edition_code: String = "vi") -> void:
+	var view := MStoryDetailView.new()
+	view.build(self, slug, edition_code)
 	_swap(view, "detail")
 
 
-func show_reader(slug: String, chapter_index: Variant, settings_open: bool = false) -> void:
+func show_reader(slug: String, chapter_index: Variant, settings_open: bool = false, edition_code: String = "vi") -> void:
 	var view := ReaderView.new()
-	view.build(self, slug, int(chapter_index), settings_open)
+	var language_code := edition_code
+	var story: Dictionary = store.story_by_slug(slug)
+	var detail_engine := StoryDetailEngine.new()
+	detail_engine.initialize(store, wallet_state, story_staking)
+	var language_available := false
+	for edition in detail_engine.editions_for_story(str(story.get("id", ""))):
+		if str(edition.get("code", "")) == language_code:
+			language_available = true
+	if not language_available:
+		language_code = "vi"
+	view.build(self, slug, int(chapter_index), settings_open, language_code)
 	_swap(view, "detail")
 
 
@@ -665,8 +826,9 @@ func open_sheet(title_text: String, height: float = 560.0) -> Dictionary:
 
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 8)
-	var title := UiKit.label(title_text, 19, UiKit.INK, true)
+	var title := UiKit.wrap(title_text, 19, UiKit.INK, true)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	head.add_child(title)
 	var close := UiKit.ghost_button("Đóng", 11)
 	close.pressed.connect(_close_sheets)
@@ -677,6 +839,7 @@ func open_sheet(title_text: String, height: float = 560.0) -> Dictionary:
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.clip_contents = true
 	scroll.get_v_scroll_bar().modulate = Color(1, 1, 1, 0)
 	col.add_child(scroll)
 	var body := VBoxContainer.new()
@@ -699,8 +862,12 @@ func _fit_sheet(panel: Control, scroll: ScrollContainer, body: VBoxContainer, di
 	await get_tree().process_frame
 	if not is_instance_valid(panel):
 		return
+	var screen_h := 800.0
+	if panel.get_parent() is Control:
+		screen_h = (panel.get_parent() as Control).size.y
+	var limit := minf(max_height, maxf(320.0, screen_h - 44.0))
 	var chrome := maxf(0.0, panel.size.y - scroll.size.y)
-	var target := clampf(body.size.y + chrome + 14.0, 240.0, max_height)
+	var target := clampf(body.size.y + chrome + 14.0, 240.0, limit)
 	panel.offset_top = -target + 30.0
 	var tw := panel.create_tween()
 	tw.set_parallel(true)

@@ -1,10 +1,10 @@
 class_name MProfileView
 extends Control
 
-const WALLET_ADDRESS := "0x7A3f19C4bE82d0a7Ff31c5E9b0D6a8C2f4B19C2b"
 const REFERRAL_CODE := "HAVU-READ"
 const LANG_NAMES := {"en": "English", "ja": "日本語", "ko": "한국어", "es": "Español", "fr": "Français", "zh": "中文"}
 const LANG_ORDER := ["en", "ja", "ko", "es", "fr", "zh"]
+const PROFILE_NATIVE_LANGUAGES := {"vi": "Tiếng Việt", "en": "Tiếng Anh", "ja": "Tiếng Nhật"}
 
 static var translator_status := "none"
 static var translator_langs: Array = []
@@ -22,11 +22,17 @@ func build(p_app: Control) -> void:
 	var col: VBoxContainer = page["col"]
 	col.add_theme_constant_override("separation", 17)
 	col.add_child(_identity())
-	col.add_child(_author_card())
 	col.add_child(_wallet_card())
+	col.add_child(_native_verification_card())
+	col.add_child(_role_entry_cards())
+	col.add_child(_moderator_section())
+	col.add_child(_activity_shortcuts())
+	col.add_child(_author_card())
 	col.add_child(_translator_section())
 	col.add_child(_market_section())
 	col.add_child(_achievements())
+	col.add_child(_reader_controls_card())
+	col.add_child(_notification_settings_card())
 	col.add_child(_settings_card())
 	col.add_child(UiKit.wrap("Hồ sơ và tài sản là dữ liệu mô phỏng trên máy. Giao dịch on-chain trong bản demo không dùng tiền thật.", 8, UiKit.MUTED))
 	if restore_scroll >= 0:
@@ -59,7 +65,11 @@ func _refresh_keep_position() -> void:
 
 
 func _profile() -> Dictionary:
-	return app.store.author_profile(str(app.store.creator_author))
+	var profile: Dictionary = app.store.author_profile(str(app.store.creator_author))
+	profile["name"] = str(app.store.settings.get("profile_display_name", profile.get("name", app.store.creator_author)))
+	profile["handle"] = str(app.store.settings.get("profile_pen_name", profile.get("handle", "")))
+	profile["bio"] = str(app.store.settings.get("profile_bio", profile.get("bio", "Người yêu truyện chữ.")))
+	return profile
 
 
 func _identity() -> Control:
@@ -96,21 +106,36 @@ func _identity() -> Control:
 	var bio := UiKit.wrap(str(profile.get("bio", "Người đọc truyện Việt.")), 9, UiKit.INK_2)
 	info.add_child(bio)
 
-	var gear := MobileUi.icon_button("settings", app.show_settings, 36)
-	gear.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	top.add_child(gear)
+	var role_chips := HFlowContainer.new()
+	role_chips.add_theme_constant_override("h_separation", 4)
+	role_chips.add_theme_constant_override("v_separation", 4)
+	role_chips.add_child(UiKit.badge("Độc giả", UiKit.MUTED, UiKit.PAPER_DEEP))
+	var verified_languages: Array = app.store.translator.get("reviewer", {}).get("verified_languages", [])
+	for language_code in verified_languages:
+		role_chips.add_child(UiKit.badge("Đã xác thực %s" % str(PROFILE_NATIVE_LANGUAGES.get(str(language_code), str(language_code))), UiKit.OK, UiKit.OK_SOFT))
+	if app.store.translator_tier() != "none":
+		role_chips.add_child(UiKit.badge("Dịch giả", UiKit.ACCENT, UiKit.ACCENT_SOFT))
+	if app.store.author_status() != "reader":
+		role_chips.add_child(UiKit.badge("Tác giả", UiKit.GOLD, UiKit.WARN_BG))
+	info.add_child(role_chips)
+
+	var edit := UiKit.ghost_button("Chỉnh sửa", 8)
+	edit.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	edit.pressed.connect(_open_profile_edit)
+	top.add_child(edit)
 
 	var identity := HBoxContainer.new()
 	identity.add_theme_constant_override("separation", 6)
-	var address := WALLET_ADDRESS.substr(0, 6) + "…" + WALLET_ADDRESS.substr(WALLET_ADDRESS.length() - 4, 4)
+	var wallet_address := WalletTypes.PI_WALLET_ADDRESS
+	var address := wallet_address.substr(0, 7) + "…" + wallet_address.substr(wallet_address.length() - 4, 4)
 	var wallet_chip := UiKit.chip("◈ " + address, false, 9)
 	wallet_chip.custom_minimum_size = Vector2(0, 28)
 	wallet_chip.pressed.connect(func() -> void:
-		DisplayServer.clipboard_set(WALLET_ADDRESS)
-		app.toast("Đã sao chép địa chỉ ví")
+		DisplayServer.clipboard_set(wallet_address)
+		app.toast("Đã sao chép mã ví")
 	)
 	identity.add_child(wallet_chip)
-	identity.add_child(UiKit.badge("Polygon", UiKit.PINE, UiKit.GOLD_BRIGHT))
+	identity.add_child(UiKit.badge("Pi Network", UiKit.PINE, UiKit.GOLD_BRIGHT))
 	var fill := Control.new()
 	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	identity.add_child(fill)
@@ -290,10 +315,8 @@ func _stat_rule() -> ColorRect:
 
 
 func _wallet_card() -> Control:
-	var read_balance := float(app.store.tokens.get("READ", 0.0))
-	var usdc_balance := float(app.store.tokens.get("USDC", 0.0))
-	var total_usdc := usdc_balance + read_balance * 0.008
-	var passes_count: int = int(app.store.passes.size())
+	app.wallet_state.sync_pi_from_store()
+	var wallet: WalletState = app.wallet_state
 	var card := UiKit.panel(UiKit.PINE, 20, Color(UiKit.GOLD_BRIGHT.r, UiKit.GOLD_BRIGHT.g, UiKit.GOLD_BRIGHT.b, 0.24), 1, Vector4(15, 13, 15, 13))
 	var glow := TextureRect.new()
 	glow.texture = UiKit.radial_glow(Color(0.95, 0.75, 0.45, 0.28))
@@ -306,34 +329,32 @@ func _wallet_card() -> Control:
 	card.add_child(box)
 
 	var top := HBoxContainer.new()
-	top.add_child(UiKit.tracked("TÀI SẢN TRONG VÍ", 7, UiKit.GOLD_BRIGHT, 2))
+	top.add_child(UiKit.tracked("VÍ PI & INK", 7, UiKit.GOLD_BRIGHT, 2))
 	var fill := Control.new()
 	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(fill)
-	top.add_child(UiKit.badge("ON-CHAIN", UiKit.PINE, UiKit.OK_SOFT))
+	top.add_child(UiKit.badge("MÔ PHỎNG", UiKit.PINE, UiKit.OK_SOFT))
 	box.add_child(top)
-	box.add_child(UiKit.label("≈ %s USDC" % MobileUi.usdc(total_usdc), 28, UiKit.CREAM, true))
-	box.add_child(UiKit.label("READ + USDC · Polygon PoS", 8, Color(0.96, 0.92, 0.85, 0.55)))
+	box.add_child(UiKit.label("%s INK khả dụng" % UiKit.token(wallet.available_leaf), 24, UiKit.CREAM, true))
+	box.add_child(UiKit.label("Giá trị tham chiếu ≈ %.2f Pi · tỷ giá 100 INK = 1 Pi" % (wallet.available_leaf / WalletTypes.RATE_INK_PER_PI), 8, Color(0.96, 0.92, 0.85, 0.65)))
 
 	var chips := HBoxContainer.new()
 	chips.add_theme_constant_override("separation", 7)
-	chips.add_child(_asset_stat("READ", UiKit.token(read_balance)))
-	chips.add_child(_asset_stat("USDC", MobileUi.usdc(usdc_balance)))
-	chips.add_child(_asset_stat("PASS & NFT", str(passes_count)))
+	chips.add_child(_asset_stat("SỐ DƯ PI", "%.2f Pi" % wallet.pi_balance))
+	chips.add_child(_asset_stat("ĐANG KHÓA", "%s INK" % UiKit.token(wallet.locked_leaf)))
+	chips.add_child(_asset_stat("KÝ QUỸ 90 NGÀY", "%s INK" % UiKit.token(wallet.story_escrow_locked_leaf)))
 	box.add_child(chips)
+
+	var lock_note := "Cọc đánh giá %s INK · bể dịch giả %s INK · ký quỹ tác phẩm %s INK" % [UiKit.token(wallet.review_locked_leaf), UiKit.token(wallet.translator_pool_locked_leaf + wallet.translator_application_locked_leaf + wallet.recruitment_pool_locked_leaf), UiKit.token(wallet.story_escrow_locked_leaf)]
+	box.add_child(UiKit.wrap(lock_note, 8, Color(0.96, 0.92, 0.85, 0.62)))
 
 	var actions := HBoxContainer.new()
 	actions.add_theme_constant_override("separation", 7)
-	var topup := UiKit.cream_button("Nạp tiền", 10)
+	var topup := UiKit.cream_button("Mở Ví Pi & INK", 10)
 	topup.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	topup.custom_minimum_size = Vector2(0, 34)
-	topup.pressed.connect(func() -> void: app.open_wallet())
+	topup.pressed.connect(func() -> void: app.go_tab("wallet"))
 	actions.add_child(topup)
-	var wallet := UiKit.ghost_light("Quản lý ví", 10)
-	wallet.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	wallet.custom_minimum_size = Vector2(0, 34)
-	wallet.pressed.connect(func() -> void: app.go_tab("wallet"))
-	actions.add_child(wallet)
 	box.add_child(actions)
 	return card
 
@@ -393,7 +414,7 @@ func _translator_section() -> Control:
 	actions.add_child(open)
 	var review := UiKit.ghost_button("Đánh giá (%d)" % reviewable, 9)
 	review.custom_minimum_size = Vector2(96, 36)
-	review.pressed.connect(func() -> void: app.open_translator_center("review"))
+	review.pressed.connect(func() -> void: app.open_review_center())
 	actions.add_child(review)
 	inner.add_child(actions)
 	if reviewable > 0:
@@ -713,7 +734,9 @@ func _settings_card() -> Control:
 		{"title": "Ví & bảo mật", "sub": "Kết nối ví, KYC, phiên đăng nhập", "cb": func() -> void: app.go_tab("wallet")},
 		{"title": "Giới thiệu bạn đọc", "sub": "Nhận 5% phí từ mỗi người được mời", "cb": _open_referral},
 		{"title": "Quyền riêng tư on-chain", "sub": "Điều gì công khai trên Polygon", "cb": _open_privacy},
+		{"title": "Điều khoản & bản quyền", "sub": "Quy tắc nội dung và chống sao chép", "cb": _open_terms},
 		{"title": "Trợ giúp & phản hồi", "sub": "Câu hỏi thường gặp, liên hệ", "cb": _open_help},
+		{"title": "Đăng xuất / đổi tài khoản", "sub": "Quản lý phiên trên thiết bị này", "cb": _open_logout},
 		{"title": "Đặt lại dữ liệu mẫu", "sub": "Xoá tiến độ và tài sản demo", "cb": _open_reset}
 	]
 	for i in rows.size():
@@ -1106,3 +1129,350 @@ func _sheet_footer(sheet: Dictionary) -> VBoxContainer:
 	if footer is VBoxContainer and is_instance_valid(footer):
 		return footer
 	return sheet["box"]
+func _open_profile_edit() -> void:
+	var profile := _profile()
+	var sheet: Dictionary = app.open_sheet("Chỉnh sửa hồ sơ", 560.0)
+	var box: VBoxContainer = sheet["box"]
+	var footer: VBoxContainer = _sheet_footer(sheet)
+	box.add_child(UiKit.wrap("Thông tin này hiển thị trong hồ sơ cộng đồng của bạn.", 9, UiKit.MUTED))
+	box.add_child(_field_label("Tên hiển thị"))
+	var display_name := _line_edit(str(profile.get("name", "")))
+	display_name.placeholder_text = "Tên hiển thị"
+	box.add_child(display_name)
+	box.add_child(_field_label("Bút danh"))
+	var pen_name := _line_edit(str(profile.get("handle", "")))
+	pen_name.placeholder_text = "@butdanh"
+	box.add_child(pen_name)
+	box.add_child(_field_label("Giới thiệu ngắn"))
+	var bio := TextEdit.new()
+	bio.text = str(profile.get("bio", ""))
+	bio.custom_minimum_size = Vector2(0, 96)
+	bio.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	bio.add_theme_font_override("font", UiKit.ui_font())
+	bio.add_theme_font_size_override("font_size", 11)
+	bio.add_theme_color_override("font_color", UiKit.INK)
+	bio.add_theme_stylebox_override("normal", UiKit.box(UiKit.PAPER, 11, UiKit.LINE_STRONG, 1, Vector4(12, 8, 12, 8)))
+	box.add_child(bio)
+	var save := UiKit.button("Lưu hồ sơ", true, 11)
+	save.pressed.connect(func() -> void:
+		if display_name.text.strip_edges().length() < 2:
+			app.toast("Tên hiển thị cần ít nhất 2 ký tự.")
+			return
+		app.store.settings["profile_display_name"] = display_name.text.strip_edges()
+		app.store.settings["profile_pen_name"] = pen_name.text.strip_edges()
+		app.store.settings["profile_bio"] = bio.text.strip_edges()
+		app.store.save_settings()
+		app._close_sheets()
+		_refresh_keep_position()
+		app.toast("Đã cập nhật hồ sơ.")
+	)
+	footer.add_child(save)
+
+func _native_verification_card() -> Control:
+	var card := UiKit.panel(UiKit.SURFACE, 16, UiKit.LINE, 1, Vector4(13, 12, 13, 12))
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	card.add_child(box)
+	box.add_child(_section_head("Xác thực ngôn ngữ bản địa", "Tìm hiểu", _open_native_info))
+	var status: Dictionary = app.store.translator_reviewer_status()
+	var reviewer: Dictionary = app.store.translator.get("reviewer", {})
+	var verified: Array = status.get("verified", [])
+	var selected_language := "vi"
+	if not verified.is_empty():
+		selected_language = str(verified[0])
+	var language_row := HFlowContainer.new()
+	language_row.add_theme_constant_override("h_separation", 5)
+	language_row.add_theme_constant_override("v_separation", 5)
+	for code in PROFILE_NATIVE_LANGUAGES.keys():
+		var target_code := str(code)
+		var language_chip := UiKit.chip(str(PROFILE_NATIVE_LANGUAGES[target_code]), target_code == selected_language, 8)
+		language_chip.pressed.connect(func() -> void:
+			_open_native_verification(target_code)
+		)
+		language_row.add_child(language_chip)
+	box.add_child(language_row)
+	if selected_language in verified:
+		box.add_child(UiKit.badge("Đã xác thực %s" % str(PROFILE_NATIVE_LANGUAGES.get(selected_language, selected_language)), UiKit.OK, UiKit.OK_SOFT))
+		box.add_child(UiKit.wrap("Trust Score %d · Bài xác thực đã được hội đồng bản ngữ chốt. Danh tính người góp ý trong phiên tuyển dịch vẫn được ẩn." % int(reviewer.get("trust_score", 0)), 8, UiKit.INK_2))
+		var manage := UiKit.ghost_button("Xem trạng thái xác thực", 9)
+		manage.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		manage.pressed.connect(func() -> void: _open_native_verification(selected_language))
+		box.add_child(manage)
+	else:
+		var assessment: Dictionary = status.get("assessment", {})
+		if str(assessment.get("status", "")) == "pending":
+			box.add_child(UiKit.badge("Đang chờ hội đồng bản ngữ", UiKit.WARN_INK, UiKit.WARN_BG))
+			box.add_child(UiKit.wrap("Bài làm đã được phân ngẫu nhiên. Khi hội đồng đánh giá xong, quyền chấm phiên 3 ngày sẽ được mở nếu đạt.", 8, UiKit.INK_2))
+			var simulate := UiKit.ghost_button("Mô phỏng chốt hội đồng · demo", 8)
+			simulate.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+			simulate.pressed.connect(func() -> void:
+				var result: Dictionary = app.store.translator_simulate_native_peer_review(selected_language, str(assessment.get("country", "")))
+				app.toast(str(result.get("message", "Chưa thể chốt bài xác thực.")))
+				_refresh_keep_position()
+			)
+			box.add_child(simulate)
+		else:
+			box.add_child(UiKit.wrap("Xác thực để đủ điều kiện đặt cọc 1 INK/lượt đánh giá bản dịch. Lượt đạt chuẩn được chia quỹ (100 + N) INK; đánh giá sơ sài hoặc không hợp tác sẽ mất cọc.", 8, UiKit.INK_2))
+			var start := UiKit.button("Xác thực ngôn ngữ ngay", true, 9)
+			start.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+			start.pressed.connect(func() -> void: _open_native_quiz(selected_language))
+			box.add_child(start)
+	return card
+
+func _open_native_verification(code: String) -> void:
+	var status: Dictionary = app.store.translator_reviewer_status(code)
+	var assessment: Dictionary = status.get("assessment", {})
+	var sheet: Dictionary = app.open_sheet("Xác thực · %s" % str(PROFILE_NATIVE_LANGUAGES.get(code, code)), 440.0)
+	var box: VBoxContainer = sheet["box"]
+	box.add_child(UiKit.wrap("Trạng thái: %s · Trust Score %d" % ["Đã xác thực" if code in status.get("verified", []) else str(assessment.get("status", "Chưa xác thực")), int(status.get("trust_score", 0))], 9, UiKit.INK_2))
+	box.add_child(UiKit.wrap("Mỗi lượt đánh giá trong phiên mù 3 ngày cần cọc 1 INK. Lượt hợp lệ được chia đều quỹ (100 + N) INK; danh tính các bên được giữ kín.", 8, UiKit.MUTED))
+	if code not in status.get("verified", []) and str(assessment.get("status", "")) != "pending":
+		var take_test := UiKit.button("Làm bài kiểm tra mẫu", true, 10)
+		take_test.pressed.connect(func() -> void:
+			app._close_sheets()
+			_open_native_quiz(code)
+		)
+		box.add_child(take_test)
+
+func _open_native_info() -> void:
+	var sheet: Dictionary = app.open_sheet("Quyền đánh giá bản ngữ", 420.0)
+	var box: VBoxContainer = sheet["box"]
+	box.add_child(UiKit.label("Phiên đánh giá mù 3 ngày", 15, UiKit.INK, true))
+	box.add_child(UiKit.wrap("Người dùng đã xác thực ngôn ngữ có thể nhận lượt đánh giá, cọc 1 INK mỗi lượt và được chia đều quỹ (100 + N) INK khi nhận xét đạt chuẩn. Cọc bị mất nếu bỏ lượt, đánh giá sơ sài hoặc không hợp tác.", 9, UiKit.INK_2))
+	box.add_child(UiKit.wrap("Bài kiểm tra trong bản demo được gửi đến nhóm đánh giá chéo mô phỏng. Danh tính ứng viên và người góp ý luôn được ẩn trong phiên mù.", 8, UiKit.MUTED))
+
+func _open_native_quiz(code: String) -> void:
+	var questions: Array = app.store.translator_reviewer_quiz(code)
+	if questions.is_empty():
+		app.toast("Bài kiểm tra cho ngôn ngữ này chưa sẵn sàng.")
+		return
+	var sheet: Dictionary = app.open_sheet("Bài kiểm tra · %s" % str(PROFILE_NATIVE_LANGUAGES.get(code, code)), 720.0)
+	var box: VBoxContainer = sheet["box"]
+	var footer: VBoxContainer = _sheet_footer(sheet)
+	var countries: Array = app.store.translator_native_countries(code)
+	var country_code := str(countries[0].get("code", "")) if not countries.is_empty() else ""
+	var answers: Array = []
+	for question in questions: answers.append(-1)
+	box.add_child(UiKit.wrap("Chọn cách hiểu tự nhiên nhất. Bài làm được gửi tới hội đồng ngẫu nhiên cùng ngôn ngữ; đây là luồng demo.", 8, UiKit.MUTED))
+	for question_index in questions.size():
+		var question: Dictionary = questions[question_index]
+		var question_block := VBoxContainer.new()
+		question_block.add_theme_constant_override("separation", 4)
+		question_block.add_child(UiKit.wrap("%d. %s" % [question_index + 1, str(question.get("prompt", ""))], 9, UiKit.INK_2))
+		var options: Array = question.get("options", [])
+		var option_group: Array = []
+		for choice_index in options.size():
+			var option_chip := UiKit.chip(str(options[choice_index]), false, 8)
+			option_chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			option_chip.pressed.connect(_select_native_answer.bind(answers, question_index, choice_index, option_group))
+			option_group.append([option_chip, choice_index])
+			question_block.add_child(option_chip)
+		box.add_child(question_block)
+	var submit := UiKit.button("Gửi bài xác thực", true, 10)
+	submit.disabled = true
+	submit.pressed.connect(func() -> void:
+		var declared: Dictionary = app.store.translator_declare_native_language(code, country_code)
+		if not bool(declared.get("ok", false)):
+			app.toast(str(declared.get("message", "Không thể khai báo ngôn ngữ.")))
+			return
+		var result: Dictionary = app.store.translator_submit_reviewer_quiz(code, answers, country_code)
+		app.toast(str(result.get("message", "Chưa gửi được bài.")))
+		if bool(result.get("ok", false)):
+			app._close_sheets()
+			_refresh_keep_position()
+		)
+	footer.add_child(submit)
+	for question_index in questions.size():
+		for child in box.get_children():
+			if child is VBoxContainer and child.get_child_count() > 1:
+				for chip in child.get_children().slice(1):
+					chip.pressed.connect(func() -> void: submit.disabled = answers.has(-1))
+
+func _select_native_answer(answers: Array, question_index: int, choice_index: int, option_group: Array) -> void:
+	answers[question_index] = choice_index
+	for option in option_group:
+		UiKit.set_chip_state(option[0], int(option[1]) == choice_index)
+
+func _role_entry_cards() -> Control:
+	var section := VBoxContainer.new()
+	section.add_theme_constant_override("separation", 8)
+	section.add_child(_section_head("Khu vực sáng tác & dịch thuật"))
+	var author_stories: Array = app.store.stories_by_author(str(app.store.creator_author))
+	var pending_reviews: int = app.store.translator_pending_count()
+	var author_sub := "Ký quỹ 90 ngày %s INK · %d tác phẩm · %d hồ sơ cần xử lý" % [UiKit.token(app.wallet_state.story_escrow_locked_leaf), author_stories.size(), pending_reviews]
+	section.add_child(_role_entry_card("Author Studio", "Quản lý tác phẩm, ứng viên và phiên đánh giá 3 ngày.", author_sub, "Mở khu vực Tác giả", app.open_author_center, UiKit.PINE))
+	var projects: Array = app.store.translator_projects()
+	var translator_status_text: String = "Chưa đăng ký" if app.store.translator_tier() == "none" else app.store.translator_tier_name()
+	var translator_sub := "%s · %d bản dịch đang chạy · cọc ứng tuyển 100 INK" % [translator_status_text, projects.size()]
+	section.add_child(_role_entry_card("Trung tâm Dịch giả", "Theo dõi hồ sơ, tiến độ dịch và khoản cọc.", translator_sub, "Mở Trung tâm Dịch giả", func() -> void: app.open_translator_center("overview"), UiKit.ACCENT))
+	return section
+
+
+func _moderator_section() -> Control:
+	var section := VBoxContainer.new()
+	section.add_theme_constant_override("separation", 8)
+	var rank_state: ModeratorRankState = app.moderator_rank
+	if rank_state == null or app.report_center == null:
+		return section
+	var widget := ModeratorProfileWidget.new(app)
+	section.add_child(_section_head("Kiểm duyệt viên & uy tín", "Mở Trung tâm tố cáo", app.open_report_center))
+	section.add_child(UiKit.wrap("Hồ sơ kiểm duyệt của vai %s. Chỉ độc giả thuần túy (không huy hiệu Tác giả hoặc Dịch giả) được kích hoạt hồ sơ và xét lên/hạ cấp." % app.current_user_label(), 8, UiKit.MUTED))
+	var notice := str(app.report_center.moderation_notice())
+	if not notice.is_empty():
+		var tone := UiKit.ACCENT if not str(app.report_center.moderation_lock_reason()).is_empty() else UiKit.WARN_INK
+		section.add_child(UiKit.wrap(notice, 8, tone))
+	section.add_child(widget.rank_progression_card(true))
+	section.add_child(widget.simulator_panel(_refresh_keep_position))
+	return section
+
+func _role_entry_card(title: String, description: String, detail: String, action: String, callback: Callable, tone: Color) -> Control:
+	var card := UiKit.panel(UiKit.SURFACE, 14, UiKit.LINE, 1, Vector4(12, 10, 12, 10))
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 5)
+	card.add_child(box)
+	box.add_child(UiKit.label(title, 13, tone, true))
+	box.add_child(UiKit.wrap(description, 8, UiKit.INK_2))
+	box.add_child(UiKit.wrap(detail, 8, UiKit.MUTED))
+	var open := UiKit.button(action, false, 9)
+	open.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	open.pressed.connect(callback)
+	box.add_child(open)
+	return card
+func _activity_shortcuts() -> Control:
+	var section := VBoxContainer.new()
+	section.add_theme_constant_override("separation", 8)
+	section.add_child(_section_head("Hoạt động & tủ sách"))
+	var card := UiKit.panel(UiKit.SURFACE, 14, UiKit.LINE, 1, Vector4(12, 4, 12, 4))
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation", 0)
+	card.add_child(list)
+	var rows := [
+		["Truyện đang đọc & đã lưu", "%d đang đọc · %d đã lưu" % [app.store.reading_stories().size(), app.store.saved_stories().size()], "library"],
+		["Chương đã mở khóa bằng INK", "%d chương trong tủ sách" % app.store.unlocked_chapters().size(), "unlocked"],
+		["Lịch sử đánh giá 3 ngày & cộng đồng", "Cọc 1 INK/lượt · chia quỹ (100 + N) INK", "reviews"]
+	]
+	for row_index in rows.size():
+		var row_data: Array = rows[row_index]
+		var selected_kind := str(row_data[2])
+		list.add_child(_settings_row(str(row_data[0]), str(row_data[1]), func() -> void: _open_activity_sheet(selected_kind)))
+		if row_index < rows.size() - 1: list.add_child(UiKit.vline(1, UiKit.LINE))
+	section.add_child(card)
+	return section
+
+func _open_activity_sheet(kind: String) -> void:
+	var title := "Hoạt động gần đây"
+	if kind == "unlocked": title = "Chương đã mở khóa"
+	elif kind == "reviews": title = "Lịch sử đánh giá 3 ngày"
+	var sheet: Dictionary = app.open_sheet(title, 640.0)
+	var box: VBoxContainer = sheet["box"]
+	if kind == "library":
+		box.add_child(UiKit.label("Đang đọc", 12, UiKit.INK, true))
+		var reading: Array = app.store.reading_stories()
+		if reading.is_empty(): box.add_child(UiKit.wrap("Chưa có truyện đang đọc. Tiến độ sẽ xuất hiện tại đây khi bạn đọc chương đầu tiên.", 9, UiKit.MUTED))
+		for entry in reading:
+			var story: Dictionary = entry.get("story", {})
+			var progress: Dictionary = entry.get("progress", {})
+			box.add_child(UiKit.label("%s · đến chương %d" % [str(story.get("title", "Truyện")), int(progress.get("chapter", 1))], 10, UiKit.INK_2))
+		box.add_child(UiKit.vline(1, UiKit.LINE))
+		box.add_child(UiKit.label("Đã lưu", 12, UiKit.INK, true))
+		var saved_stories: Array = app.store.saved_stories()
+		if saved_stories.is_empty(): box.add_child(UiKit.wrap("Chưa có truyện nào được lưu.", 9, UiKit.MUTED))
+		for story in saved_stories: box.add_child(UiKit.label(str(story.get("title", "Truyện")), 10, UiKit.INK_2))
+	elif kind == "unlocked":
+		var chapters: Array = app.store.unlocked_chapters()
+		if chapters.is_empty(): box.add_child(UiKit.wrap("Chưa có chương trả phí nào được mở khóa.", 9, UiKit.MUTED))
+		for chapter in chapters:
+			var story: Dictionary = app.store.story_by_id(str(chapter.get("story_id", "")))
+			box.add_child(UiKit.label("%s · Chương %d · %s INK" % [str(story.get("title", "Truyện")), int(chapter.get("index", 0)), UiKit.token(float(chapter.get("price", 0)))], 10, UiKit.INK_2))
+	else:
+		var shown := 0
+		for entry in app.wallet_state.ledger:
+			var type := str(entry.get("type", ""))
+			if type not in [WalletTypes.TYPE_REVIEW_STAKE, WalletTypes.TYPE_REVIEW_POOL]: continue
+			box.add_child(UiKit.label("%s · %s · %s" % [str(entry.get("label", "Đánh giá")), str(entry.get("status", "")), str(entry.get("at", ""))], 9, UiKit.INK_2))
+			box.add_child(UiKit.wrap(str(entry.get("detail", "")), 8, UiKit.MUTED))
+			shown += 1
+			if shown >= 8: break
+		if shown == 0: box.add_child(UiKit.wrap("Chưa có lượt đánh giá nào. Khi tham gia phiên mù 3 ngày, trạng thái cọc và quyết toán sẽ được lưu tại đây.", 9, UiKit.MUTED))
+
+func _reader_controls_card() -> Control:
+	var card := UiKit.panel(UiKit.SURFACE, 16, UiKit.LINE, 1, Vector4(13, 12, 13, 12))
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	card.add_child(box)
+	box.add_child(UiKit.label("Cài đặt trình đọc", 13, UiKit.INK, true))
+	box.add_child(_choice_row("Nền đọc mặc định", [["light", "Sáng"], ["sepia", "Sepia"], ["dark", "Tối"]], str(app.store.settings.get("theme", "sepia")), func(value: String) -> void:
+		app.store.settings["theme"] = value
+		app.store.save_settings()
+		_refresh_keep_position()
+	))
+	var font_row := HBoxContainer.new()
+	font_row.add_theme_constant_override("separation", 8)
+	font_row.add_child(UiKit.label("Cỡ chữ", 10, UiKit.INK_2))
+	var fill := Control.new()
+	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	font_row.add_child(fill)
+	var minus := UiKit.ghost_button("A−", 10)
+	minus.pressed.connect(func() -> void: _adjust_profile_font(-1))
+	font_row.add_child(minus)
+	font_row.add_child(UiKit.label("%d px" % int(app.store.settings.get("size", 18)), 10, UiKit.MUTED))
+	var plus := UiKit.ghost_button("A+", 10)
+	plus.pressed.connect(func() -> void: _adjust_profile_font(1))
+	font_row.add_child(plus)
+	box.add_child(font_row)
+	var watermark := CheckButton.new()
+	watermark.text = "Ghi chú chống sao chép & watermark"
+	watermark.button_pressed = bool(app.store.settings.get("reader_watermark", true))
+	watermark.toggled.connect(func(enabled: bool) -> void: _save_profile_toggle("reader_watermark", enabled))
+	box.add_child(watermark)
+	return card
+
+func _adjust_profile_font(delta: int) -> void:
+	app.store.settings["size"] = clampi(int(app.store.settings.get("size", 18)) + delta, 14, 26)
+	app.store.save_settings()
+	_refresh_keep_position()
+
+func _notification_settings_card() -> Control:
+	var card := UiKit.panel(UiKit.SURFACE, 16, UiKit.LINE, 1, Vector4(13, 12, 13, 12))
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 3)
+	card.add_child(box)
+	box.add_child(UiKit.label("Thông báo", 13, UiKit.INK, true))
+	for row_data in [["notify_reviews", "Phiên đánh giá 3 ngày"], ["notify_candidates", "Kết quả ứng viên"], ["notify_chapters", "Chương mới từ truyện theo dõi"]]:
+		var toggle := CheckButton.new()
+		toggle.text = str(row_data[1])
+		toggle.button_pressed = bool(app.store.settings.get(str(row_data[0]), true))
+		var setting_key := str(row_data[0])
+		toggle.toggled.connect(func(enabled: bool) -> void: _save_profile_toggle(setting_key, enabled))
+		box.add_child(toggle)
+	return card
+
+func _save_profile_toggle(key: String, enabled: bool) -> void:
+	app.store.settings[key] = enabled
+	app.store.save_settings()
+	app.toast("Đã lưu cài đặt.")
+func _open_terms() -> void:
+	var sheet: Dictionary = app.open_sheet("Điều khoản & bản quyền", 520.0)
+	var box: VBoxContainer = sheet["box"]
+	box.add_child(UiKit.label("Tôn trọng quyền tác giả", 15, UiKit.INK, true))
+	box.add_child(UiKit.wrap("Chỉ đăng nội dung bạn sở hữu hoặc được cấp quyền. Bản dịch cần ghi nhận nguồn và tuân thủ thỏa thuận với tác giả gốc; không sao chép hay phát tán bản thảo chưa công bố.", 9, UiKit.INK_2))
+	box.add_child(UiKit.wrap("Watermark và ghi chú chống sao chép hỗ trợ nhắc nhở, không thay thế biện pháp bảo vệ bản quyền. Ví Pi ↔ INK và các giao dịch trong bản dựng này là dữ liệu mô phỏng trên thiết bị.", 8, UiKit.MUTED))
+
+func _open_logout() -> void:
+	var sheet: Dictionary = app.open_sheet("Đăng xuất / đổi tài khoản", 400.0)
+	var box: VBoxContainer = sheet["box"]
+	var footer: VBoxContainer = _sheet_footer(sheet)
+	box.add_child(UiKit.wrap("Đây là hồ sơ demo lưu cục bộ, chưa kết nối đăng nhập thật. Đăng xuất mô phỏng chỉ rời khu vực hồ sơ; dữ liệu đọc và ví vẫn được giữ trên thiết bị.", 9, UiKit.INK_2))
+	var edit := UiKit.button("Đổi tên hồ sơ demo", true, 10)
+	edit.pressed.connect(func() -> void:
+		app._close_sheets()
+		_open_profile_edit()
+	)
+	footer.add_child(edit)
+	var sign_out := UiKit.ghost_button("Rời hồ sơ demo", 10)
+	sign_out.pressed.connect(func() -> void:
+		app._close_sheets()
+		app.show_explore()
+		app.toast("Đã rời hồ sơ demo · dữ liệu vẫn được lưu trên thiết bị")
+	)
+	footer.add_child(sign_out)

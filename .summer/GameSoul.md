@@ -1,6 +1,8 @@
-# Nét Chữ - linh hồn sản phẩm
+# Inkwell - linh hồn sản phẩm
 
 Nền tảng đọc truyện chữ của tác giả Việt, nơi tác giả giữ 88% doanh thu và mọi đồng tiền đều nhìn thấy được.
+
+Đơn vị tiền tệ trong ứng dụng là **INK** (tỷ giá chuẩn 100 INK = 1 Pi).
 
 ## Giọng điệu
 
@@ -15,15 +17,16 @@ Nền tảng đọc truyện chữ của tác giả Việt, nơi tác giả gi�
 
 ## Dữ liệu mẫu
 
-6 truyện, 4 tác giả hư cấu (Hạ Vũ, Trần Mộc, Linh San, Đỗ Nam), nội dung do trợ lý viết, không lấy từ nguồn khác.
+8 truyện, 4 tác giả hư cấu (Hạ Vũ, Trần Mộc, Linh San, Đỗ Nam), nội dung do trợ lý viết, không lấy từ nguồn khác.
 
 ## Chương trình tác giả
 
-- Ký quỹ 100 Pi vào ví ký quỹ của ứng dụng. Huy hiệu Tác giả Xác thực và Creator Studio mở ngay khi giao dịch xác nhận.
-- Thử thách 45 ngày, tối thiểu 10 chương, 0 vi phạm chưa khắc phục. Tác giả vẫn nhận 88% doanh thu và Tip trong thời gian này.
-- Đủ điều kiện thì mở nút rút lại 100 Pi. Rút vẫn giữ huy hiệu; để lại quỹ thì tăng điểm uy tín và ưu tiên đề xuất.
-- Vi phạm nhẹ: cảnh báo, lùi hoàn cọc 7–14 ngày. Vi phạm nghiêm trọng: thu hồi huy hiệu, khoá đăng bài, tịch thu một phần hoặc toàn bộ cọc.
-- Tiền tịch thu chia 50% người tố cáo đúng, 30% tác giả gốc đã xác minh (chờ nếu chưa xác minh), 20% quỹ vận hành và kiểm duyệt.
+- Mỗi tác phẩm đăng mới khóa ký quỹ 1.000 INK (= 10 Pi) trong 90 ngày; không có vi phạm đúng thì hoàn đủ 1.000 INK khi hết chu kỳ.
+- Đăng tác phẩm lần đầu kích hoạt Huy hiệu Tác giả và đóng ngay quyền nhận ca kiểm duyệt mới (LOCKED_CONFLICT_OF_INTEREST); ca đang mở được hoàn tất. Tác giả không tự stake vào truyện của mình.
+- Nguồn gốc tác phẩm: viết lần đầu, hoặc đã đăng song song Web2 & Web3 kèm mã xác minh chính chủ đặt trong mô tả tài khoản Web2 để nhận nhãn "Đã xác thực tác giả gốc".
+- Bị tố cáo: đủ 5 độc giả khác nhau trong 30 ngày mở phễu 48h (gia hạn tối đa một lần); >= 90% đồng thuận thì nhận hồ sơ chi tiết và có quyền khiếu nại bằng cọc 100 INK.
+- Khiếu nại được xét lại ở Cấp 2 & Cấp 3 (hoặc 50% Cấp 1 nếu chưa có Cấp 2). Thắng: giữ chu kỳ 90 ngày và hoàn 100 INK. Thua hoặc không khiếu nại: tịch thu 1.100 INK (có khiếu nại) hoặc 1.000 INK, chia 20% / 80% theo Trung tâm tố cáo.
+- Tác giả vẫn nhận 88% doanh thu và Tip trong thời gian ký quỹ.
 
 ## Chương trình dịch giả
 
@@ -36,3 +39,43 @@ Nền tảng đọc truyện chữ của tác giả Việt, nơi tác giả gi�
 - Chia 70% tác giả · 20% dịch giả · 10% nền tảng trên mỗi giao dịch của phiên bản ngôn ngữ. Bảng điều khiển có tiến độ chương, độc giả, doanh thu tích lũy, lịch sử đối soát và rút về ví.
 - Độc giả bôi đen câu sai trong bản dịch để báo lỗi; khi dịch giả xác nhận, bản dịch cập nhật và người báo đúng nhận +1 điểm đóng góp.
 - Dữ liệu demo: bộ truyện Kẻ Săn Ký Ức, 3 dự án dịch và 4 hồ sơ ứng viên. Gọi translator_demo_reset() để đặt lại toàn bộ.
+
+## Trình đọc chương
+
+- Giữ nguyên tỷ giá 100 INK = 1 Pi ở mọi giá mở khóa, tip và cọc; không phát sinh INK thưởng.
+- Chuyển bản gốc/bản dịch ngay trong trình đọc; bản dịch ghi rõ dịch giả phụ trách.
+- Pager chương nằm ngay sau nội dung; khối Ủng hộ & minh bạch đặt dưới pager để đọc liền mạch.
+- Tip chuyển thẳng INK cho Tác giả hoặc Dịch giả đang phụ trách phiên bản đang đọc, lưu lịch sử theo người nhận.
+- Chỉ người đọc được stake 1–90 ngày; tác giả và dịch giả phụ trách bị khóa. Hết hạn hoàn đúng 100% gốc, điểm stake chỉ mở quyền mua NFT.
+- Tố cáo cọc 20 INK, chọn cả bộ truyện hoặc một chương; tố cáo đúng hoàn cọc và nhận 20% từ cọc 1.000 INK của tác phẩm vi phạm, sai thì mất cọc. Vụ việc vào cửa sổ gom 30 ngày; đủ 5 độc giả khác nhau thì mở phễu Cấp 1 48 giờ ở Trung tâm tố cáo.
+- Bôi đen & báo lỗi câu dịch chỉ xuất hiện khi đang đọc bản dịch; bản gốc không có khối Bản dịch cộng đồng. Form báo lỗi luôn hiển thị đúng nội dung chương đang đọc.
+
+## Trung tâm tố cáo & phân xử
+
+- Mở từ Ví → Kiếm INK → Trung tâm tố cáo, hoặc từ thẻ Kiểm duyệt viên ở Hồ sơ. Bốn tab: Vụ việc, Ca của tôi, Cấp bậc, Sổ cái.
+- Ba nhóm lỗi: Nội dung cấm, Đạo nhái, Vi phạm bản quyền. Người tố cáo cọc 20 INK (0,20 Pi), tối đa một lượt cho mỗi tài khoản trong cùng vụ; người tố cáo trong vụ không được tự bỏ phiếu.
+- Cửa sổ gom tính từ lượt tố cáo hợp lệ đầu tiên và kéo dài 30 ngày. Đủ 5 độc giả khác nhau (mỗi tài khoản một lượt) thì mở ngay phễu Cấp 1; chưa đủ thì giữ trạng thái "Đang gom tố cáo (X/5 độc giả)" và khóa 20 INK mỗi người. Quá 30 ngày vẫn chưa đủ 5 độc giả thì đóng cửa sổ và hoàn 100% cọc 20 INK cho từng người.
+- Phễu Cấp 1 mở 48 giờ cho mọi kiểm duyệt viên hợp lệ (không huy hiệu Tác giả/Dịch giả, không phải người tố cáo trong vụ). Cần tối thiểu 10 phiếu hợp lệ, mỗi người một phiếu. Hết 48 giờ mà chưa đủ 10 phiếu thì tự gia hạn đúng một lần thêm 48 giờ, giữ phiếu đã bỏ; hết lần gia hạn vẫn thiếu phiếu thì gỡ vụ khỏi danh sách hoạt động, hoàn cọc 20 INK cho người tố cáo và hoàn 100% cọc kiểm duyệt, không chốt vi phạm.
+- Đạt >= 90% đồng thuận vi phạm (có trọng số) là kết quả sơ bộ được chấp thuận; hệ thống gửi toàn bộ hồ sơ, nhóm lỗi, bằng chứng và tỷ lệ đồng thuận cho tác giả, chưa chia INK ở bước này.
+- Tác giả khiếu nại bằng cọc 100 INK kèm lý do và bằng chứng phản biện. Nếu chưa có Cấp 2, hồ sơ gửi ngẫu nhiên cho 50% kiểm duyệt viên Cấp 1 hợp lệ; nếu đã có Cấp 2 và Cấp 3 thì chuyển lên Cấp 2 & Cấp 3 xét lại.
+- Chỉ độc giả thuần túy (không huy hiệu Tác giả/Dịch giả) được kiểm duyệt và xét lên/hạ cấp. Người có huy hiệu bị khóa ca kèm lý do; nếu nhận huy hiệu giữa chừng thì chuyển LOCKED_CONFLICT_OF_INTEREST, ngừng nhận ca mới nhưng được hoàn tất ca đang mở.
+- Danh tính kiểm duyệt viên luôn ẩn: lưu trình chỉ hiện mã theo tầng/phiên (C1-A7F, C2-M3K, C3-X9P) kèm cấp bậc và trọng số 1,0x / 1,25x / 1,5x. Hệ thống nội bộ ánh xạ mã về tài khoản thật để tính độ chính xác và trả INK.
+- Ba cấp bậc kiểm duyệt: Cấp 1 Tập sự (1,0x), Cấp 2 Tin cậy (1,25x), Cấp 3 Tinh hoa (1,5x). Lên Cấp 2 cần >= 15 ca, độ chính xác >= 80% (cả 15 ca gần nhất), đúng hạn >= 90%, không vi phạm 14 ngày. Lên Cấp 3 cần >= 35 ca (tối thiểu 15 ca ở Cấp 2), độ chính xác >= 88% (15 ca gần nhất >= 86%), đúng hạn >= 95%, không bị hạ cấp 30 ngày.
+- Hạ cấp sau tối thiểu 10 ca ở cấp hiện tại: Cấp 3 → Cấp 2 khi 15 ca gần nhất < 82% hoặc tổng thể < 84%; Cấp 2 → Cấp 1 khi 15 ca gần nhất < 75% hoặc tổng thể < 76%. Bỏ lỡ 2 ca liên tiếp thì tự tắt nhận ca 24 giờ (AUTO_PAUSED_24H).
+- Cọc tác phẩm 1.000 INK (10 Pi) giữ theo chu kỳ 90 ngày, hoàn đủ nếu không có vi phạm đúng.
+- Vi phạm: tịch thu 1.100 INK khi có cọc khiếu nại (1.000 + 100), hoặc 1.000 INK khi tác giả không khiếu nại. Chia 20% cho người tố cáo đúng (chia đều, kèm hoàn 20 INK cọc gốc mỗi người) và 80% cho kiểm duyệt viên chấm đúng theo trọng số cấp bậc (kèm hoàn 100% cọc kiểm duyệt). Công thức: 800 × W_i / ΣW (hoặc 880 × W_i / ΣW khi có khiếu nại). Phiếu sai mất cọc.
+- Không vi phạm: cọc tác phẩm giữ tiếp 90 ngày, hoàn 100 INK cọc khiếu nại nếu có; cọc tố cáo sai không đủ căn cứ và được xử lý theo sổ cái, chia cho phiếu Không vi phạm đúng.
+- Phần lẻ làm tròn chuyển quỹ xử lý hệ thống; tuyệt đối không in thêm INK, mọi khoản chia chỉ lấy từ cọc đã khóa. Hiển thị quy đổi 100 INK = 1 Pi ở mọi bảng kê.
+- Bảng mô phỏng cho phép thêm từng độc giả tố cáo, đủ 5 độc giả mở phễu, tua quá 30 ngày để hoàn cọc, tua 48 giờ để thấy lần gia hạn duy nhất hoặc gỡ vụ thiếu phiếu, ép Cấp 1 đạt >= 90%, gửi khiếu nại 100 INK, chạy xét lại 50% Cấp 1 hoặc Cấp 2 & 3, và chốt vi phạm để xem ngay bảng chia 1.100 INK. Dữ liệu lưu tại user://report_center.json; hồ sơ cấp bậc tại user://moderator_rank.json.
+
+## Ví Pi & INK
+
+- Ví tách bạch bốn nhóm dòng tiền: số dư khả dụng (kèm Tip cộng ngay), doanh thu mở khóa bản dịch khóa 90 ngày, cọc tác phẩm 1.000 INK / 90 ngày và cọc tố cáo 20 INK / 30 ngày, cọc khiếu nại 100 INK, cùng Stake INK hoàn 100% gốc. Mọi thẻ đều hiện quy đổi 100 INK = 1 Pi.
+- Doanh thu bản dịch chỉ chuyển sang khả dụng khi hết 90 ngày sạch vi phạm. Nếu bản dịch bị kết luận VI PHẠM, áp dụng Phương án A: hủy chuyển sang khả dụng và hoàn đúng phần INK độc giả đã trả để mở khóa (chia theo tỉ lệ tiền mỗi người đã trả, phần lẻ dồn về người đầu tiên), ghi từng dòng hoàn vào sổ cái; không in thêm INK.
+- Cọc tố cáo: đủ 5 độc giả khác nhau trong 30 ngày thì mở phễu; quá 30 ngày chưa đủ thì đóng cửa sổ và hoàn 100% cọc 20 INK cho từng người.
+- Cọc khiếu nại 100 INK: thắng kiện hoàn đủ 100 INK và giữ nguyên ký quỹ 90 ngày; thua kiện thì tịch thu tổng 1.100 INK.
+- Chia quỹ khi vi phạm: 20% (200 hoặc 220 INK) chia đều người tố cáo đúng kèm hoàn 20 INK cọc gốc mỗi người; 80% (800 hoặc 880 INK) chia kiểm duyệt viên chấm đúng theo trọng số 1,0x / 1,25x / 1,5x kèm hoàn 100% cọc kiểm duyệt. Chia bằng đơn vị cent, phần lẻ cấp cho số dư lớn nhất để tổng luôn khớp quỹ.
+- Stake INK chỉ cho tác phẩm của người khác (tự stake bị chặn), hoàn đúng 100% gốc khi hết kỳ hoặc rút hợp lệ, không lãi.
+- Người có huy hiệu Tác giả hoặc Dịch giả bị khóa quyền kiểm duyệt; ví hiển thị băng cảnh báo xung đột lợi ích nhưng vẫn quản lý dòng tiền bình thường.
+- Sổ cái lọc theo Khả dụng & Tip / Khóa 90 ngày / Cọc & Khiếu nại / Chia thưởng 20%-80% / Stake INK, mỗi dòng ghi INK, Pi và mã ẩn danh kiểm duyệt viên khi liên quan phân xử.
+- Dữ liệu demo lưu tại user://wallet_vault.json; nút "Đặt lại kịch bản ví mẫu" trong bảng mô phỏng khôi phục toàn bộ số dư và lịch sử mẫu.

@@ -6,6 +6,7 @@ static func page(margin_left: float = 20.0, margin_top: float = 6.0, margin_bott
 	var scroll := ScrollContainer.new()
 	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.clip_contents = true
 	scroll.get_v_scroll_bar().modulate = Color(1, 1, 1, 0)
 	var margin := MarginContainer.new()
 	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL

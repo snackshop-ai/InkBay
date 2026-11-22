@@ -22,6 +22,34 @@ const TRANSLATOR_REVIEW_MIN := 3
 const TRANSLATOR_REVIEW_HOURS := 48
 const TRANSLATOR_LOCK_DAYS := 14
 const TRANSLATOR_ABANDON_DAYS := 21
+const NATIVE_REVIEWER_ID := "native_current"
+const REVIEWER_TRUST_MIN := 70
+const REVIEWER_TARGET := 20
+const REVIEWER_SLA_HOURS := 3
+const NATIVE_ASSESSMENT_REVIEWERS := 5
+const NATIVE_ASSESSMENT_APPROVALS := 3
+const NATIVE_COUNTRIES := {
+	"vi": [{"code": "VN", "name": "Việt Nam"}],
+	"en": [{"code": "US", "name": "Hoa Kỳ"}, {"code": "GB", "name": "Vương quốc Anh"}, {"code": "CA", "name": "Canada"}, {"code": "AU", "name": "Úc"}],
+	"ja": [{"code": "JP", "name": "Nhật Bản"}]
+}
+const REVIEWER_QUIZZES := {
+	"vi": [
+		{"prompt": "Trong câu: Cô khẽ thở dài, mắt vẫn hướng ra cửa. Sắc thái phù hợp nhất là gì?", "options": ["Cô đang chờ đợi hoặc còn lưu luyến.", "Cô nhìn thấy một món đồ ngoài cửa.", "Cô vừa chạy thật nhanh."], "answer": 0},
+		{"prompt": "Trong gia đình, người chị lớn tuổi gọi em trai nhỏ tuổi bằng cách xưng hô nào tự nhiên?", "options": ["Tôi - ngài", "Chị - em", "Cô - bác"], "answer": 1},
+		{"prompt": "Từ vương vấn trong cảnh chia tay gần nghĩa nhất với:", "options": ["Còn lưu luyến, chưa nỡ rời đi.", "Bực bội vì bị làm phiền.", "Vội vàng quên hết mọi chuyện."], "answer": 0}
+	],
+	"en": [
+		{"prompt": "Chọn cách hiểu tự nhiên nhất: ‘A silence settled over the room.’", "options": ["Căn phòng bắt đầu trò chuyện.", "Căn phòng dần chìm vào im lặng.", "Căn phòng đặt xuống một sự im lặng."], "answer": 1},
+		{"prompt": "Trong văn cảnh truyện, ‘Her voice faltered’ gần nghĩa nhất với:", "options": ["Giọng cô đi bộ ra ngoài.", "Cô ấy đổi sang một giọng khác.", "Giọng cô chững lại, hơi run."], "answer": 2},
+		{"prompt": "‘He kept the memory at arm’s length’ diễn tả điều gì?", "options": ["Anh cầm ký ức bằng một cánh tay.", "Anh nhớ chính xác chiều dài cánh tay.", "Anh giữ ký ức cách xa về mặt cảm xúc."], "answer": 2}
+	],
+	"ja": [
+		{"prompt": "「胸が詰まる」 khi đọc một cảnh xúc động thường diễn tả:", "options": ["胸の大きさを測る。", "胸がいっぱいになり、言葉が出ない。", "急いで走り出す。"], "answer": 1},
+		{"prompt": "「彼女の声が震えた」 phù hợp nhất với sắc thái nào?", "options": ["声が遠くへ歩いた。", "彼女が大声で笑った。", "感情で声が揺れた。"], "answer": 2},
+		{"prompt": "物語の「余韻」を大切にする訳文はどれですか。", "options": ["説明を何度も繰り返す表現。", "結末を先に明かす表現。", "読み終えた後に感情が残る表現。"], "answer": 2}
+	]
+}
 
 const CREATOR_SEED := {
 	"Hạ Vũ": {"revenue": 2450000, "holding": 620000, "xp": 1850, "rank": "Top 3"},
@@ -66,6 +94,9 @@ func _init() -> void:
 	_load_content()
 	_seed_defaults()
 	_load_save()
+	_ensure_detail_nft_seed()
+	_ensure_native_reviewer_state()
+	_ensure_native_validation_reviewers()
 	_apply_edits()
 	_apply_extra_chapters()
 	if comments.is_empty():
@@ -128,11 +159,30 @@ func _seed_defaults() -> void:
 	passes = [
 		{"id": "p1", "kind": "pass", "story_id": "s1", "name": "Hội viên Vàng", "tier": "GOLD", "serial": "#0042", "since": "12/09/2025", "expires": "12/12/2025", "color": "#3f5a52", "perks": ["Đọc sớm 3 ngày", "500 READ mỗi tháng", "Huy hiệu vàng ở bình luận"]},
 		{"id": "p2", "kind": "nft", "story_id": "s3", "name": "Người Dẫn Đường", "tier": "EDITION 1/500", "serial": "#0117", "since": "02/10/2025", "expires": "Không hết hạn", "color": "#4d6a7a", "perks": ["Bìa giới hạn", "Chương ngoại truyện", "1.000 XP sáng tác"]},
+		{"id": "p4", "kind": "nft", "story_id": "s1", "name": "Người Gác Hải Đăng", "tier": "EDITION 1/500", "serial": "#0088", "since": "21/11/2026", "expires": "Không hết hạn", "color": "#3f5a52", "perks": ["NFT phiên bản giới hạn", "Huy hiệu người bảo trợ"]},
 		{"id": "p3", "kind": "pass", "story_id": "s6", "name": "Hội viên Bạc", "tier": "SILVER", "serial": "#0311", "since": "20/11/2025", "expires": "20/12/2025", "color": "#5a3a6a", "perks": ["Đọc sớm 24 giờ", "Read-to-Earn x2 cuối tuần", "Huy hiệu bạc"]}
 	]
 	ledger = _sample_ledger()
 	_seed_author_program()
 	_seed_translator()
+
+
+func _ensure_detail_nft_seed() -> void:
+	for pass_item in passes:
+		if str(pass_item.get("kind", "")) == "nft" and str(pass_item.get("story_id", "")) == "s1":
+			return
+	passes.push_front({
+		"id": "p4",
+		"kind": "nft",
+		"story_id": "s1",
+		"name": "Người Gác Hải Đăng",
+		"tier": "EDITION 1/500",
+		"serial": "#0088",
+		"since": "21/11/2026",
+		"expires": "Không hết hạn",
+		"color": "#3f5a52",
+		"perks": ["NFT phiên bản giới hạn", "Huy hiệu người bảo trợ"]
+	})
 
 
 func _seed_author_program() -> void:
@@ -189,6 +239,19 @@ func _seed_translator() -> void:
 			"review_points": 18,
 			"badge": "lead"
 		},
+		"reviewer": {
+			"id": NATIVE_REVIEWER_ID,
+			"account_id": "current_account",
+			"native_languages": [],
+			"native_countries": {},
+			"verified_languages": [],
+			"native_assessments": {},
+			"trust_score": 92,
+			"trust_min": REVIEWER_TRUST_MIN,
+			"careless_flags": 0,
+			"late_reviews": 0,
+			"is_active": true
+		},
 		"projects": [
 			{
 				"id": "tp1", "story_id": "s3", "story": "Bản Đồ Những Ngày Đã Mất", "author": "Linh San",
@@ -224,7 +287,11 @@ func _seed_translator() -> void:
 				"machine_note": "1 câu gần mẫu dịch máy, đã được biên tập lại.",
 				"comments": comments, "sample_source": source, "sample_target": target,
 				"fraud": {"paste_detected": false, "typing_seconds": 1680, "similarity": 0.18},
-				"glossary": glossary, "reviewed_by_me": false, "summary_ready": false, "merged": false
+				"glossary": glossary, "reviewed_by_me": false, "summary_ready": false, "merged": false,
+				"genre": "Trinh thám", "author_account_id": "author_havu",
+				"requested_reviews": REVIEWER_TARGET, "invited_reviewer_ids": [NATIVE_REVIEWER_ID],
+				"standby_reviewer_ids": [], "review_assignments": [{"reviewer_id": NATIVE_REVIEWER_ID, "status": "invited", "invited_at": now - 3600}],
+				"accepted_review_count": 0, "invite_gate_closed": false, "pool_leaf": 100.0
 			},
 			{
 				"id": "app_kenji", "story_id": "s5", "story_title": "Kẻ Săn Ký Ức", "author": "Hạ Vũ",
@@ -250,7 +317,11 @@ func _seed_translator() -> void:
 				"machine_note": "1 câu cần kiểm tra lại cách xưng hô.",
 				"comments": comments.slice(0, 1), "sample_source": source, "sample_target": target,
 				"fraud": {"paste_detected": false, "typing_seconds": 1500, "similarity": 0.21},
-				"glossary": glossary, "reviewed_by_me": false, "summary_ready": false, "merged": false
+				"glossary": glossary, "reviewed_by_me": false, "summary_ready": false, "merged": false,
+				"genre": "Huyền bí", "author_account_id": "author_havu",
+				"requested_reviews": REVIEWER_TARGET, "invited_reviewer_ids": [],
+				"standby_reviewer_ids": [], "review_assignments": [],
+				"accepted_review_count": 0, "invite_gate_closed": false, "pool_leaf": 100.0
 			},
 			{
 				"id": "app_minhanh", "story_id": "s1", "story_title": "Người Giữ Đèn Biển", "author": "Hạ Vũ",
@@ -278,6 +349,8 @@ func _seed_translator() -> void:
 			{"id": "hp3", "story_id": "s3", "story_title": "Bản Đồ Những Ngày Đã Mất", "author": "Linh San", "code": "fr", "name": "Français", "share": 20, "pace": "1 chương/tuần", "note": "Giữ chất huyền ảo, không Việt hoá tên địa danh.", "status": "Đang mở", "applicants": 1, "created": "19/11"},
 			{"id": "hp4", "story_id": "s2", "story_title": "Mùa Hạ Không Có Mưa", "author": "Trần Mộc", "code": "ko", "name": "한국어", "share": 18, "pace": "2 chương/tuần", "note": "Giọng thanh xuân, câu ngắn, nhiều khoảng lặng.", "status": "Đang mở", "applicants": 3, "created": "17/11"}
 		],
+		"hiring_applications": [],
+		"native_validation_reviewers": [],
 		"author_translations": [
 			{"story_id": "s1", "story_title": "Người Giữ Đèn Biển", "code": "en", "name": "English", "translator": "Minh Anh", "status": "Đã xuất bản", "merged": true}
 		],
@@ -396,7 +469,11 @@ func progress_of(story_id: String) -> Dictionary:
 
 
 func set_progress(story_id: String, chapter_index: int, ratio: float) -> void:
-	progress[story_id] = {"chapter": chapter_index, "ratio": clampf(ratio, 0.0, 1.0)}
+	progress[story_id] = {
+		"chapter": chapter_index,
+		"ratio": clampf(ratio, 0.0, 1.0),
+		"last_read_at": int(Time.get_unix_time_from_system())
+	}
 
 
 func save_progress(story_id: String, chapter_index: int, ratio: float) -> void:
@@ -533,9 +610,11 @@ func _apply_edits() -> void:
 		if story.is_empty():
 			continue
 		var data: Dictionary = edits[story_id]
-		for key in ["title", "synopsis", "status"]:
+		for key in ["title", "synopsis", "status", "genre", "primary_genre", "tags", "secondary_genres", "source_language", "author_pen_name", "cover_url", "cover_preset_id", "default_chapter_price_leaf", "free_chapters_count", "open_for_translation", "translation_target_language", "author_pct", "translator_pct", "platform_pct", "rights_confirmed"]:
 			if data.has(key):
 				story[key] = data[key]
+		if data.has("free_chapters_count"):
+			story["free_count"] = int(data["free_chapters_count"])
 		if data.has("price"):
 			story["price"] = int(data["price"])
 		if data.has("pass_price"):
@@ -628,7 +707,7 @@ func authors() -> Array:
 func author_profile(name: String) -> Dictionary:
 	var profile: Dictionary = AUTHOR_PROFILES.get(name, {}).duplicate(true)
 	if profile.is_empty():
-		profile = {"handle": "", "followers": 0, "verified": false, "color": "#4b4a63", "bio": "Tác giả trên Nét Chữ."}
+		profile = {"handle": "", "followers": 0, "verified": false, "color": "#4b4a63", "bio": "Tác giả trên Inkwell."}
 	profile["name"] = name
 	if name == creator_author:
 		profile["verified"] = author_badge_active()
@@ -815,11 +894,10 @@ func earned_today(story_id: String) -> int:
 
 
 func mark_read(chapter: Dictionary) -> Dictionary:
-	var result := {"new": false, "xp": 0, "read": 0, "streak": streak}
+	var result := {"new": false, "streak": streak}
 	var id := str(chapter.get("id", ""))
 	if id.is_empty():
 		return result
-	var story := story_by_id(str(chapter.get("story_id", "")))
 	var today := _today()
 	if last_read_day != today:
 		if last_read_day == _yesterday() or last_read_day.is_empty():
@@ -831,22 +909,7 @@ func mark_read(chapter: Dictionary) -> Dictionary:
 	if read_log.has(id):
 		return result
 	read_log[id] = true
-	var xp := 120
-	xp_pending += float(xp)
-	xp_lifetime += float(xp)
 	result["new"] = true
-	result["xp"] = xp
-	var campaign := earn_campaign(story)
-	if not campaign.is_empty():
-		var story_id := str(story.get("id", ""))
-		var last := earned_today(story_id)
-		var cap := int(campaign.get("cap", 0))
-		var gain := mini(int(campaign.get("rate", 0)), maxi(0, cap - last))
-		if gain > 0:
-			tokens["READ"] = float(tokens.get("READ", 0.0)) + float(gain)
-			earn_today[story_id] = {"day": today, "amount": last + gain}
-			result["read"] = gain
-			ledger.push_front({"label": "Read-to-Earn · %s" % str(story.get("title", "")), "amount": 0, "read": gain, "at": _now()})
 	_save()
 	return result
 
@@ -912,6 +975,34 @@ func author_badge_active() -> bool:
 	return author_status() in ["probation", "eligible", "withdrawn", "committed"]
 
 
+func activate_story_author_badge() -> Dictionary:
+	if author_badge_active():
+		return {"ok": true, "already_active": true, "status": author_status()}
+	var published := 0
+	for story in stories_by_author(creator_author):
+		published += chapters_of(str(story.get("id", ""))).size()
+	author_program = {
+		"status": "probation",
+		"escrow": 0.0,
+		"locked_at": int(Time.get_unix_time_from_system()),
+		"chapters_baseline": published,
+		"extension_days": 0,
+		"violations": [],
+		"reputation": 40,
+		"priority": false,
+		"withdrawn": false,
+		"kept": false,
+		"tx": "0x%04x…%04x" % [randi() % 65536, randi() % 65536],
+		"payout_wallet": "pi1havu…c4a2",
+		"slash_history": [],
+		"whistleblower_pool": 0.0,
+		"original_author_pool": 0.0,
+		"platform_pool": 0.0
+	}
+	_save()
+	return {"ok": true, "already_active": false, "status": author_status()}
+
+
 func author_can_publish() -> bool:
 	return author_badge_active()
 
@@ -960,6 +1051,26 @@ func author_open_disputes() -> int:
 
 func author_escrow() -> float:
 	return float(author_program.get("escrow", 0.0))
+
+
+func author_top_up_escrow(amount: float) -> Dictionary:
+	if author_status() not in ["probation", "eligible", "committed"]:
+		return {"ok": false, "message": "Tài khoản hiện không thể bổ sung ký quỹ."}
+	if amount <= 0.0:
+		return {"ok": false, "message": "Nhập số Pi lớn hơn 0."}
+	var missing := maxf(0.0, ESCROW_AMOUNT - author_escrow())
+	if missing <= 0.0:
+		return {"ok": false, "message": "Ký quỹ đã đủ mức chuẩn 100 Pi."}
+	if amount > missing + 0.000001:
+		return {"ok": false, "message": "Chỉ có thể bổ sung tối đa %s Pi để đạt mức chuẩn." % _pi_text(missing)}
+	var balance := float(tokens.get("PI", 0.0))
+	if amount > balance + 0.000001:
+		return {"ok": false, "message": "Số dư Pi khả dụng không đủ."}
+	tokens["PI"] = snappedf(balance - amount, 0.01)
+	author_program["escrow"] = snappedf(author_escrow() + amount, 0.01)
+	ledger.push_front({"label": "Bổ sung ký quỹ tác giả · %s Pi" % _pi_text(amount), "amount": 0, "at": _now()})
+	_save()
+	return {"ok": true, "message": "Đã bổ sung %s Pi vào ký quỹ." % _pi_text(amount), "escrow": author_escrow()}
 
 
 func author_reputation() -> int:
@@ -1208,6 +1319,69 @@ func author_restore_seed() -> void:
 	_save()
 
 
+func _ensure_native_reviewer_state() -> void:
+	var reviewer: Dictionary = translator.get("reviewer", {})
+	var changed := reviewer.is_empty()
+	if reviewer.is_empty():
+		reviewer = {"id": NATIVE_REVIEWER_ID, "account_id": "current_account", "native_languages": [], "native_countries": {}, "verified_languages": [], "native_assessments": {}, "trust_score": 92, "trust_min": REVIEWER_TRUST_MIN, "careless_flags": 0, "late_reviews": 0, "is_active": true}
+	if not reviewer.has("native_countries"):
+		reviewer["native_countries"] = {}
+		changed = true
+	if not reviewer.has("native_assessments"):
+		reviewer["native_assessments"] = {}
+		changed = true
+	var native_countries: Dictionary = reviewer.get("native_countries", {})
+	for code in reviewer.get("verified_languages", []):
+		if not native_countries.has(str(code)):
+			native_countries[str(code)] = _default_native_country(str(code))
+	reviewer["native_countries"] = native_countries
+	translator["reviewer"] = reviewer
+	if changed:
+		_save()
+	var applications: Array = translator.get("applications", [])
+	for application in applications:
+		if str(application.get("status", "")) != "reviewing" or application.has("requested_reviews"):
+			continue
+		var invited: Array = []
+		var assignments: Array = []
+		if str(application.get("lang", "")) == "en" and not bool(application.get("is_mine", false)):
+			invited.append(NATIVE_REVIEWER_ID)
+			assignments.append({"reviewer_id": NATIVE_REVIEWER_ID, "status": "invited", "invited_at": int(Time.get_unix_time_from_system())})
+		application["requested_reviews"] = REVIEWER_TARGET
+		application["invite_cohort_size"] = invited.size()
+		application["invited_reviewer_ids"] = invited
+		application["standby_reviewer_ids"] = []
+		application["review_assignments"] = assignments
+		application["accepted_review_count"] = 0
+		application["invite_gate_closed"] = false
+		application["pool_leaf"] = 100.0
+		application["genre"] = str(application.get("genre", "Văn học"))
+		application["author_account_id"] = str(application.get("author_account_id", "legacy_author"))
+		changed = true
+	translator["applications"] = applications
+	if changed:
+		_save()
+
+
+func _ensure_native_validation_reviewers() -> void:
+	var peers: Array = translator.get("native_validation_reviewers", [])
+	if not peers.is_empty():
+		return
+	for language in NATIVE_COUNTRIES.keys():
+		for country in NATIVE_COUNTRIES[language]:
+			for i in 12:
+				peers.append({
+					"id": "peer_%s_%s_%02d" % [str(language), str(country.code).to_lower(), i + 1],
+					"language": str(language),
+					"country": str(country.code),
+					"trust_score": 78 + (i * 7) % 23,
+					"verified": true,
+					"active": i % 8 != 0
+				})
+	translator["native_validation_reviewers"] = peers
+	_save()
+
+
 func translator_profile() -> Dictionary:
 	return translator.get("profile", {})
 
@@ -1266,6 +1440,111 @@ func translator_hiring_posts() -> Array:
 	return translator.get("hiring_posts", [])
 
 
+func translator_hiring_applications() -> Array:
+	return translator.get("hiring_applications", [])
+
+
+func translator_submit_hiring_application(post_id: String, experience: String, pace: String, introduction: String, application_data: Dictionary = {}) -> Dictionary:
+	var posts: Array = translator.get("hiring_posts", [])
+	var post: Dictionary = {}
+	for candidate in posts:
+		if str(candidate.get("id", "")) == post_id:
+			post = candidate
+			break
+	if post.is_empty() or str(post.get("status", "")) != "Đang mở":
+		return {"ok": false, "message": "Tin tuyển dụng này không còn mở."}
+	for existing in translator_hiring_applications():
+		if str(existing.get("post_id", "")) == post_id and str(existing.get("status", "")) != "Đã rút đơn":
+			return {"ok": false, "message": "Bạn đã gửi hồ sơ cho vị trí này rồi."}
+	for step in range(3):
+		var errors: Dictionary = TranslatorApplicationState.validate_step(application_data, step)
+		if not errors.is_empty():
+			return {"ok": false, "message": str(errors.values()[0])}
+	if not TranslatorApplicationState.all_acknowledged(application_data):
+		return {"ok": false, "message": "Hãy xác nhận đủ ba cam kết trước khi nộp hồ sơ."}
+	var profile := translator_profile()
+	var story := story_by_id(str(post.get("story_id", "")))
+	var now := int(Time.get_unix_time_from_system())
+	var applications: Array = translator.get("hiring_applications", [])
+	var application := {
+		"id": "hire_%d_%d" % [now, applications.size()],
+		"post_id": post_id,
+		"story_id": str(post.get("story_id", "")),
+		"story_title": str(post.get("story_title", "")),
+		"author": str(post.get("author", story.get("author", "Tác giả Inkwell"))),
+		"lang": str(post.get("code", "")),
+		"lang_name": str(post.get("name", "")),
+		"revenue_share": int(post.get("share", 0)),
+		"experience": experience,
+		"pace": pace,
+		"introduction": introduction.strip_edges(),
+		"pen_name": str(application_data.get("pen_name", "")).strip_edges(),
+		"native_language": str(application_data.get("native_language", "")),
+		"source_languages": application_data.get("source_languages", []).duplicate(),
+		"genres": application_data.get("genres", []).duplicate(),
+		"sample_translation": str(application_data.get("sample_translation", "")),
+		"application_profile": application_data.duplicate(true),
+		"tier": str(profile.get("tier", "contributor")),
+		"reputation": int(profile.get("reputation", 0)),
+		"completed": int(profile.get("completed", 0)),
+		"languages": profile.get("languages", []),
+		"status": "Chờ tác giả xem hồ sơ",
+		"stake_locked": false,
+		"submitted_at": now
+	}
+	applications.push_front(application)
+	translator["hiring_applications"] = applications
+	post["applicants"] = int(post.get("applicants", 0)) + 1
+	translator["hiring_posts"] = posts
+	_save()
+	return {"ok": true, "application": application}
+
+
+func translator_remove_unstaked_hiring_application(application_id: String) -> bool:
+	var applications: Array = translator.get("hiring_applications", [])
+	for index in range(applications.size()):
+		var application: Dictionary = applications[index]
+		if str(application.get("id", "")) != application_id or bool(application.get("stake_locked", false)):
+			continue
+		var post_id := str(application.get("post_id", ""))
+		applications.remove_at(index)
+		translator["hiring_applications"] = applications
+		var posts: Array = translator.get("hiring_posts", [])
+		for post in posts:
+			if str(post.get("id", "")) == post_id:
+				post["applicants"] = maxi(0, int(post.get("applicants", 0)) - 1)
+				break
+		translator["hiring_posts"] = posts
+		_save()
+		return true
+	return false
+
+func translator_mark_hiring_application_staked(application_id: String) -> bool:
+	var applications: Array = translator.get("hiring_applications", [])
+	for application in applications:
+		if str(application.get("id", "")) != application_id:
+			continue
+		application["status"] = "Chờ tác giả xem hồ sơ"
+		application["stake_locked"] = true
+		translator["hiring_applications"] = applications
+		_save()
+		return true
+	return false
+
+
+func translator_cancel_hiring_application(application_id: String) -> bool:
+	var applications: Array = translator.get("hiring_applications", [])
+	for application in applications:
+		if str(application.get("id", "")) != application_id or str(application.get("status", "")) == "Đã rút đơn":
+			continue
+		application["status"] = "Đã rút đơn"
+		application["stake_locked"] = false
+		translator["hiring_applications"] = applications
+		_save()
+		return true
+	return false
+
+
 func translator_projects() -> Array:
 	return translator.get("projects", [])
 
@@ -1277,8 +1556,185 @@ func translator_project(project_id: String) -> Dictionary:
 	return {}
 
 
+func translator_native_countries(code: String) -> Array:
+	return NATIVE_COUNTRIES.get(code, []).duplicate(true)
+
+
+func _default_native_country(code: String) -> String:
+	var countries: Array = NATIVE_COUNTRIES.get(code, [])
+	return str(countries[0].get("code", "")) if not countries.is_empty() else ""
+
+
+func translator_reviewer_status(code: String = "", country_code: String = "") -> Dictionary:
+	var reviewer: Dictionary = translator.get("reviewer", {})
+	var declared: Array = reviewer.get("native_languages", [])
+	var verified: Array = reviewer.get("verified_languages", [])
+	var trust := int(reviewer.get("trust_score", 0))
+	var careless := int(reviewer.get("careless_flags", 0))
+	var active := bool(reviewer.get("is_active", false))
+	var countries: Dictionary = reviewer.get("native_countries", {})
+	var assessments: Dictionary = reviewer.get("native_assessments", {})
+	var selected_country := str(countries.get(code, _default_native_country(code)))
+	var assessment: Dictionary = assessments.get(code, {})
+	var language_ok := false
+	if code.is_empty():
+		for language in verified:
+			if language in declared:
+				language_ok = true
+	else:
+		language_ok = code in declared and code in verified and (country_code.is_empty() or selected_country == country_code)
+	var eligible := language_ok and active and trust >= REVIEWER_TRUST_MIN and careless == 0
+	return {
+		"id": str(reviewer.get("id", NATIVE_REVIEWER_ID)),
+		"trust_score": trust,
+		"trust_min": REVIEWER_TRUST_MIN,
+		"careless_flags": careless,
+		"declared": declared.duplicate(),
+		"verified": verified.duplicate(),
+		"native_country": selected_country,
+		"assessment": assessment,
+		"eligible": eligible,
+		"active": active
+	}
+
+
+func translator_declare_native_language(code: String, country_code: String = "") -> Dictionary:
+	var countries: Array = translator_native_countries(code)
+	if countries.is_empty():
+		return {"ok": false, "message": "Bài xác thực bản ngữ cho ngôn ngữ này chưa được cấu hình."}
+	var selected_country := country_code if not country_code.is_empty() else _default_native_country(code)
+	var country_allowed := false
+	for country in countries:
+		if str(country.get("code", "")) == selected_country:
+			country_allowed = true
+	if not country_allowed:
+		return {"ok": false, "message": "Hãy chọn đúng quốc gia gắn với ngôn ngữ bản ngữ."}
+	var reviewer: Dictionary = translator.get("reviewer", {})
+	var languages: Array = reviewer.get("native_languages", [])
+	var verified: Array = reviewer.get("verified_languages", [])
+	var native_countries: Dictionary = reviewer.get("native_countries", {})
+	if code in verified:
+		return {"ok": true, "message": "Ngôn ngữ này đã được xác thực vĩnh viễn.", "country": str(native_countries.get(code, selected_country))}
+	if code in languages and str(native_countries.get(code, selected_country)) != selected_country:
+		return {"ok": false, "message": "Quốc gia đã được ghi nhận cho hồ sơ này và không thể đổi trong khi xác thực."}
+	if code not in languages:
+		languages.append(code)
+	reviewer["native_languages"] = languages
+	native_countries[code] = selected_country
+	reviewer["native_countries"] = native_countries
+	translator["reviewer"] = reviewer
+	_save()
+	return {"ok": true, "message": "Đã ghi nhận ngôn ngữ và quốc gia bản ngữ. Hãy hoàn thành bài kiểm tra để gửi đánh giá chéo.", "country": selected_country}
+
+
+func translator_reviewer_quiz(code: String) -> Array:
+	return REVIEWER_QUIZZES.get(code, []).duplicate(true)
+
+
+func translator_submit_reviewer_quiz(code: String, answers: Array, country_code: String = "") -> Dictionary:
+	var reviewer: Dictionary = translator.get("reviewer", {})
+	var countries: Dictionary = reviewer.get("native_countries", {})
+	var assessments: Dictionary = reviewer.get("native_assessments", {})
+	var verified: Array = reviewer.get("verified_languages", [])
+	if code in verified:
+		return {"ok": true, "permanent": true, "message": "Ngôn ngữ này đã được xác thực vĩnh viễn; bạn không cần làm lại."}
+	if code not in reviewer.get("native_languages", []):
+		return {"ok": false, "message": "Hãy khai báo ngôn ngữ và quốc gia bản ngữ trước."}
+	var selected_country := str(countries.get(code, ""))
+	if selected_country.is_empty() or (not country_code.is_empty() and selected_country != country_code):
+		return {"ok": false, "message": "Quốc gia không khớp với hồ sơ ngôn ngữ đã khai báo."}
+	if int(reviewer.get("trust_score", 0)) < REVIEWER_TRUST_MIN:
+		return {"ok": false, "message": "Trust Score chưa đạt ngưỡng %d." % REVIEWER_TRUST_MIN}
+	if int(reviewer.get("careless_flags", 0)) > 0:
+		return {"ok": false, "message": "Tài khoản đang bị tạm dừng do lịch sử trễ hạn hoặc đánh giá thiếu trách nhiệm."}
+	var existing: Dictionary = assessments.get(code, {})
+	if str(existing.get("status", "")) == "pending":
+		return {"ok": false, "message": "Bài xác thực đang chờ người bản ngữ cùng quốc gia đánh giá."}
+	var questions: Array = REVIEWER_QUIZZES.get(code, [])
+	if questions.is_empty() or answers.size() != questions.size():
+		return {"ok": false, "message": "Cần trả lời đủ câu hỏi trong bài xác thực."}
+	var candidates := _eligible_native_validation_reviewers(code, selected_country, str(reviewer.get("id", NATIVE_REVIEWER_ID)))
+	if candidates.is_empty():
+		return {"ok": false, "message": "Chưa có người xác thực cùng quốc gia trong hàng chờ."}
+	var cohort_size := mini(NATIVE_ASSESSMENT_REVIEWERS, candidates.size())
+	var assigned_ids: Array = []
+	for i in cohort_size:
+		assigned_ids.append(str(candidates[i].get("id", "")))
+	var attempts: Array = existing.get("attempts", [])
+	if not existing.is_empty():
+		attempts.append({"status": str(existing.get("status", "")), "submitted_at": int(existing.get("submitted_at", 0)), "votes": existing.get("votes", [])})
+	assessments[code] = {
+		"language": code,
+		"country": selected_country,
+		"status": "pending",
+		"answers": answers.duplicate(),
+		"reviewer_ids": assigned_ids,
+		"reviewer_count": cohort_size,
+		"required_approvals": NATIVE_ASSESSMENT_APPROVALS,
+		"votes": [],
+		"attempts": attempts,
+		"submitted_at": int(Time.get_unix_time_from_system())
+	}
+	reviewer["native_assessments"] = assessments
+	translator["reviewer"] = reviewer
+	_save()
+	return {"ok": true, "pending": true, "assigned": cohort_size, "country": selected_country, "message": "Bài xác thực đã được phân ngẫu nhiên cho %d người bản ngữ cùng quốc gia." % cohort_size}
+
+
+func _eligible_native_validation_reviewers(code: String, country_code: String, applicant_id: String) -> Array:
+	var candidates: Array = []
+	for peer in translator.get("native_validation_reviewers", []):
+		if str(peer.get("id", "")) == applicant_id:
+			continue
+		if str(peer.get("language", "")) != code or str(peer.get("country", "")) != country_code:
+			continue
+		if not bool(peer.get("verified", false)) or not bool(peer.get("active", false)):
+			continue
+		if int(peer.get("trust_score", 0)) < REVIEWER_TRUST_MIN:
+			continue
+		candidates.append(peer)
+	candidates.shuffle()
+	return candidates
+
+
+func translator_simulate_native_peer_review(code: String, country_code: String = "") -> Dictionary:
+	var reviewer: Dictionary = translator.get("reviewer", {})
+	var assessments: Dictionary = reviewer.get("native_assessments", {})
+	var verified: Array = reviewer.get("verified_languages", [])
+	var assessment: Dictionary = assessments.get(code, {})
+	if assessment.is_empty() or str(assessment.get("status", "")) != "pending":
+		return {"ok": false, "message": "Không có bài xác thực nào đang chờ đánh giá chéo."}
+	if not country_code.is_empty() and str(assessment.get("country", "")) != country_code:
+		return {"ok": false, "message": "Quốc gia không khớp với nhóm đánh giá được phân công."}
+	var questions: Array = REVIEWER_QUIZZES.get(code, [])
+	var answers: Array = assessment.get("answers", [])
+	var correct := 0
+	for i in mini(questions.size(), answers.size()):
+		if int(answers[i]) == int(questions[i].get("answer", -1)):
+			correct += 1
+	var reviewer_ids: Array = assessment.get("reviewer_ids", [])
+	var approvals := reviewer_ids.size() if correct == questions.size() else (2 if correct == questions.size() - 1 else 0)
+	var votes: Array = []
+	for i in reviewer_ids.size():
+		votes.append({"reviewer_id": str(reviewer_ids[i]), "approved": i < approvals, "submitted_at": int(Time.get_unix_time_from_system())})
+	var passed := approvals >= int(assessment.get("required_approvals", NATIVE_ASSESSMENT_APPROVALS))
+	assessment["votes"] = votes
+	assessment["approval_count"] = approvals
+	assessment["status"] = "verified" if passed else "failed"
+	assessment["permanent"] = passed
+	assessment["resolved_at"] = int(Time.get_unix_time_from_system())
+	if passed:
+		if code not in verified:
+			verified.append(code)
+		reviewer["verified_languages"] = verified
+	reviewer["native_assessments"] = assessments
+	translator["reviewer"] = reviewer
+	_save()
+	return {"ok": true, "passed": passed, "votes": votes.size(), "approvals": approvals, "message": "Đánh giá chéo đạt: đã xác thực vĩnh viễn." if passed else "Đánh giá chéo chưa đạt. Bạn có thể ôn tập và gửi lại bài xác thực."}
+
+
 func translator_can_review_lang(code: String) -> bool:
-	return code in translator_languages()
+	return bool(translator_reviewer_status(code).get("eligible", false))
 
 
 func translator_review_remaining() -> int:
@@ -1287,15 +1743,136 @@ func translator_review_remaining() -> int:
 
 
 func translator_review_queue() -> Array:
-	translator_close_due_sessions()
 	var out: Array = []
+	var reviewer_id := str(translator_reviewer_status().get("id", NATIVE_REVIEWER_ID))
 	for app in translator.get("applications", []):
 		if str(app.get("status", "")) != "reviewing":
 			continue
-		if bool(app.get("reviewed_by_me", false)) or bool(app.get("is_mine", false)):
+		if not translator_can_review_lang(str(app.get("lang", ""))):
+			continue
+		if str(app.get("author_account_id", "")) == "current_account":
+			continue
+		var assignment := _review_assignment(app, reviewer_id)
+		if assignment.is_empty() or str(assignment.get("status", "")) not in ["invited", "accepted"]:
 			continue
 		out.append(app)
 	return out
+
+
+func translator_review_assignment(app_id: String) -> Dictionary:
+	var app := translator_application(app_id)
+	if app.is_empty():
+		return {}
+	return _review_assignment(app, str(translator_reviewer_status().get("id", NATIVE_REVIEWER_ID)))
+
+
+func translator_accept_review_invite(app_id: String) -> Dictionary:
+	var app := translator_application(app_id)
+	if app.is_empty() or str(app.get("status", "")) != "reviewing":
+		return {"ok": false, "message": "Lời mời không còn hiệu lực."}
+	var language := str(app.get("lang", ""))
+	if not translator_can_review_lang(language):
+		return {"ok": false, "message": "Bạn chưa xác thực năng lực ngôn ngữ bản ngữ này."}
+	var reviewer_id := str(translator_reviewer_status().get("id", NATIVE_REVIEWER_ID))
+	var assignment := _review_assignment(app, reviewer_id)
+	if assignment.is_empty() or str(assignment.get("status", "")) != "invited":
+		return {"ok": false, "message": "Lời mời đã hết hạn hoặc đã được nhận."}
+	if translator_review_remaining() <= 0:
+		return {"ok": false, "message": "Đã dùng hết 5 suất đánh giá hôm nay."}
+	if bool(app.get("invite_gate_closed", false)):
+		return {"ok": false, "message": "Đã đủ suất đánh giá cho phiên này."}
+	var now := int(Time.get_unix_time_from_system())
+	if now >= int(app.get("expires_at", 0)):
+		return {"ok": false, "message": "Phiên đánh giá đã hết hạn."}
+	assignment["status"] = "accepted"
+	assignment["accepted_at"] = now
+	assignment["sla_deadline"] = now + REVIEWER_SLA_HOURS * 3600
+	assignment["stake_leaf"] = 1.0
+	var assignments: Array = app.get("review_assignments", [])
+	app["review_assignments"] = assignments
+	app["accepted_review_count"] = _accepted_review_count(app)
+	if int(app.get("review_count", 0)) + int(app.get("accepted_review_count", 0)) >= int(app.get("requested_reviews", REVIEWER_TARGET)):
+		app["invite_gate_closed"] = true
+	translator["accepted_invites"] = int(translator.get("accepted_invites", 0)) + 1
+	_save()
+	return {"ok": true, "message": "Đã nhận suất. Hãy gửi đánh giá trong 3 giờ.", "application": app, "assignment": assignment}
+
+
+func translator_decline_review_invite(app_id: String) -> Dictionary:
+	var app := translator_application(app_id)
+	if app.is_empty():
+		return {"ok": false, "message": "Lời mời không còn hiệu lực."}
+	var assignment := _review_assignment(app, str(translator_reviewer_status().get("id", NATIVE_REVIEWER_ID)))
+	if assignment.is_empty() or str(assignment.get("status", "")) != "invited":
+		return {"ok": false, "message": "Lời mời đã được xử lý."}
+	assignment["status"] = "declined"
+	app["review_assignments"] = app.get("review_assignments", [])
+	_reinvite_standby(app)
+	_save()
+	return {"ok": true}
+
+
+func translator_cancel_accepted_review(app_id: String) -> Dictionary:
+	var app := translator_application(app_id)
+	if app.is_empty() or str(app.get("status", "")) != "reviewing":
+		return {"ok": false, "message": "Phiên đánh giá đã đóng."}
+	var assignment := _review_assignment(app, str(translator_reviewer_status().get("id", NATIVE_REVIEWER_ID)))
+	if assignment.is_empty() or str(assignment.get("status", "")) != "accepted":
+		return {"ok": false, "message": "Không tìm thấy suất đang nhận."}
+	assignment["status"] = "withdrawn"
+	assignment["withdrawn_at"] = int(Time.get_unix_time_from_system())
+	app["review_assignments"] = app.get("review_assignments", [])
+	app["accepted_review_count"] = _accepted_review_count(app)
+	app["invite_gate_closed"] = false
+	_reinvite_standby(app)
+	_save()
+	return {"ok": true, "message": "Đã bỏ suất; lời mời được chuyển cho người bản ngữ kế tiếp."}
+
+
+func _accepted_review_count(app: Dictionary) -> int:
+	var count := 0
+	for assignment in app.get("review_assignments", []):
+		if str(assignment.get("status", "")) == "accepted":
+			count += 1
+	return count
+
+
+func _review_assignment(app: Dictionary, reviewer_id: String) -> Dictionary:
+	for assignment in app.get("review_assignments", []):
+		if str(assignment.get("reviewer_id", "")) == reviewer_id:
+			return assignment
+	return {}
+
+
+func translator_expire_review_assignments() -> Array:
+	var now := int(Time.get_unix_time_from_system())
+	var expired_for_current: Array = []
+	var changed := false
+	for app in translator.get("applications", []):
+		if str(app.get("status", "")) != "reviewing":
+			continue
+		var assignments: Array = app.get("review_assignments", [])
+		for assignment in assignments:
+			var session_expired := now >= int(app.get("expires_at", 0))
+			if str(assignment.get("status", "")) != "accepted" or (now < int(assignment.get("sla_deadline", 0)) and not session_expired):
+				continue
+			var reviewer_id := str(assignment.get("reviewer_id", ""))
+			assignment["status"] = "expired"
+			assignment["expired_at"] = now
+			if reviewer_id == NATIVE_REVIEWER_ID:
+				expired_for_current.append({"app_id": str(app.get("id", "")), "reviewer_id": reviewer_id})
+				var reviewer: Dictionary = translator.get("reviewer", {})
+				reviewer["careless_flags"] = int(reviewer.get("careless_flags", 0)) + 1
+				reviewer["late_reviews"] = int(reviewer.get("late_reviews", 0)) + 1
+				translator["reviewer"] = reviewer
+			changed = true
+		app["review_assignments"] = assignments
+		app["accepted_review_count"] = _accepted_review_count(app)
+		if now < int(app.get("expires_at", 0)) and int(app.get("review_count", 0)) + int(app.get("accepted_review_count", 0)) < int(app.get("requested_reviews", REVIEWER_TARGET)):
+			_reinvite_standby(app)
+	if changed:
+		_save()
+	return expired_for_current
 
 
 func translator_apply(story_slug: String, code: String, experience: String, pace: String, draft_text: String, flags: Dictionary) -> Dictionary:
@@ -1312,7 +1889,9 @@ func translator_apply(story_slug: String, code: String, experience: String, pace
 		"id": "app_%d_%d" % [now, applications.size()],
 		"story_id": str(story.get("id", "")),
 		"story_title": str(story.get("title", "")),
+		"genre": str(story.get("genre", "Trinh thám")),
 		"author": str(story.get("author", "")),
+		"author_account_id": "current_account",
 		"lang": code,
 		"lang_name": str(lang_names.get(code, code.to_upper())),
 		"anonymous_id": "A%02d" % (20 + applications.size()),
@@ -1343,6 +1922,7 @@ func translator_apply(story_slug: String, code: String, experience: String, pace
 		"experience": experience,
 		"pace": pace
 	}
+	_assign_review_cohort(app, code)
 	applications.append(app)
 	translator["applications"] = applications
 	var mine: Array = translator.get("my_applications", [])
@@ -1355,12 +1935,112 @@ func translator_apply(story_slug: String, code: String, experience: String, pace
 	return {"ok": true, "application": app}
 
 
+func _assign_review_cohort(app: Dictionary, lang: String) -> void:
+	var candidates := _eligible_mock_reviewers(lang, str(app.get("author_account_id", "")), app.get("fraud", {}))
+	var cohort_size := mini(randi_range(30, 40), candidates.size())
+	var tiers := {"70–79": [], "80–89": [], "90+": []}
+	for candidate in candidates:
+		var trust := int(candidate.get("trust_score", 0))
+		var tier := "70–79" if trust < 80 else ("80–89" if trust < 90 else "90+")
+		tiers[tier].append(candidate)
+	for tier in tiers.values():
+		tier.shuffle()
+	var invited: Array = []
+	while invited.size() < cohort_size:
+		var added := false
+		for tier_name in ["70–79", "80–89", "90+"]:
+			if not tiers[tier_name].is_empty() and invited.size() < cohort_size:
+				invited.append(tiers[tier_name].pop_front())
+				added = true
+		if not added:
+			break
+	var standby: Array = []
+	for tier_name in ["70–79", "80–89", "90+"]:
+		standby.append_array(tiers[tier_name])
+	var now := int(Time.get_unix_time_from_system())
+	var ids: Array = []
+	var assignments: Array = []
+	for candidate in invited:
+		var reviewer_id := str(candidate.get("id", ""))
+		ids.append(reviewer_id)
+		assignments.append({"reviewer_id": reviewer_id, "status": "invited", "invited_at": now})
+	var standby_ids: Array = []
+	for candidate in standby:
+		standby_ids.append(str(candidate.get("id", "")))
+	app["requested_reviews"] = REVIEWER_TARGET
+	app["invite_cohort_size"] = cohort_size
+	app["invited_reviewer_ids"] = ids
+	app["standby_reviewer_ids"] = standby_ids
+	app["review_assignments"] = assignments
+	app["accepted_review_count"] = 0
+	app["invite_gate_closed"] = false
+	app["pool_leaf"] = 100.0
+
+
+func _eligible_mock_reviewers(lang: String, author_account_id: String, fraud_data: Variant) -> Array:
+	var candidates: Array = []
+	var excluded_accounts: Array = fraud_data.get("related_account_ids", []) if typeof(fraud_data) == TYPE_DICTIONARY else []
+	var excluded_devices: Array = fraud_data.get("related_device_ids", []) if typeof(fraud_data) == TYPE_DICTIONARY else []
+	var excluded_ips: Array = fraud_data.get("related_ip_groups", []) if typeof(fraud_data) == TYPE_DICTIONARY else []
+	var excluded_wallets: Array = fraud_data.get("related_wallet_ids", []) if typeof(fraud_data) == TYPE_DICTIONARY else []
+	for i in 64:
+		var account_id := "native_%s_%02d" % [lang, i]
+		var device_id := "device_%d" % (i % 48)
+		var ip_group := "ip_%d" % (i % 32)
+		var wallet_id := "wallet_%d" % i
+		var trust := 68 + (i * 7) % 33
+		var active := i % 9 != 0
+		var careless := 1 if i % 31 == 0 else 0
+		if account_id == author_account_id or account_id in excluded_accounts:
+			continue
+		if device_id in excluded_devices or ip_group in excluded_ips or wallet_id in excluded_wallets:
+			continue
+		if trust < REVIEWER_TRUST_MIN or not active or careless > 0:
+			continue
+		candidates.append({"id": account_id, "account_id": account_id, "device_id": device_id, "ip_group": ip_group, "wallet_id": wallet_id, "lang": lang, "trust_score": trust})
+	var reviewer: Dictionary = translator.get("reviewer", {})
+	if lang in reviewer.get("verified_languages", []) and lang in reviewer.get("native_languages", []):
+		var current_account := str(reviewer.get("account_id", "current_account"))
+		if current_account != author_account_id and current_account not in excluded_accounts:
+			candidates.append({"id": str(reviewer.get("id", NATIVE_REVIEWER_ID)), "account_id": current_account, "device_id": "current_device", "ip_group": "current_ip", "wallet_id": "current_wallet", "lang": lang, "trust_score": int(reviewer.get("trust_score", 0))})
+	return candidates
+
+
+func _reinvite_standby(app: Dictionary) -> void:
+	if bool(app.get("invite_gate_closed", false)):
+		return
+	if int(app.get("review_count", 0)) + _accepted_review_count(app) >= int(app.get("requested_reviews", REVIEWER_TARGET)):
+		app["invite_gate_closed"] = true
+		return
+	var standby: Array = app.get("standby_reviewer_ids", [])
+	if standby.is_empty():
+		return
+	var reviewer_id := str(standby.pop_front())
+	var assignments: Array = app.get("review_assignments", [])
+	assignments.append({"reviewer_id": reviewer_id, "status": "invited", "invited_at": int(Time.get_unix_time_from_system()), "reassigned": true})
+	app["review_assignments"] = assignments
+	app["standby_reviewer_ids"] = standby
+	var invited: Array = app.get("invited_reviewer_ids", [])
+	invited.append(reviewer_id)
+	app["invited_reviewer_ids"] = invited
+
+
 func translator_review_application(app_id: String, scores: Dictionary, comment: String) -> Dictionary:
 	var app := translator_application(app_id)
 	if app.is_empty():
 		return {"ok": false, "message": "Không tìm thấy bản dịch thử."}
 	if str(app.get("status", "")) != "reviewing":
 		return {"ok": false, "message": "Phiên đánh giá này đã đóng."}
+	var lang := str(app.get("lang", ""))
+	if not translator_can_review_lang(lang):
+		return {"ok": false, "message": "Tư cách Người dùng bản ngữ chưa hợp lệ cho ngôn ngữ này."}
+	var reviewer_id := str(translator_reviewer_status().get("id", NATIVE_REVIEWER_ID))
+	var assignment := _review_assignment(app, reviewer_id)
+	if assignment.is_empty() or str(assignment.get("status", "")) != "accepted":
+		return {"ok": false, "message": "Chỉ người đã nhận lời mời và đặt cọc mới được chấm phiên này."}
+	if int(Time.get_unix_time_from_system()) >= int(assignment.get("sla_deadline", 0)):
+		translator_expire_review_assignments()
+		return {"ok": false, "message": "Đã hết SLA 3 giờ; suất đã được phân phối lại."}
 	if bool(app.get("reviewed_by_me", false)):
 		return {"ok": false, "message": "Bạn đã đánh giá bản dịch này rồi."}
 	if translator_review_remaining() <= 0:
@@ -1392,17 +2072,25 @@ func translator_review_application(app_id: String, scores: Dictionary, comment: 
 			criteria[key] = snappedf((old_value * count + new_value) / new_count, 0.01)
 		app["criteria"] = criteria
 		app["review_count"] = new_count
+		assignment["status"] = "submitted"
+		assignment["submitted_at"] = int(Time.get_unix_time_from_system())
 		profile["review_points"] = int(profile.get("review_points", 0)) + 2
 		var comments: Array = app.get("comments", [])
 		comments.append({"en": comment.strip_edges(), "vi": comment.strip_edges(), "stars": int(round(mine))})
 		app["comments"] = comments
 		var now := int(Time.get_unix_time_from_system())
-		if new_count >= TRANSLATOR_REVIEW_TARGET or (new_count >= TRANSLATOR_REVIEW_MIN and now >= int(app.get("expires_at", 0))):
+		if new_count >= int(app.get("requested_reviews", REVIEWER_TARGET)) or (new_count >= TRANSLATOR_REVIEW_MIN and now >= int(app.get("expires_at", 0))):
 			app["status"] = "ready"
 			app["summary_ready"] = true
 			app["closed_at"] = now
+			app["invite_gate_closed"] = true
 	else:
 		app["invalid_reviews"] = int(app.get("invalid_reviews", 0)) + 1
+		assignment["status"] = "invalid"
+		assignment["submitted_at"] = int(Time.get_unix_time_from_system())
+		_reinvite_standby(app)
+	app["review_assignments"] = app.get("review_assignments", [])
+	app["accepted_review_count"] = _accepted_review_count(app)
 	translator["profile"] = profile
 	var history: Array = translator.get("review_history", [])
 	history.push_front({"app_id": app_id, "score": snappedf(mine, 0.01), "valid": valid, "at": _now(), "delta": snappedf(delta, 0.01)})
@@ -1415,21 +2103,26 @@ func translator_review_application(app_id: String, scores: Dictionary, comment: 
 	}
 
 
-func translator_close_due_sessions() -> void:
+func translator_close_due_sessions() -> Array:
 	var changed := false
+	var closed_ids: Array = []
 	var now := int(Time.get_unix_time_from_system())
 	var applications: Array = translator.get("applications", [])
 	for app in applications:
 		if str(app.get("status", "")) != "reviewing":
 			continue
-		if int(app.get("review_count", 0)) >= TRANSLATOR_REVIEW_MIN and now >= int(app.get("expires_at", 0)):
-			app["status"] = "ready"
-			app["summary_ready"] = true
+		if now >= int(app.get("expires_at", 0)):
+			var enough_reviews := int(app.get("review_count", 0)) >= TRANSLATOR_REVIEW_MIN
+			app["status"] = "ready" if enough_reviews else "cancelled"
+			app["summary_ready"] = enough_reviews
 			app["closed_at"] = now
+			app["invite_gate_closed"] = true
+			closed_ids.append(str(app.get("id", "")))
 			changed = true
 	if changed:
 		translator["applications"] = applications
 		_save()
+	return closed_ids
 
 
 func translator_author_decision(app_id: String, approve: bool) -> Dictionary:
@@ -1643,20 +2336,23 @@ func update_story(story_id: String, data: Dictionary) -> void:
 	var story := story_by_id(story_id)
 	if story.is_empty():
 		return
-	for key in ["title", "synopsis", "status"]:
+	for key in ["title", "synopsis", "status", "genre", "primary_genre", "tags", "secondary_genres", "source_language", "author_pen_name", "cover_url", "cover_preset_id", "default_chapter_price_leaf", "free_chapters_count", "open_for_translation", "translation_target_language", "author_pct", "translator_pct", "platform_pct", "rights_confirmed"]:
 		if data.has(key):
 			story[key] = data[key]
+	if data.has("primary_genre"):
+		story["genre"] = data["primary_genre"]
+	if data.has("free_chapters_count"):
+		story["free_count"] = int(data["free_chapters_count"])
 	if data.has("price"):
 		story["price"] = int(data["price"])
 	if data.has("pass_price"):
 		story["pass_price"] = float(data["pass_price"])
-	edits[story_id] = {
-		"title": str(story.get("title", "")),
-		"synopsis": str(story.get("synopsis", "")),
-		"status": str(story.get("status", "")),
-		"price": int(story.get("price", 0)),
-		"pass_price": float(story.get("pass_price", 0.0))
-	}
+	edits[story_id] = {}
+	for key in ["title", "synopsis", "status", "genre", "primary_genre", "tags", "secondary_genres", "source_language", "author_pen_name", "cover_url", "cover_preset_id", "default_chapter_price_leaf", "free_chapters_count", "open_for_translation", "translation_target_language", "author_pct", "translator_pct", "platform_pct", "rights_confirmed"]:
+		if story.has(key):
+			edits[story_id][key] = story[key]
+	edits[story_id]["price"] = int(story.get("price", 0))
+	edits[story_id]["pass_price"] = float(story.get("pass_price", 0.0))
 	_sync_chapter_prices(story)
 	_save()
 
@@ -1708,6 +2404,62 @@ func add_story(author: String, title: String, synopsis: String, genre: String, p
 	return story
 
 
+func create_author_story(author: String, payload: Dictionary, publish_now: bool) -> Dictionary:
+	var title := str(payload.get("title", "")).strip_edges()
+	if title.length() < 3 or title.length() > 120:
+		return {}
+	var number := stories.size() + 1
+	var story_id := "c%d" % number
+	while not story_by_id(story_id).is_empty():
+		number += 1
+		story_id = "c%d" % number
+	var preset_id := str(payload.get("cover_preset_id", "harbor"))
+	var preset := AuthorStoriesData.cover_preset(preset_id)
+	var story := {
+		"id": story_id,
+		"slug": "truyen-moi-%d" % number,
+		"title": title,
+		"author": author,
+		"author_pen_name": str(payload.get("author_pen_name", author)),
+		"source_language": str(payload.get("source_language", "vi")),
+		"genre": str(payload.get("primary_genre", "Đời thường")),
+		"primary_genre": str(payload.get("primary_genre", "Đời thường")),
+		"secondary_genres": payload.get("secondary_genres", []).duplicate(),
+		"tags": payload.get("tags", []).duplicate(),
+		"status": "Đang ra" if publish_now else "Bản nháp",
+		"featured": false,
+		"synopsis": str(payload.get("synopsis", "")),
+		"c1": str(preset.get("top", "#637d78")),
+		"c2": str(preset.get("bottom", "#1a2b2a")),
+		"glyph": str(preset.get("glyph", title.substr(0, 1).to_upper())),
+		"cover_preset_id": preset_id,
+		"cover_url": str(payload.get("cover_url", "")),
+		"reads": 0,
+		"rating": 0.0,
+		"free_count": int(payload.get("free_chapters_count", 3)),
+		"free_chapters_count": int(payload.get("free_chapters_count", 3)),
+		"price": 0,
+		"default_chapter_price_leaf": float(payload.get("default_chapter_price_leaf", 8.0)),
+		"pass_price": 0.0,
+		"open_for_translation": bool(payload.get("open_for_translation", false)),
+		"translation_target_language": str(payload.get("translation_target_language", "en")),
+		"author_pct": float(payload.get("author_pct", 30.0)),
+		"translator_pct": float(payload.get("translator_pct", 60.0)),
+		"platform_pct": float(payload.get("platform_pct", 10.0)),
+		"rights_confirmed": bool(payload.get("rights_confirmed", false)),
+		"read_earn": {"rate": 8, "cap": 40},
+		"updated": "vừa xong",
+		"hero": "Nhân vật",
+		"place": "nơi câu chuyện bắt đầu",
+		"chapters": [],
+		"body": []
+	}
+	stories.append(story)
+	custom_stories.append(story)
+	_save()
+	return story
+
+
 func add_chapter(story_id: String, title: String, body_text: String) -> Dictionary:
 	var story := story_by_id(story_id)
 	if story.is_empty():
@@ -1740,8 +2492,11 @@ func add_chapter(story_id: String, title: String, body_text: String) -> Dictiona
 	return chapter
 
 
-func report(story_id: String, reason: String) -> void:
-	reports.push_front({"story_id": story_id, "reason": reason, "at": _now(), "status": "Đang xem xét"})
+func report(story_id: String, reason: String, details: Dictionary = {}) -> void:
+	var item := {"story_id": story_id, "reason": reason, "at": _now(), "status": "Đang xem xét"}
+	for key in details:
+		item[key] = details[key]
+	reports.push_front(item)
 	_save()
 
 
