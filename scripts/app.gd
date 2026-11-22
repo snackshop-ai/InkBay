@@ -28,6 +28,7 @@ var wallet_vault := WalletVaultState.new()
 var story_staking := StoryStakingEngine.new()
 var report_center := ReportCenterState.new()
 var moderator_rank := ModeratorRankState.new()
+var language_assessment := AssessmentState.new()
 var author_publish: AuthorPublishState
 
 var phone: Control
@@ -62,6 +63,10 @@ func _ready() -> void:
 	moderator_rank.initialize(current_user_id)
 	report_center.set_rank_state(moderator_rank)
 	_sync_wallet_vault_role()
+	language_assessment.initialize()
+	_sync_language_assessment_role()
+	if language_assessment.current_user_id != current_user_id:
+		language_assessment.set_current_user(current_user_id)
 	author_publish = AuthorPublishState.new(wallet_state, store, report_center)
 	author_publish.ensure_demo()
 	author_publish.process_refunds()
@@ -104,6 +109,12 @@ func _on_review_runtime_clock() -> void:
 		vault_changed = true
 	if not wallet_vault.refund_due_stakes().is_empty():
 		vault_changed = true
+	if language_assessment.has_pending_review():
+		var pending: Dictionary = language_assessment.pending_review()
+		var review_due := int(pending.get("created_at", 0)) + AssessmentTypes.REVIEW_WINDOW_HOURS * 3600
+		if review_due <= language_assessment.now():
+			language_assessment.resolve_pending_review()
+			changed = true
 	if vault_changed:
 		changed = true
 	if current_view == null:
@@ -425,6 +436,34 @@ func _sync_wallet_vault_role() -> void:
 	wallet_vault.set_role(report_center.has_author_badge(), report_center.has_translator_badge())
 
 
+func _sync_language_assessment_role() -> void:
+	language_assessment.set_role(report_center.has_author_badge(), report_center.has_translator_badge())
+
+
+func set_language_role(has_author: bool, has_translator: bool) -> void:
+	language_assessment.set_role(has_author, has_translator)
+	var label := "độc giả thuần túy"
+	if has_author:
+		label = "Tác giả (khóa thẩm định chéo)"
+	elif has_translator:
+		label = "Dịch giả (khóa thẩm định chéo)"
+	toast("Vai thử nghiệm: %s." % label)
+
+
+func cycle_language_account() -> void:
+	var list: Array = demo_account_list()
+	var next_index := 0
+	for index in list.size():
+		var account: Array = list[index]
+		if str(account[1]) == current_user_id:
+			next_index = (index + 1) % list.size()
+			break
+	var target: Array = list[next_index]
+	if set_current_user_context(str(target[1])):
+		language_assessment.set_current_user(str(target[1]))
+		toast("Hồ sơ ngôn ngữ · %s" % str(target[0]))
+
+
 func open_wallet_pi_withdrawal() -> void:
 	if current_view != null and current_view.has_method("open_pi_withdrawal"):
 		current_view.call("open_pi_withdrawal")
@@ -437,6 +476,8 @@ func set_current_user_context(user_id: String) -> bool:
 			report_center.set_current_user(user_id)
 			moderator_rank.set_user(user_id)
 			_sync_wallet_vault_role()
+			_sync_language_assessment_role()
+			language_assessment.set_current_user(user_id)
 			refresh_wallet()
 			return true
 	return false
@@ -460,7 +501,8 @@ func _swap(view: Control, mode: String, tab_key: String = "") -> void:
 	current_view = view
 	current_mode = mode
 	var detail := mode == "detail"
-	nav.visible = not detail
+	if nav:
+		nav.visible = not detail
 	content.size = Vector2(DESIGN.x, DESIGN.y - STATUS_H - (0.0 if detail else (DESIGN.y - NAV_TOP + 8.0)))
 	content.add_child(view)
 	view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -671,6 +713,31 @@ func show_report_center() -> void:
 
 func open_report_center() -> void:
 	show_report_center()
+
+
+func show_language_assessment() -> void:
+	var view := MAssessmentView.new()
+	view.build(self)
+	_swap(view, "detail")
+
+
+func open_language_assessment() -> void:
+	show_language_assessment()
+
+
+func language_demo_pass() -> void:
+	var result := language_assessment.simulate_pass()
+	toast(str(result.get("message", "")))
+
+
+func language_demo_borderline() -> void:
+	var result := language_assessment.simulate_borderline()
+	toast(str(result.get("message", "")))
+
+
+func language_demo_reset() -> void:
+	language_assessment.reset_demo()
+	toast("Đã đặt lại hồ sơ ngôn ngữ mẫu.")
 
 
 func show_settings() -> void:

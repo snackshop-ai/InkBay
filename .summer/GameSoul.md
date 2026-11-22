@@ -79,3 +79,15 @@ Nền tảng đọc truyện chữ của tác giả Việt, nơi tác giả gi�
 - Người có huy hiệu Tác giả hoặc Dịch giả bị khóa quyền kiểm duyệt; ví hiển thị băng cảnh báo xung đột lợi ích nhưng vẫn quản lý dòng tiền bình thường.
 - Sổ cái lọc theo Khả dụng & Tip / Khóa 90 ngày / Cọc & Khiếu nại / Chia thưởng 20%-80% / Stake INK, mỗi dòng ghi INK, Pi và mã ẩn danh kiểm duyệt viên khi liên quan phân xử.
 - Dữ liệu demo lưu tại user://wallet_vault.json; nút "Đặt lại kịch bản ví mẫu" trong bảng mô phỏng khôi phục toàn bộ số dư và lịch sử mẫu.
+
+## Đánh giá ngôn ngữ bản địa
+
+- Màn hình `NativeLanguageAssessmentScreen` (Mở từ Hồ sơ) gồm thẻ hồ sơ thẩm định, bài thi động, phiếu phân tích kết quả, vòng xoay ngân hàng đề và bảng mô phỏng.
+- Bài thi 10 câu / 15 phút, ba phần trọng số 40% sắc thái – 35% so sánh bản dịch – 25% vi phạm & tự luận dịch 80–120 từ, kèm 3 câu bắt buộc (bẫy dịch máy, bẫy thiếu bằng chứng, nguyên tắc khách quan).
+- Chống trùng lặp: engine ưu tiên câu ít phơi sáng, loại biến thể đã gặp (`seenQuestionIds`), xáo phương án bằng seed riêng và gắn cờ câu có tỷ lệ đúng bất thường.
+- Phán quyết lai hai tầng: tự động chấm; >= 80% và đúng 100% cổng bắt buộc là ĐẠT; dưới 75% hoặc trượt cổng là CHƯA ĐẠT; 75–79% đủ cổng thì ẩn danh chuyển hội đồng Bậc 2/Bậc 3 (3 phiếu LA-XXX, cần 2/3 đồng thuận). Nộp dưới 90 giây bị gắn cờ quá nhanh.
+- Cooldown thi lại 24 giờ sau lần trượt đầu, 72 giờ từ lần thứ hai; bỏ hạn 2 ca liên tiếp tự khóa nhận ca 24 giờ.
+- Bậc thẩm định: Bậc 1 khi vượt bài; Bậc 2 cần 25 ca, 88% đồng thuận; Bậc 3 Cấp cao cần 50 ca (25 ca ở Bậc 2), 93%, bài nâng cao. Hạ cấp khi độ chính xác dưới 84% (Bậc 2) hoặc 90% (Bậc 3).
+- Chỉ độc giả thuần túy (không huy hiệu Tác giả/Dịch giả) được thẩm định chéo và lên Bậc 2/Bậc 3; hồ sơ mang huy hiệu vẫn làm bài được nhưng bị khóa quyền thẩm định chéo.
+- Không phát INK thưởng cho việc đạt bài hay thăng bậc; bậc chỉ mở quyền và trọng số trong các quỹ phân xử có sẵn (100 INK = 1 Pi).
+- Dữ liệu demo lưu tại user://language_assessment.json; nút "Đặt lại hồ sơ ngôn ngữ mẫu" khôi phục hồ sơ và ngân hàng đề gốc.

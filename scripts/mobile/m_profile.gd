@@ -26,6 +26,7 @@ func build(p_app: Control) -> void:
 	col.add_child(_native_verification_card())
 	col.add_child(_role_entry_cards())
 	col.add_child(_moderator_section())
+	col.add_child(_language_section())
 	col.add_child(_activity_shortcuts())
 	col.add_child(_author_card())
 	col.add_child(_translator_section())
@@ -1324,6 +1325,57 @@ func _moderator_section() -> Control:
 	section.add_child(widget.rank_progression_card(true))
 	section.add_child(widget.simulator_panel(_refresh_keep_position))
 	return section
+
+func _language_section() -> Control:
+	var section := VBoxContainer.new()
+	section.add_theme_constant_override("separation", 8)
+	var state: AssessmentState = app.language_assessment
+	if state == null:
+		return section
+	section.add_child(_section_head("Thẩm định ngôn ngữ bản địa", "Mở bài đánh giá", app.open_language_assessment))
+	section.add_child(UiKit.wrap("Hồ sơ %s · %s. Bài đánh giá 10 câu, trọng số 40/35/25 và 3 cổng bắt buộc; bậc thẩm định chỉ mở quyền chấm chéo, không phát INK thưởng." % [app.current_user_label(), AssessmentTypes.tier_short(state.tier())], 8, UiKit.MUTED))
+	var card := UiKit.panel(UiKit.SURFACE, 14, UiKit.LINE, 1, Vector4(12, 10, 12, 10))
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	card.add_child(box)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 6)
+	top.add_child(UiKit.label(AssessmentTypes.tier_label(state.tier()), 11, UiKit.INK, true))
+	top.add_child(UiKit.spacer())
+	top.add_child(UiKit.badge(AssessmentEngine.assessor_code(state.current_user_id), UiKit.INK_2, UiKit.PAPER_2))
+	box.add_child(top)
+	var stats := HBoxContainer.new()
+	stats.add_theme_constant_override("separation", 6)
+	stats.add_child(MobileUi.stat("%.1f%%" % state.accuracy(), "Độ chính xác"))
+	stats.add_child(MobileUi.stat(str(int(state.profile().get("cases_total", 0))), "Ca đã chấm"))
+	stats.add_child(MobileUi.stat("%.0f%%" % state.on_time_rate(), "Đúng hạn"))
+	box.add_child(stats)
+	var promo := state.promotion(false)
+	box.add_child(UiKit.wrap(str(promo.get("summary", "")), 8, UiKit.INK_2))
+	var shown := 0
+	for row in promo.get("rows", []):
+		var item: Dictionary = row
+		if shown >= 3:
+			break
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 5)
+		line.add_child(UiKit.label(str(item.get("label", "")), 7, UiKit.MUTED))
+		line.add_child(UiKit.spacer())
+		line.add_child(UiKit.label("%s / %s" % [str(item.get("current", "")), str(item.get("target", ""))], 7, UiKit.OK if bool(item.get("met", false)) else UiKit.INK_2))
+		box.add_child(line)
+		shown += 1
+	var notice := state.lock_reason()
+	if notice.is_empty():
+		notice = state.blocked_reason()
+	if not notice.is_empty():
+		box.add_child(UiKit.wrap(notice, 8, UiKit.ACCENT))
+	var open := UiKit.button("Mở Đánh giá ngôn ngữ", false, 9)
+	open.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	open.pressed.connect(func() -> void: app.open_language_assessment())
+	box.add_child(open)
+	section.add_child(card)
+	return section
+
 
 func _role_entry_card(title: String, description: String, detail: String, action: String, callback: Callable, tone: Color) -> Control:
 	var card := UiKit.panel(UiKit.SURFACE, 14, UiKit.LINE, 1, Vector4(12, 10, 12, 10))
