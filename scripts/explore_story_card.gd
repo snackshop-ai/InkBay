@@ -4,7 +4,7 @@ extends RefCounted
 const TYPES := preload("res://scripts/explore_types.gd")
 
 ## Thẻ truyện đồng nhất 5 dòng cho mọi khu vực của Khám phá:
-## 1) định dạng + nguồn gốc, 2) tên truyện, 3) tác giả + thể loại chuẩn,
+## 1) định dạng + nguồn gốc + ngôn ngữ gốc, 2) tên truyện, 3) tác giả + thể loại chuẩn,
 ## 4) tổng INK stake + tổng lượt đọc hợp lệ, 5) số bản dịch hiện có.
 
 
@@ -40,10 +40,15 @@ static func build(app: Control, entry: Dictionary, opts: Dictionary = {}) -> Con
 
 	var line_one := HBoxContainer.new()
 	line_one.add_theme_constant_override("separation", 5)
+	line_one.clip_contents = true
 	var is_comic := str(entry.get("format", "")) == TYPES.FORMAT_COMIC
 	line_one.add_child(_pill(str(entry.get("format_label", TYPES.FORMAT_NOVEL)), UiKit.CREAM, UiKit.ACCENT_DARK if is_comic else UiKit.PINE))
 	var is_web2 := str(entry.get("origin", "")) == TYPES.ORIGIN_WEB2
 	line_one.add_child(_pill(str(entry.get("origin_label", "Tự sáng tác")), UiKit.WARN_INK if is_web2 else UiKit.OK, UiKit.WARN_BG if is_web2 else UiKit.OK_SOFT))
+	var original_language := str(entry.get("original_language_label", TYPES.language_label(str(entry.get("original_language", TYPES.LANGUAGE_ORIGINAL)))))
+	var language_pill := _pill(original_language, UiKit.INK_2, UiKit.CREAM)
+	language_pill.tooltip_text = "Ngôn ngữ gốc · " + original_language
+	line_one.add_child(language_pill)
 	info.add_child(line_one)
 
 	var title := UiKit.label(str(entry.get("title", "Tác phẩm")), 12, UiKit.INK, true)

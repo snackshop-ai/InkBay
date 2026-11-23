@@ -10,20 +10,20 @@ class StubStore extends RefCounted:
 		{
 			"id": "s1", "slug": "nguoi-giu-den-bien", "title": "Người Giữ Đèn Biển",
 			"author": "Hạ Vũ", "genre": "Trinh thám", "tags": ["Đô thị", "Bí ẩn"],
-			"status": "Đang ra", "format": "NOVEL", "origin": "ORIGINAL_CREATION",
+			"status": "Đang ra", "format": "NOVEL", "origin": "ORIGINAL_CREATION", "source_language": "vi",
 			"featured": false, "reads": 100
 		},
 		{
 			"id": "s2", "slug": "mua-ha-khong-co-mua", "title": "Mùa Hạ Không Có Mưa",
 			"author": "Trần Mộc", "genre": "Lãng mạn", "tags": ["Học đường"],
-			"status": "Đang ra", "origin": "WEB2_SOURCE",
+			"status": "Đang ra", "origin": "WEB2_SOURCE", "source_language": "vi",
 			"featured": true, "reads": 300
 		},
 		{
 			"id": "s3", "slug": "truyen-tranh-mau", "title": "Truyện Tranh Mẫu",
 			"author": "An Nhiên", "genre": "Kỳ ảo", "tags": ["Phiêu lưu"],
 			"status": "Đang ra", "format": "COMIC", "is_comic": true,
-			"origin": "ORIGINAL_CREATION", "featured": false, "reads": 200
+			"origin": "ORIGINAL_CREATION", "source_language": "zh", "featured": false, "reads": 200
 		},
 		{
 			"id": "s4", "slug": "ban-nhap", "title": "Bản Nháp",
@@ -63,8 +63,10 @@ func run() -> Dictionary:
 	_check_format_and_origin(out)
 	_check_filters(out)
 	_check_translations(out)
+	_check_languages(out)
 	_check_rankings(out)
 	_check_discovery(out)
+	_check_language_filters(out)
 	out["smoke_total"] = _bool_count(out)
 	out["smoke_failed_count"] = _failed_count(out)
 	out["smoke_passed"] = _failed_count(out) == 0
@@ -155,6 +157,26 @@ func _check_rankings(out: Dictionary) -> void:
 	_check(out, "top_stake_respects_filter", _ids(comic_top) == ["s3"], str(_ids(comic_top)))
 
 
+func _check_languages(out: Dictionary) -> void:
+	var store := StubStore.new()
+	var s1: Dictionary = ExploreRankingEngine.build_entry(store, StubStaking.new(), StubReads.new(), store.stories[0])
+	_check(out, "original_language_default_vi", str(s1.get("original_language", "")) == "vi")
+	_check(out, "original_language_label_vi", str(s1.get("original_language_label", "")) == "Tiếng Việt")
+	var s3: Dictionary = ExploreRankingEngine.build_entry(store, StubStaking.new(), StubReads.new(), store.stories[2])
+	_check(out, "original_language_zh", str(s3.get("original_language", "")) == "zh" and str(s3.get("original_language_label", "")) == "Tiếng Trung")
+	var s1_langs: Array = s1.get("available_translation_languages", [])
+	_check(out, "available_languages_published_only", s1_langs.size() == 1 and str((s1_langs[0] as Dictionary).get("code", "")) == "en", str(s1_langs))
+	_check(out, "available_language_label", str((s1_langs[0] as Dictionary).get("label", "")) == "Tiếng Anh")
+	var s2: Dictionary = ExploreRankingEngine.build_entry(store, StubStaking.new(), StubReads.new(), store.stories[1])
+	var s2_langs: Array = s2.get("available_translation_languages", [])
+	_check(out, "available_languages_two", s2_langs.size() == 2 and str((s2_langs[0] as Dictionary).get("code", "")) == "en" and str((s2_langs[1] as Dictionary).get("code", "")) == "ko", str(s2_langs))
+	_check(out, "available_matches_count", int(s2.get("translation_count", 0)) == s2_langs.size())
+	var catalog := ExploreRankingEngine.catalog_translation_languages(store)
+	_check(out, "catalog_language_order", catalog.size() == 2 and str((catalog[0] as Dictionary).get("code", "")) == "en" and str((catalog[1] as Dictionary).get("code", "")) == "ko", str(catalog))
+	_check(out, "language_labels", ExploreTypes.language_label("ja") == "Tiếng Nhật" and ExploreTypes.language_label("ko") == "Tiếng Hàn" and ExploreTypes.language_label("fr") == "Tiếng Pháp")
+	_check(out, "language_unknown_falls_back", ExploreTypes.language_label("xx") == "Tiếng Việt")
+
+
 func _check_discovery(out: Dictionary) -> void:
 	var store := StubStore.new()
 	var staking := StubStaking.new()
@@ -164,6 +186,37 @@ func _check_discovery(out: Dictionary) -> void:
 	_check(out, "discover_featured_first", _ids(discover) == ["s2", "s3", "s1"], str(_ids(discover)))
 	var search := ExploreRankingEngine.discover_entries(store, staking, reads, ExploreTypes.FORMAT_ALL, "", "trần mộc")
 	_check(out, "discover_query", _ids(search) == ["s2"], str(_ids(search)))
+
+
+func _check_language_filters(out: Dictionary) -> void:
+	var store := StubStore.new()
+	var staking := StubStaking.new()
+	var reads := StubReads.new()
+	var en_rows := ExploreRankingEngine.matching_entries(store, staking, reads, ExploreTypes.FORMAT_ALL, "", "", "en")
+	_check(out, "language_filter_en", _ids(en_rows) == ["s1", "s2"], str(_ids(en_rows)))
+	var ko_rows := ExploreRankingEngine.matching_entries(store, staking, reads, ExploreTypes.FORMAT_ALL, "", "", "ko")
+	_check(out, "language_filter_ko", _ids(ko_rows) == ["s2"], str(_ids(ko_rows)))
+	var ja_rows := ExploreRankingEngine.matching_entries(store, staking, reads, ExploreTypes.FORMAT_ALL, "", "", "ja")
+	_check(out, "language_filter_reviewing_excluded", ja_rows.is_empty())
+	var all_rows := ExploreRankingEngine.matching_entries(store, staking, reads, ExploreTypes.FORMAT_ALL, "", "", ExploreTypes.LANGUAGE_ALL)
+	_check(out, "language_filter_all", all_rows.size() == 3)
+	var combined := ExploreRankingEngine.matching_entries(store, staking, reads, ExploreTypes.FORMAT_NOVEL, "", "", "en")
+	_check(out, "language_filter_combines_format", _ids(combined) == ["s1", "s2"], str(_ids(combined)))
+	var comic_en := ExploreRankingEngine.matching_entries(store, staking, reads, ExploreTypes.FORMAT_COMIC, "", "", "en")
+	_check(out, "language_filter_combines_empty", comic_en.is_empty())
+	var genre_ko := ExploreRankingEngine.matching_entries(store, staking, reads, ExploreTypes.FORMAT_ALL, "Ngôn Tình / Lãng Mạn", "", "ko")
+	_check(out, "language_filter_combines_genre", _ids(genre_ko) == ["s2"], str(_ids(genre_ko)))
+	var query_en := ExploreRankingEngine.matching_entries(store, staking, reads, ExploreTypes.FORMAT_ALL, "", "Hạ Vũ", "en")
+	_check(out, "language_filter_combines_query", _ids(query_en) == ["s1"], str(_ids(query_en)))
+	var unknown := ExploreRankingEngine.matching_entries(store, staking, reads, ExploreTypes.FORMAT_ALL, "", "", "th")
+	_check(out, "language_filter_unknown_empty", unknown.is_empty())
+	var top_en := ExploreRankingEngine.top_stake_entries(store, staking, reads, ExploreTypes.FORMAT_ALL, "", "", 5, "en")
+	_check(out, "language_top_stake", _ids(top_en) == ["s1", "s2"], str(_ids(top_en)))
+	var most_ko := ExploreRankingEngine.most_read_entries(store, staking, reads, ExploreTypes.FORMAT_ALL, "", "", 5, "ko")
+	_check(out, "language_most_read", _ids(most_ko) == ["s2"], str(_ids(most_ko)))
+	var discover_en := ExploreRankingEngine.discover_entries(store, staking, reads, ExploreTypes.FORMAT_ALL, "", "", "en")
+	_check(out, "language_discover", _ids(discover_en) == ["s2", "s1"], str(_ids(discover_en)))
+	_check(out, "language_matches_helper", ExploreTypes.translation_language_matches({"available_translation_languages": []}, "") and not ExploreTypes.translation_language_matches({"available_translation_languages": []}, "en"))
 
 
 func _ids(rows: Array) -> Array:

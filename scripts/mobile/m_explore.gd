@@ -13,6 +13,7 @@ var app: Control
 var current_user_id := "reader_demo"
 var format_filter := TYPES.FORMAT_ALL
 var active_genre := ""
+var translation_filter := ""
 var query := ""
 
 var search_input: LineEdit
@@ -22,6 +23,7 @@ var result_count_label: Label
 var clear_filter_button: Button
 var format_buttons: Array[Button] = []
 var genre_buttons: Array[Button] = []
+var language_buttons: Array[Button] = []
 var top_stake_content: VBoxContainer
 var most_read_content: VBoxContainer
 var discover_content: VBoxContainer
@@ -185,6 +187,36 @@ func _discovery_controls() -> Control:
 		genres["box"].add_child(chip)
 	box.add_child(genres["scroll"])
 
+	var language_box := VBoxContainer.new()
+	language_box.add_theme_constant_override("separation", 4)
+	var language_caption := UiKit.tracked("NGÔN NGỮ BẢN DỊCH", 7, UiKit.MUTED, 1)
+	language_caption.custom_minimum_size = Vector2(0, 12)
+	language_box.add_child(language_caption)
+	var languages := MobileUi.strip(30, 6)
+	language_buttons.clear()
+	var all_language := UiKit.chip("Tất cả ngôn ngữ", translation_filter.is_empty(), 8)
+	all_language.custom_minimum_size = Vector2(0, 30)
+	all_language.set_meta("filter_value", "")
+	all_language.pressed.connect(func() -> void:
+		translation_filter = ""
+		_refresh_all()
+	)
+	language_buttons.append(all_language)
+	languages["box"].add_child(all_language)
+	for option in RANKING.catalog_translation_languages(app.store):
+		var code := str((option as Dictionary).get("code", ""))
+		var language_chip := UiKit.chip(str((option as Dictionary).get("label", code)), translation_filter == code, 8)
+		language_chip.custom_minimum_size = Vector2(0, 30)
+		language_chip.set_meta("filter_value", code)
+		language_chip.pressed.connect(func() -> void:
+			translation_filter = "" if translation_filter == code else code
+			_refresh_all()
+		)
+		language_buttons.append(language_chip)
+		languages["box"].add_child(language_chip)
+	language_box.add_child(languages["scroll"])
+	box.add_child(language_box)
+
 	var foot := HBoxContainer.new()
 	foot.add_theme_constant_override("separation", 8)
 	result_count_label = UiKit.label("", 8, UiKit.MUTED)
@@ -254,6 +286,8 @@ func _sync_controls() -> void:
 		UiKit.set_chip_state(chip, str(chip.get_meta("filter_value", TYPES.FORMAT_ALL)) == format_filter)
 	for chip in genre_buttons:
 		UiKit.set_chip_state(chip, str(chip.get_meta("filter_value", "")) == active_genre)
+	for chip in language_buttons:
+		UiKit.set_chip_state(chip, str(chip.get_meta("filter_value", "")) == translation_filter)
 	if is_instance_valid(result_count_label):
 		var total := _matching().size()
 		result_count_label.text = ("%d truyện · đang lọc" % total) if _filters_active() else ("%d truyện phù hợp" % total)
@@ -262,18 +296,18 @@ func _sync_controls() -> void:
 
 
 func _filters_active() -> bool:
-	return format_filter != TYPES.FORMAT_ALL or not active_genre.is_empty() or not query.is_empty()
+	return format_filter != TYPES.FORMAT_ALL or not active_genre.is_empty() or not translation_filter.is_empty() or not query.is_empty()
 
 
 func _matching() -> Array:
-	return RANKING.matching_entries(app.store, app.story_staking, app.read_stats, format_filter, active_genre, query)
+	return RANKING.matching_entries(app.store, app.story_staking, app.read_stats, format_filter, active_genre, query, translation_filter)
 
 
 func _refresh_top_stake() -> void:
 	if not is_instance_valid(top_stake_content):
 		return
 	_clear(top_stake_content)
-	var entries := RANKING.top_stake_entries(app.store, app.story_staking, app.read_stats, format_filter, active_genre, query, 5)
+	var entries := RANKING.top_stake_entries(app.store, app.story_staking, app.read_stats, format_filter, active_genre, query, 5, translation_filter)
 	if entries.is_empty():
 		top_stake_content.add_child(_muted_note("Chưa có truyện khớp bộ lọc để xếp Top Stake."))
 		return
@@ -285,7 +319,7 @@ func _refresh_most_read() -> void:
 	if not is_instance_valid(most_read_content):
 		return
 	_clear(most_read_content)
-	var entries := RANKING.most_read_entries(app.store, app.story_staking, app.read_stats, format_filter, active_genre, query, 5)
+	var entries := RANKING.most_read_entries(app.store, app.story_staking, app.read_stats, format_filter, active_genre, query, 5, translation_filter)
 	if entries.is_empty():
 		most_read_content.add_child(_muted_note("Chưa có lượt đọc hợp lệ khớp bộ lọc."))
 		return
@@ -297,7 +331,7 @@ func _refresh_discover() -> void:
 	if not is_instance_valid(discover_content):
 		return
 	_clear(discover_content)
-	var entries := RANKING.discover_entries(app.store, app.story_staking, app.read_stats, format_filter, active_genre, query)
+	var entries := RANKING.discover_entries(app.store, app.story_staking, app.read_stats, format_filter, active_genre, query, translation_filter)
 	if entries.is_empty():
 		discover_content.add_child(_empty_discover())
 		return
@@ -326,6 +360,8 @@ func _empty_discover() -> Control:
 	var message := "Chưa có truyện khớp bộ lọc hiện tại."
 	if not query.is_empty():
 		message = "Không tìm thấy truyện khớp “%s”." % query
+	elif not translation_filter.is_empty():
+		message = "Chưa có bản dịch %s khớp bộ lọc hiện tại." % TYPES.language_label(translation_filter)
 	col.add_child(UiKit.wrap(message, 9, UiKit.MUTED))
 	var clear := UiKit.ghost_button("Xóa bộ lọc", 9)
 	clear.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -338,6 +374,7 @@ func _empty_discover() -> Control:
 func _clear_filters() -> void:
 	format_filter = TYPES.FORMAT_ALL
 	active_genre = ""
+	translation_filter = ""
 	query = ""
 	if is_instance_valid(search_input) and not search_input.text.is_empty():
 		search_input.text = ""

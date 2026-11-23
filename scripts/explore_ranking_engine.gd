@@ -29,6 +29,11 @@ static func origin_of(story: Dictionary) -> String:
 	return TYPES.ORIGIN_WEB2 if str(story.get("origin", TYPES.ORIGIN_ORIGINAL)) == TYPES.ORIGIN_WEB2 else TYPES.ORIGIN_ORIGINAL
 
 
+static func source_language(story: Dictionary) -> String:
+	var code := TYPES.normalize_language(str(story.get("source_language", "")))
+	return code if not code.is_empty() else TYPES.LANGUAGE_ORIGINAL
+
+
 static func format_matches(story: Dictionary, format_filter: String) -> bool:
 	if format_filter == TYPES.FORMAT_ALL or format_filter.is_empty():
 		return true
@@ -51,20 +56,49 @@ static func matches_query(story: Dictionary, query: String) -> bool:
 	return haystack.to_lower().contains(needle)
 
 
-static func published_translation_count(store: Variant, story_id: String) -> int:
-	var count := 0
+## Chỉ trả về bản dịch đã xuất bản (bỏ bản gốc tiếng Việt và bản đang thẩm định).
+static func published_translation_languages(store: Variant, story_id: String) -> Array:
+	var out: Array = []
 	if store == null or not store.has_method("translator_languages_for_story"):
-		return count
+		return out
+	var seen := {}
 	for row in store.translator_languages_for_story(story_id):
 		if typeof(row) != TYPE_DICTIONARY:
 			continue
 		var language: Dictionary = row
-		var code := str(language.get("code", ""))
-		if code.is_empty() or code == "vi":
+		var code := TYPES.normalize_language(str(language.get("code", "")))
+		if code.is_empty() or code == TYPES.LANGUAGE_ORIGINAL:
 			continue
 		if str(language.get("status", "")) == "Đã xuất bản":
-			count += 1
-	return count
+			if seen.has(code):
+				continue
+			seen[code] = true
+			out.append({"code": code, "label": TYPES.language_label(code)})
+	return out
+
+
+static func published_translation_count(store: Variant, story_id: String) -> int:
+	return published_translation_languages(store, story_id).size()
+
+
+## Hợp các ngôn ngữ bản dịch đã xuất bản trong toàn bộ danh mục, theo thứ tự ổn định.
+static func catalog_translation_languages(store: Variant) -> Array:
+	var present := {}
+	if store == null:
+		return []
+	for story in store.stories:
+		if typeof(story) != TYPE_DICTIONARY:
+			continue
+		var row: Dictionary = story
+		if str(row.get("status", "")) == "Bản nháp":
+			continue
+		for language in published_translation_languages(store, str(row.get("id", ""))):
+			present[str((language as Dictionary).get("code", ""))] = true
+	var out: Array = []
+	for code in TYPES.TRANSLATION_LANGUAGE_ORDER:
+		if present.has(code):
+			out.append({"code": code, "label": TYPES.language_label(code)})
+	return out
 
 
 static func stake_ink(staking: Variant, story_id: String) -> float:
@@ -82,11 +116,13 @@ static func reads_total(read_stats: Variant, story_id: String, story: Dictionary
 static func build_entry(store: Variant, staking: Variant, read_stats: Variant, story: Dictionary) -> Dictionary:
 	var story_id := str(story.get("id", ""))
 	var total_stake := stake_ink(staking, story_id)
-	var translations := published_translation_count(store, story_id)
+	var translation_languages := published_translation_languages(store, story_id)
+	var translations := translation_languages.size()
 	var reads := reads_total(read_stats, story_id, story)
 	var genre := canonical_genre(story)
 	var format_value := format_of(story)
 	var origin_value := origin_of(story)
+	var original_language := source_language(story)
 	return {
 		"story": story,
 		"story_id": story_id,
@@ -98,17 +134,20 @@ static func build_entry(store: Variant, staking: Variant, read_stats: Variant, s
 		"format_label": TYPES.format_label(format_value),
 		"origin": origin_value,
 		"origin_label": TYPES.origin_label(origin_value),
+		"original_language": original_language,
+		"original_language_label": TYPES.language_label(original_language),
 		"featured": bool(story.get("featured", false)),
 		"stake_ink": total_stake,
 		"stake_pi": TYPES.pi_from_ink(total_stake),
 		"reads": reads,
+		"available_translation_languages": translation_languages,
 		"translation_count": translations,
 		"translation_text": TYPES.translation_label(translations),
 		"rank": 0
 	}
 
 
-static func matching_entries(store: Variant, staking: Variant, read_stats: Variant, format_filter: String = TYPES.FORMAT_ALL, genre_filter: String = "", query: String = "") -> Array:
+static func matching_entries(store: Variant, staking: Variant, read_stats: Variant, format_filter: String = TYPES.FORMAT_ALL, genre_filter: String = "", query: String = "", translation_filter: String = "") -> Array:
 	var entries: Array = []
 	if store == null:
 		return entries
@@ -124,7 +163,10 @@ static func matching_entries(store: Variant, staking: Variant, read_stats: Varia
 			continue
 		if not matches_query(row, query):
 			continue
-		entries.append(build_entry(store, staking, read_stats, row))
+		var entry := build_entry(store, staking, read_stats, row)
+		if not TYPES.translation_language_matches(entry, translation_filter):
+			continue
+		entries.append(entry)
 	return entries
 
 
@@ -172,18 +214,18 @@ static func _ranked(entries: Array, limit: int, sorter: Callable) -> Array:
 	return out
 
 
-static func top_stake_entries(store: Variant, staking: Variant, read_stats: Variant, format_filter: String = TYPES.FORMAT_ALL, genre_filter: String = "", query: String = "", limit: int = 5) -> Array:
-	var entries := matching_entries(store, staking, read_stats, format_filter, genre_filter, query)
+static func top_stake_entries(store: Variant, staking: Variant, read_stats: Variant, format_filter: String = TYPES.FORMAT_ALL, genre_filter: String = "", query: String = "", limit: int = 5, translation_filter: String = "") -> Array:
+	var entries := matching_entries(store, staking, read_stats, format_filter, genre_filter, query, translation_filter)
 	return _ranked(entries, limit, func(a: Dictionary, b: Dictionary) -> bool: return _by_stake(a, b))
 
 
-static func most_read_entries(store: Variant, staking: Variant, read_stats: Variant, format_filter: String = TYPES.FORMAT_ALL, genre_filter: String = "", query: String = "", limit: int = 5) -> Array:
-	var entries := matching_entries(store, staking, read_stats, format_filter, genre_filter, query)
+static func most_read_entries(store: Variant, staking: Variant, read_stats: Variant, format_filter: String = TYPES.FORMAT_ALL, genre_filter: String = "", query: String = "", limit: int = 5, translation_filter: String = "") -> Array:
+	var entries := matching_entries(store, staking, read_stats, format_filter, genre_filter, query, translation_filter)
 	return _ranked(entries, limit, func(a: Dictionary, b: Dictionary) -> bool: return _by_reads(a, b))
 
 
-static func discover_entries(store: Variant, staking: Variant, read_stats: Variant, format_filter: String = TYPES.FORMAT_ALL, genre_filter: String = "", query: String = "") -> Array:
-	var entries := matching_entries(store, staking, read_stats, format_filter, genre_filter, query)
+static func discover_entries(store: Variant, staking: Variant, read_stats: Variant, format_filter: String = TYPES.FORMAT_ALL, genre_filter: String = "", query: String = "", translation_filter: String = "") -> Array:
+	var entries := matching_entries(store, staking, read_stats, format_filter, genre_filter, query, translation_filter)
 	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return _by_recommendation(a, b))
 	return entries
 

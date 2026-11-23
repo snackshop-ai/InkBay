@@ -13,6 +13,24 @@ const FORMAT_COMIC := "COMIC"
 const ORIGIN_ORIGINAL := "ORIGINAL_CREATION"
 const ORIGIN_WEB2 := "WEB2_SOURCE"
 
+const LANGUAGE_ALL := "all"
+const LANGUAGE_ORIGINAL := "vi"
+
+## Nhãn tiếng Việt cho mã ngôn ngữ gốc và ngôn ngữ bản dịch.
+const LANGUAGE_LABELS := {
+	"vi": "Tiếng Việt",
+	"en": "Tiếng Anh",
+	"zh": "Tiếng Trung",
+	"ja": "Tiếng Nhật",
+	"ko": "Tiếng Hàn",
+	"fr": "Tiếng Pháp",
+	"es": "Tiếng Tây Ban Nha",
+	"th": "Tiếng Thái"
+}
+
+## Thứ tự hiển thị ổn định của bộ lọc ngôn ngữ bản dịch.
+const TRANSLATION_LANGUAGE_ORDER := ["en", "zh", "ja", "ko", "fr", "es", "th"]
+
 const GENRES := [
 	"Tiên Hiệp / Huyền Huyễn",
 	"Ngôn Tình / Lãng Mạn",
@@ -99,6 +117,31 @@ static func origin_label(value: String) -> String:
 
 static func translation_label(count: int) -> String:
 	return "%d bản dịch" % maxi(0, count)
+
+
+static func normalize_language(value: String) -> String:
+	var key := value.strip_edges().to_lower()
+	return key if LANGUAGE_LABELS.has(key) else ""
+
+
+static func language_label(code: String) -> String:
+	var key := normalize_language(code)
+	if key.is_empty():
+		return str(LANGUAGE_LABELS[LANGUAGE_ORIGINAL])
+	return str(LANGUAGE_LABELS[key])
+
+
+## Bộ lọc "Tất cả ngôn ngữ" (rỗng hoặc all) luôn khớp; ngôn ngữ cụ thể chỉ khớp
+# khi bản dịch đã xuất bản của truyện có đúng mã đó.
+static func translation_language_matches(entry: Dictionary, language_filter: String) -> bool:
+	if language_filter.is_empty() or language_filter == LANGUAGE_ALL:
+		return true
+	for row in entry.get("available_translation_languages", []):
+		if typeof(row) != TYPE_DICTIONARY:
+			continue
+		if str((row as Dictionary).get("code", "")) == language_filter:
+			return true
+	return false
 
 
 static func pi_from_ink(ink: float) -> float:

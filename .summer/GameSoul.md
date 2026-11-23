@@ -79,8 +79,8 @@ Nền tảng đọc truyện chữ của tác giả Việt, nơi tác giả gi�
 ## Khám phá InkBay: thẻ 5 dòng & 8 thể loại
 
 - Header gọn: logo InkBay, INK khả dụng kèm tỷ giá 100 INK = 1 Pi và ô tìm truyện/tác giả; số dư chỉ hiện một lần ở đây.
-- Bộ lọc định dạng Tất cả / Truyện chữ / Truyện tranh và đúng 8 thể loại chuẩn; thể loại cũ (Trinh thám, Kỳ ảo, Khoa học viễn tưởng...) được gộp về nhóm chuẩn, bộ lọc áp cho cả ba khu vực và có nút Xóa lọc.
-- Mọi thẻ truyện dùng chung 5 dòng: định dạng (NOVEL/COMIC) + nguồn (Tự sáng tác/Nguồn Web2); tên tối đa 2 dòng; tác giả + thể loại chuẩn; tổng INK stake + tổng lượt đọc hợp lệ; số bản dịch đã xuất bản.
+- Bộ lọc định dạng Tất cả / Truyện chữ / Truyện tranh, đúng 8 thể loại chuẩn và bộ lọc Ngôn ngữ bản dịch (Tất cả ngôn ngữ + các ngôn ngữ đã có bản dịch xuất bản trong danh mục); thể loại cũ (Trinh thám, Kỳ ảo, Khoa học viễn tưởng...) được gộp về nhóm chuẩn, mọi bộ lọc giao nhau và áp cho cả ba khu vực, có nút Xóa lọc.
+- Mọi thẻ truyện dùng chung 5 dòng: định dạng (NOVEL/COMIC) + nguồn (Tự sáng tác/Nguồn Web2) + ngôn ngữ gốc; tên tối đa 2 dòng; tác giả + thể loại chuẩn; tổng INK stake + tổng lượt đọc hợp lệ; số bản dịch đã xuất bản.
 - Thứ tự bắt buộc: Top Stake (INK cao nhất) → Đọc nhiều nhất (lượt đọc hợp lệ) → Khám phá & Đề cử; chạm thẻ mở Chi tiết truyện với Lưu truyện, Stake (cấm tự stake) và Cộng đồng.
 - Chỉ đọc số liệu, không in INK ở bất kỳ thao tác xem, tăng lượt đọc hay xếp hạng nào.
 - Mã: `scripts/explore_types.gd`, `scripts/explore_ranking_engine.gd`, `scripts/explore_story_card.gd`, `scripts/mobile/m_explore.gd`; kiểm thử `tests/explore_smoke.gd`.
