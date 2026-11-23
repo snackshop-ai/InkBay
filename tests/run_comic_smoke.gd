@@ -8,7 +8,8 @@ const SUITES := {
 	"translator": "res://tests/translator_marketplace_smoke.gd",
 	"read_stats": "res://tests/read_stats_smoke.gd",
 	"publish_report": "res://tests/publish_report_smoke.gd",
-	"publish_format": "res://tests/publish_format_smoke.gd"
+	"publish_format": "res://tests/publish_format_smoke.gd",
+	"story_chat": "res://tests/story_chat_smoke.gd"
 }
 
 

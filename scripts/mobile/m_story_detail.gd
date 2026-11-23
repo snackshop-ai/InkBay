@@ -2,6 +2,11 @@ class_name MStoryDetailView
 extends Control
 
 const RecruitmentFlow = preload("res://scripts/recruitment_flow_state.gd")
+const CHAT_TYPES := preload("res://scripts/story_chat_types.gd")
+const CHAT_DATA := preload("res://scripts/story_chat_data.gd")
+const CHAT_ENGINE := preload("res://scripts/story_chat_engine.gd")
+const CHAT_STATE := preload("res://scripts/story_chat_state.gd")
+const CHAT_UI := preload("res://scripts/mobile/story_chat_components.gd")
 
 var app: Control
 var slug := ""
@@ -11,6 +16,16 @@ var detail_engine := StoryDetailEngine.new()
 var read_total_label: Label
 var read_breakdown_box: VBoxContainer
 var read_chip_col: VBoxContainer
+var chat_room: Dictionary = {}
+var chat_viewer_id := ""
+var chat_author_id := ""
+var chat_header_box: VBoxContainer
+var chat_messages_box: VBoxContainer
+var chat_pinned_box: VBoxContainer
+var chat_reply_box: VBoxContainer
+var chat_reply_id := ""
+var chat_input: LineEdit
+var chat_scroll: ScrollContainer
 
 func build(p_app: Control, p_slug: String, p_edition_code: String = "vi") -> void:
 	app = p_app
@@ -317,30 +332,62 @@ func _build_actions() -> Control:
 	primary.disabled = next_chapter.is_empty()
 	primary.pressed.connect(func() -> void: _read_or_unlock(next_chapter))
 	column.add_child(primary)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 7)
-	var save := UiKit.button("Đã lưu" if app.store.is_saved(_story_id()) else "Lưu truyện", false, 9)
-	save.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	save.pressed.connect(func() -> void:
-		var now_saved: bool = app.store.toggle_save(_story_id())
-		app.toast("Đã lưu vào Tủ sách" if now_saved else "Đã bỏ lưu truyện")
-		app.show_story(slug, edition_code)
-	)
-	row.add_child(save)
-	var eligibility: Dictionary = detail_engine.stake_eligibility(_story_id())
-	var stake := UiKit.button("Stake INK", true, 9)
-	stake.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	stake.disabled = not bool(eligibility.get("ok", false))
-	if stake.disabled:
-		stake.text = "Stake"
-		stake.tooltip_text = str(eligibility.get("message", "Không đủ điều kiện stake."))
-	else:
-		stake.pressed.connect(_open_stake_sheet)
-	row.add_child(stake)
-	column.add_child(row)
-	if stake.disabled:
-		column.add_child(UiKit.wrap(str(eligibility.get("message", "Không đủ điều kiện stake.")), 8, UiKit.WARN_INK))
+	var eligibility: Dictionary = app.story_staking.can_stake_story(_story_id(), _viewer_id())
+	var stake_ok := bool(eligibility.get("ok", false))
+	var stake_note := str(eligibility.get("message", "Không đủ điều kiện stake."))
+	column.add_child(CHAT_UI.action_row(
+		app.store.is_saved(_story_id()),
+		stake_ok,
+		stake_note,
+		func() -> void: _toggle_save_story(),
+		func() -> void: _open_stake_sheet(),
+		func() -> void: _open_community_chat()
+	))
+	column.add_child(CHAT_UI.community_line(_chat_room()))
+	if not stake_ok:
+		column.add_child(UiKit.wrap(stake_note, 8, UiKit.WARN_INK))
 	return column
+
+
+func _toggle_save_story() -> void:
+	var now_saved: bool = app.store.toggle_save(_story_id())
+	app.toast("Đã lưu vào Tủ sách" if now_saved else "Đã bỏ lưu truyện")
+	app.show_story(slug, edition_code)
+
+
+func _viewer_id() -> String:
+	return CHAT_STATE.viewer_id(str(app.current_user_id))
+
+
+func _viewer_name() -> String:
+	return CHAT_TYPES.display_name(_viewer_id())
+
+
+func _chat_author_id() -> String:
+	return app.store.author_account_id(str(story.get("author", "")))
+
+
+func _translator_ids() -> Array:
+	var ids: Array = []
+	for language in app.store.translator_languages_for_story(_story_id()):
+		var translator_name := str((language as Dictionary).get("translator", ""))
+		if translator_name.is_empty():
+			continue
+		var account_id := CHAT_TYPES.account_id_for_name(translator_name)
+		if not account_id.is_empty() and not ids.has(account_id):
+			ids.append(account_id)
+	return ids
+
+
+func _viewer_role() -> String:
+	return CHAT_ENGINE.role_for_viewer(story, _viewer_id(), _chat_author_id(), _translator_ids())
+
+
+func _chat_room() -> Dictionary:
+	if story.is_empty():
+		return {}
+	return CHAT_STATE.ensure_story(story, _chat_author_id(), _translator_ids())
+
 
 func _read_or_unlock(chapter: Dictionary) -> void:
 	if chapter.is_empty(): return
@@ -363,7 +410,34 @@ func _sim_groups() -> Array:
 			"run": Callable(self, "_simulate_reads").bind(str(code), 100)
 		})
 	read_items.append({"label": "Thử ghi trùng 2 lần", "run": Callable(self, "_test_duplicate_read")})
+	var author_id := _chat_author_id()
+	var author_name := str(story.get("author", "Tác giả"))
+	var viewer := _viewer_id()
+	var author_active := viewer == author_id
+	var chat_items: Array = [
+		{
+			"label": "Góc nhìn độc giả Ngọc Hân",
+			"run": Callable(self, "_set_chat_perspective").bind("reader_demo"),
+			"active": not author_active
+		},
+		{
+			"label": "Góc nhìn tác giả %s" % author_name,
+			"run": Callable(self, "_set_chat_perspective").bind(author_id),
+			"active": author_active
+		},
+		{"label": "Mở phòng chat cộng đồng", "run": Callable(self, "_open_community_chat")},
+		{"label": "Fan gửi tin mới", "run": Callable(self, "_simulate_fan_message")},
+		{"label": "Ghim/bỏ ghim tin tác giả", "run": Callable(self, "_pin_latest_author")},
+		{"label": "Thử Stake với vai tác giả", "run": Callable(self, "_check_author_stake"), "tone": "danger"},
+		{"label": "Lưu / bỏ lưu truyện", "run": Callable(self, "_toggle_save_story")}
+	]
 	return [
+		{
+			"title": "Cộng đồng & Stake",
+			"tag": _viewer_role(),
+			"note": "Đổi góc nhìn chỉ trong màn hình này: tác giả vẫn vào phòng chat được nhưng bị chặn tự Stake vào truyện của mình. Gửi tin, ghim thông báo và mô phỏng fan nhắn đều không phát sinh INK.",
+			"items": chat_items
+		},
 		{
 			"title": "Stake & hoàn 100% gốc",
 			"tag": app.story_staking.time_label(app.story_staking.simulated_now),
@@ -381,7 +455,6 @@ func _sim_groups() -> Array:
 			"items": read_items
 		}
 	]
-
 func _advance_staking(days: int) -> void:
 	var refunds: Array = app.story_staking.advance_days(days)
 	if refunds.is_empty():
@@ -549,8 +622,186 @@ func _open_unlock_sheet(chapter: Dictionary) -> void:
 		)
 		box.add_child(swap)
 
+func _open_community_chat() -> void:
+	chat_room = _chat_room()
+	chat_viewer_id = _viewer_id()
+	chat_author_id = _chat_author_id()
+	chat_reply_id = ""
+	var viewer_role := _viewer_role()
+	var sheet: Dictionary = app.open_sheet("Cộng đồng · %s" % str(story.get("title", "")), 800.0)
+	var box: VBoxContainer = sheet["box"]
+	var footer: VBoxContainer = sheet["footer"]
+	chat_scroll = box.get_parent() as ScrollContainer
+	chat_header_box = VBoxContainer.new()
+	box.add_child(chat_header_box)
+	chat_pinned_box = VBoxContainer.new()
+	box.add_child(chat_pinned_box)
+	var section := HBoxContainer.new()
+	section.add_theme_constant_override("separation", 6)
+	section.add_child(UiKit.label("Tin nhắn gần đây", 10, UiKit.INK, true))
+	section.add_child(UiKit.spacer())
+	section.add_child(UiKit.label("Vai của bạn: %s" % viewer_role, 8, UiKit.MUTED))
+	box.add_child(section)
+	chat_messages_box = VBoxContainer.new()
+	chat_messages_box.add_theme_constant_override("separation", 9)
+	box.add_child(chat_messages_box)
+	chat_reply_box = VBoxContainer.new()
+	chat_reply_box.visible = false
+	footer.add_child(chat_reply_box)
+	var composer := HBoxContainer.new()
+	composer.add_theme_constant_override("separation", 7)
+	chat_input = LineEdit.new()
+	chat_input.placeholder_text = "Nhắn cho cộng đồng…"
+	chat_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	chat_input.custom_minimum_size = Vector2(0, 38)
+	chat_input.add_theme_font_override("font", UiKit.ui_font())
+	chat_input.add_theme_font_size_override("font_size", 10)
+	chat_input.add_theme_color_override("font_color", UiKit.INK)
+	chat_input.add_theme_color_override("font_placeholder_color", UiKit.MUTED)
+	chat_input.add_theme_stylebox_override("normal", UiKit.box(UiKit.SURFACE, 9, UiKit.LINE, 1, Vector4(9, 6, 9, 6)))
+	chat_input.add_theme_stylebox_override("focus", UiKit.box(UiKit.SURFACE, 9, UiKit.ACCENT, 1, Vector4(9, 6, 9, 6)))
+	chat_input.text_submitted.connect(func(text: String) -> void: _send_chat_message(text))
+	composer.add_child(chat_input)
+	var send := UiKit.button("Gửi", true, 9)
+	send.custom_minimum_size = Vector2(56, 38)
+	send.pressed.connect(func() -> void: _send_chat_message(chat_input.text))
+	composer.add_child(send)
+	footer.add_child(composer)
+	footer.add_child(UiKit.label("Tin nhắn chỉ để giao lưu cộng đồng, không phát sinh INK.", 7, UiKit.MUTED))
+	_refresh_chat()
+	_scroll_chat_to_end()
+
+
+func _refresh_chat() -> void:
+	if not is_instance_valid(chat_messages_box):
+		return
+	chat_room = _chat_room()
+	var role := _viewer_role()
+	if is_instance_valid(chat_header_box):
+		for child in chat_header_box.get_children():
+			child.queue_free()
+		chat_header_box.add_child(CHAT_UI.room_header(story, chat_room, role, Callable(self, "_simulate_fan_message")))
+	if is_instance_valid(chat_pinned_box):
+		for child in chat_pinned_box.get_children():
+			child.queue_free()
+		var pinned := CHAT_UI.pinned_cards(chat_room, role == CHAT_TYPES.ROLE_AUTHOR, func(message_id: String) -> void: _toggle_pin(message_id, false))
+		if pinned.get_child_count() > 0:
+			chat_pinned_box.add_child(pinned)
+		else:
+			pinned.free()
+	for child in chat_messages_box.get_children():
+		child.queue_free()
+	chat_messages_box.add_child(CHAT_UI.messages_list(chat_room, chat_viewer_id, role, Callable(self, "_start_chat_reply"), Callable(self, "_toggle_pin_from_entry")))
+	_refresh_chat_reply()
+
+
+func _refresh_chat_reply() -> void:
+	if not is_instance_valid(chat_reply_box):
+		return
+	for child in chat_reply_box.get_children():
+		child.queue_free()
+	var target := CHAT_ENGINE.find_message(chat_room, chat_reply_id)
+	if target.is_empty():
+		chat_reply_id = ""
+		chat_reply_box.visible = false
+		return
+	chat_reply_box.visible = true
+	chat_reply_box.add_child(CHAT_UI.reply_bar(chat_room, chat_reply_id, Callable(self, "_cancel_chat_reply")))
+
+
+func _start_chat_reply(entry: Dictionary) -> void:
+	chat_reply_id = str(entry.get("id", ""))
+	_refresh_chat_reply()
+	if is_instance_valid(chat_input):
+		chat_input.grab_focus()
+
+
+func _cancel_chat_reply() -> void:
+	chat_reply_id = ""
+	_refresh_chat_reply()
+
+
+func _toggle_pin_from_entry(entry: Dictionary) -> void:
+	_toggle_pin(str(entry.get("id", "")), not bool(entry.get("pinned", false)))
+
+
+func _toggle_pin(message_id: String, pinned: bool) -> void:
+	var result: Dictionary = CHAT_ENGINE.set_pinned(chat_room, chat_viewer_id, chat_author_id, message_id, pinned)
+	app.toast(str(result.get("message", "Không đổi được trạng thái ghim.")))
+	if bool(result.get("ok", false)):
+		_refresh_chat()
+
+
+func _send_chat_message(text: String) -> void:
+	if chat_room.is_empty():
+		chat_room = _chat_room()
+	if chat_viewer_id.is_empty():
+		chat_viewer_id = _viewer_id()
+	var sender := {
+		"id": chat_viewer_id,
+		"name": CHAT_TYPES.display_name(chat_viewer_id),
+		"role": _viewer_role()
+	}
+	var result: Dictionary = CHAT_ENGINE.send_message(chat_room, sender, text, chat_reply_id, CHAT_STATE.now_minute())
+	if not bool(result.get("ok", false)):
+		app.toast(str(result.get("message", "Không gửi được tin nhắn.")))
+		return
+	if is_instance_valid(chat_input):
+		chat_input.text = ""
+	chat_reply_id = ""
+	_refresh_chat()
+	_scroll_chat_to_end()
+	app.toast("Đã gửi tin nhắn · không phát sinh INK.")
+
+
+func _simulate_fan_message() -> void:
+	var room := _chat_room()
+	var index := int(room.get("next_seq", 1))
+	var sender := CHAT_DATA.fan_sender(index)
+	var result: Dictionary = CHAT_ENGINE.simulate_incoming(room, sender, CHAT_DATA.fan_text(index), CHAT_STATE.now_minute())
+	if not bool(result.get("ok", false)):
+		app.toast(str(result.get("message", "Không mô phỏng được tin nhắn.")))
+		return
+	if is_instance_valid(chat_messages_box):
+		_refresh_chat()
+		_scroll_chat_to_end()
+	app.toast("Tin nhắn mới từ %s · %d hoạt động hôm nay." % [str(sender.get("name", "fan")), CHAT_ENGINE.active_today(room)])
+
+
+func _pin_latest_author() -> void:
+	var room := _chat_room()
+	var latest := CHAT_ENGINE.latest_author_message(room, _chat_author_id())
+	if latest.is_empty():
+		app.toast("Chưa có tin nhắn nào của tác giả để ghim.")
+		return
+	var result: Dictionary = CHAT_ENGINE.set_pinned(room, _viewer_id(), _chat_author_id(), str(latest.get("id", "")), not bool(latest.get("pinned", false)))
+	app.toast(str(result.get("message", "Không đổi được trạng thái ghim.")))
+	if bool(result.get("ok", false)) and is_instance_valid(chat_messages_box):
+		_refresh_chat()
+
+
+func _set_chat_perspective(user_id: String) -> void:
+	CHAT_STATE.set_perspective(user_id)
+	app.toast("Góc nhìn mô phỏng: %s." % CHAT_TYPES.display_name_for(user_id, "Bạn đọc"))
+	app.show_story(slug, edition_code)
+
+
+func _check_author_stake() -> void:
+	var result: Dictionary = app.story_staking.can_stake_story(_story_id(), _chat_author_id())
+	if bool(result.get("ok", false)):
+		app.toast("Kiểm tra lỗi: tác giả vẫn stake được vào truyện của mình.")
+	else:
+		app.toast("Đã chặn tự Stake: %s" % str(result.get("message", "không đủ điều kiện.")))
+
+
+func _scroll_chat_to_end() -> void:
+	await app.get_tree().process_frame
+	if is_instance_valid(chat_scroll):
+		chat_scroll.scroll_vertical = int(chat_scroll.get_v_scroll_bar().max_value)
+
+
 func _open_stake_sheet() -> void:
-	var eligibility: Dictionary = detail_engine.stake_eligibility(_story_id())
+	var eligibility: Dictionary = app.story_staking.can_stake_story(_story_id(), _viewer_id())
 	if not bool(eligibility.get("ok", false)):
 		app.toast(str(eligibility.get("message", "Không đủ điều kiện stake.")))
 		return
@@ -596,7 +847,7 @@ func _open_stake_sheet() -> void:
 	confirm.pressed.connect(func() -> void:
 		var amount: float = app.story_staking.normalize_amount(WalletTypes.parse_amount(amount_input.text))
 		var days := int(round(WalletTypes.parse_amount(days_input.text)))
-		var result: Dictionary = detail_engine.create_stake(_story_id(), amount, days)
+		var result: Dictionary = app.story_staking.create_stake(_story_id(), amount, days, "reader", _viewer_name(), _viewer_id())
 		if not bool(result.get("ok", false)):
 			app.toast(str(result.get("message", "Không tạo được vị thế stake.")))
 			return
