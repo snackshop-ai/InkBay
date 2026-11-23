@@ -14,9 +14,8 @@ var swap_input: LineEdit
 var swap_quote: Label
 var swap_note: Label
 var swap_confirm: Button
-var withdraw_input: LineEdit
-var withdraw_note: Label
-var withdraw_confirm: Button
+var funding_filter := WalletWithdrawalEngine.FILTER_ALL
+var funding_show_all := false
 var page_scroll: ScrollContainer
 var swap_card: Control
 var ledger_card: Control
@@ -27,6 +26,8 @@ func build(p_app: Control) -> void:
 	swap_direction = str(app.get("wallet_swap_direction"))
 	filter_key = str(app.get("wallet_ledger_filter"))
 	show_all_history = bool(app.get("wallet_show_all_history"))
+	funding_filter = str(app.get("wallet_funding_filter"))
+	funding_show_all = bool(app.get("wallet_funding_show_all"))
 	var page := MobileUi.page(18, 8, 28)
 	page_scroll = page["scroll"]
 	add_child(page_scroll)
@@ -34,6 +35,7 @@ func build(p_app: Control) -> void:
 	col.add_theme_constant_override("separation", 14)
 	col.add_child(_header())
 	col.add_child(WalletVaultComponents.hero_card(app))
+	col.add_child(WalletFundingComponents.history_section(app, funding_filter, funding_show_all, _set_funding_filter, _toggle_funding_history))
 	col.add_child(RoleGateway.section(app))
 	if not SHOW_DETAIL_SECTIONS:
 		app.set_sim_groups(self, WalletVaultComponents.simulator_groups(app))
@@ -68,7 +70,7 @@ func _open_ledger_sheet() -> void:
 
 
 func open_pi_withdrawal() -> void:
-	_open_pi_withdrawal()
+	WithdrawPiSheet.open(app)
 
 
 func open_deposit() -> void:
@@ -77,6 +79,20 @@ func open_deposit() -> void:
 
 func open_convert() -> void:
 	_open_convert()
+
+
+func _set_funding_filter(key: String) -> void:
+	funding_filter = key
+	funding_show_all = false
+	app.set("wallet_funding_filter", funding_filter)
+	app.set("wallet_funding_show_all", funding_show_all)
+	app.show_wallet_tab()
+
+
+func _toggle_funding_history() -> void:
+	funding_show_all = not funding_show_all
+	app.set("wallet_funding_show_all", funding_show_all)
+	app.show_wallet_tab()
 
 
 func _open_economy_info() -> void:
@@ -115,86 +131,6 @@ func _header() -> Control:
 	col.add_child(UiKit.label("Ví của tôi", 27, UiKit.INK, true))
 	col.add_child(UiKit.label("Số dư, doanh thu và các khoản ký quỹ bằng INK.", 9, UiKit.MUTED))
 	return col
-
-
-func _open_pi_withdrawal() -> void:
-	var state: WalletState = app.wallet_state
-	var sheet: Dictionary = app.open_sheet("Rút Pi về ví", 500.0)
-	var box: VBoxContainer = sheet["box"]
-	box.add_child(UiKit.wrap("Nhập số Pi muốn rút. Số dư sẽ được giữ lại khi tạo yêu cầu; Pi chỉ được chuyển thật sau khi tích hợp và xác nhận từ Pi Network.", 9, UiKit.INK_2))
-	box.add_child(UiKit.label("Pi khả dụng: %s Pi" % UiKit.token(state.pi_balance), 9, UiKit.MUTED))
-	withdraw_input = LineEdit.new()
-	withdraw_input.placeholder_text = "Số Pi muốn rút"
-	withdraw_input.custom_minimum_size = Vector2(0, 40)
-	withdraw_input.add_theme_stylebox_override("normal", UiKit.box(UiKit.PAPER, 10, UiKit.LINE, 1, Vector4(11, 8, 11, 8)))
-	withdraw_input.add_theme_stylebox_override("focus", UiKit.box(UiKit.PAPER, 10, UiKit.ACCENT, 1, Vector4(11, 8, 11, 8)))
-	withdraw_input.add_theme_color_override("font_color", UiKit.INK)
-	withdraw_input.add_theme_color_override("font_placeholder_color", UiKit.MUTED)
-	withdraw_input.text_changed.connect(_update_withdraw_validation)
-	box.add_child(withdraw_input)
-	var max_button := UiKit.chip("Rút tối đa", false, 8)
-	max_button.pressed.connect(func() -> void:
-		withdraw_input.text = str(state.pi_balance)
-		_update_withdraw_validation(withdraw_input.text)
-	)
-	box.add_child(max_button)
-	var destination_panel := UiKit.panel(UiKit.PAPER_2, 12, UiKit.LINE, 1, Vector4(11, 9, 11, 9))
-	var destination_col := VBoxContainer.new()
-	destination_col.add_theme_constant_override("separation", 4)
-	destination_col.add_child(UiKit.label("Ví Pi đang liên kết · chỉ nhận về ví của bạn", 8, UiKit.MUTED))
-	var destination := UiKit.label(WalletTypes.PI_WALLET_ADDRESS, 8, UiKit.INK_2)
-	destination.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	destination_col.add_child(destination)
-	destination_panel.add_child(destination_col)
-	box.add_child(destination_panel)
-	var copy_address := UiKit.ghost_button("Sao chép địa chỉ nhận", 8)
-	copy_address.pressed.connect(func() -> void:
-		DisplayServer.clipboard_set(WalletTypes.PI_WALLET_ADDRESS)
-		app.toast("Đã sao chép địa chỉ ví Pi liên kết")
-	)
-	box.add_child(copy_address)
-	withdraw_note = UiKit.label("Không thu phí trong bản mô phỏng. Yêu cầu sẽ ở trạng thái chờ.", 8, UiKit.MUTED)
-	withdraw_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	box.add_child(withdraw_note)
-	withdraw_confirm = UiKit.button("Gửi yêu cầu rút Pi", true, 10)
-	withdraw_confirm.custom_minimum_size = Vector2(0, 42)
-	withdraw_confirm.disabled = true
-	withdraw_confirm.pressed.connect(_confirm_pi_withdrawal)
-	sheet["footer"].add_child(withdraw_confirm)
-
-
-func _update_withdraw_validation(_text: String = "") -> void:
-	if withdraw_input == null or withdraw_note == null or withdraw_confirm == null:
-		return
-	var amount := WalletTypes.parse_amount(withdraw_input.text)
-	var error: String = app.wallet_state.validate_pi_withdrawal(amount, WalletTypes.PI_WALLET_ADDRESS)
-	withdraw_confirm.disabled = not error.is_empty()
-	if error.is_empty():
-		withdraw_note.text = "Sẽ yêu cầu rút %s Pi · phí mô phỏng 0 · chưa gửi on-chain." % UiKit.token(amount)
-		withdraw_note.add_theme_color_override("font_color", UiKit.MUTED)
-	else:
-		withdraw_note.text = error
-		withdraw_note.add_theme_color_override("font_color", UiKit.WARN_INK)
-
-
-func _confirm_pi_withdrawal() -> void:
-	var amount := WalletTypes.parse_amount(withdraw_input.text)
-	var error: String = app.wallet_state.validate_pi_withdrawal(amount, WalletTypes.PI_WALLET_ADDRESS)
-	if not error.is_empty():
-		_update_withdraw_validation()
-		return
-	withdraw_confirm.disabled = true
-	withdraw_confirm.text = "Đang tạo yêu cầu..."
-	await get_tree().create_timer(0.35).timeout
-	var result: Dictionary = app.wallet_state.request_pi_withdrawal(amount, WalletTypes.PI_WALLET_ADDRESS)
-	if not bool(result.get("ok", false)):
-		app.toast(str(result.get("message", "Không thể tạo yêu cầu rút Pi.")))
-		app.show_wallet_tab()
-		return
-	app._close_sheets()
-	app.refresh_wallet()
-	app.toast("Đã giữ %s Pi · yêu cầu đang chờ, chưa gửi on-chain" % UiKit.token(amount))
-
 
 func _open_deposit() -> void:
 	var state: WalletState = app.wallet_state

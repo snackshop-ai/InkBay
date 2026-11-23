@@ -50,29 +50,20 @@ static func hero_card(app: Control) -> Control:
 	col.add_child(_hero_stat("Đang khóa / ký quỹ / stake", float(summary.get("locked_total", 0.0)), UiKit.WARN_INK))
 	col.add_child(_hero_stat("Tổng tài sản trong ví", float(summary.get("total_assets", 0.0)), UiKit.GOLD_BRIGHT))
 
+	var actions := HBoxContainer.new()
+	actions.add_theme_constant_override("separation", 8)
 	var topup := UiKit.button("＋  Nạp INK", true, 11)
 	topup.custom_minimum_size = Vector2(0, 40)
+	topup.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	topup.pressed.connect(func() -> void: app.call("open_wallet_deposit"))
-	col.add_child(topup)
-
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 7)
-	grid.add_theme_constant_override("v_separation", 7)
-	grid.add_child(_hero_action("♥", "Gửi Tip", "Cộng ngay", func() -> void: open_tip_sheet(app)))
-	grid.add_child(_hero_action("↑", "Stake INK", "Hoàn 100% gốc", func() -> void: open_stake_sheet(app)))
-	grid.add_child(_hero_action("⛨", "Khoản cọc", "Ký quỹ & hoàn cọc", func() -> void: open_deposit_sheet(app)))
-	grid.add_child(_hero_action("▤", "Sổ cái", "Xem giao dịch", func() -> void: app.call("scroll_wallet_to_ledger")))
-	col.add_child(grid)
-
-	var convert := UiKit.cream_button("⇄  Quy đổi INK", 9)
-	convert.custom_minimum_size = Vector2(0, 34)
-	convert.pressed.connect(func() -> void: app.call("open_wallet_convert"))
-	col.add_child(convert)
-	var withdraw := UiKit.cream_button("↗  Rút Pi về ví của tôi", 9)
-	withdraw.custom_minimum_size = Vector2(0, 34)
+	actions.add_child(topup)
+	var withdraw := UiKit.cream_button("↗  Rút Pi về ví của tôi", 11)
+	withdraw.custom_minimum_size = Vector2(0, 40)
+	withdraw.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	withdraw.pressed.connect(func() -> void: app.call("open_wallet_pi_withdrawal"))
-	col.add_child(withdraw)
+	actions.add_child(withdraw)
+	col.add_child(actions)
+	col.add_child(WalletFundingComponents.locked_breakdown_panel(app))
 	return card
 
 
@@ -86,27 +77,6 @@ static func _hero_stat(title: String, ink: float, tint: Color) -> Control:
 	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	row.add_child(value)
 	return row
-
-
-static func _hero_action(glyph: String, title: String, note: String, callback: Callable) -> Control:
-	var panel := UiKit.panel(Color(1, 1, 1, 0.05), 11, Color(1, 1, 1, 0.1), 1, Vector4(9, 7, 9, 7))
-	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
-	panel.add_child(row)
-	var mark := UiKit.label(glyph, 12, UiKit.GOLD_BRIGHT)
-	mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(mark)
-	var text := VBoxContainer.new()
-	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	text.add_theme_constant_override("separation", 0)
-	text.add_child(UiKit.label(title, 9, UiKit.CREAM))
-	text.add_child(UiKit.label(note, 7, Color(0.9, 0.88, 0.81, 0.62)))
-	row.add_child(text)
-	MobileUi.ignore_mouse(row)
-	MobileUi.press(panel, callback)
-	return panel
 
 
 static func role_banner(app: Control) -> Control:

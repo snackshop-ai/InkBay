@@ -10,7 +10,8 @@ const SUITES := {
 	"publish_report": "res://tests/publish_report_smoke.gd",
 	"publish_format": "res://tests/publish_format_smoke.gd",
 	"story_chat": "res://tests/story_chat_smoke.gd",
-	"waitlist_hiring": "res://tests/waitlist_hiring_smoke.gd"
+	"waitlist_hiring": "res://tests/waitlist_hiring_smoke.gd",
+	"wallet_withdrawal": "res://tests/wallet_withdrawal_smoke.gd"
 }
 
 

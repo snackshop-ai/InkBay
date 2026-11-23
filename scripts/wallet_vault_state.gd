@@ -80,8 +80,8 @@ func tip_total() -> float:
 	return snappedf(total, 0.01)
 
 
-func totals() -> Dictionary:
-	var summary := WalletVaultEngine.totals(
+func _base_summary() -> Dictionary:
+	return WalletVaultEngine.totals(
 		wallet.available_leaf,
 		tip_total(),
 		translation,
@@ -90,11 +90,84 @@ func totals() -> Dictionary:
 		stakes,
 		wallet.story_escrow_locked_leaf
 	)
+
+
+## Từng nhóm INK đang bị khóa. Tổng các dòng luôn khớp locked_total để phần
+# "INK đang bị khóa" trên Ví không bỏ sót cọc ứng tuyển hay khoản nội bộ nào.
+func locked_breakdown() -> Array:
+	var summary := _base_summary()
+	var wallet_pools := snappedf(
+		wallet.translator_application_locked_leaf
+		+ wallet.recruitment_pool_locked_leaf
+		+ wallet.review_locked_leaf
+		+ wallet.translator_pool_locked_leaf,
+		0.01
+	)
+	var known_internal := snappedf(wallet_pools + wallet.story_staked_leaf, 0.01)
+	var other := snappedf(maxf(0.0, wallet.locked_leaf - known_internal), 0.01)
+	var rows := [
+		{
+			"key": "story",
+			"label": "Ký quỹ tác phẩm · khóa 90 ngày",
+			"ink": float(summary.get("story_locked", 0.0))
+		},
+		{
+			"key": "translation",
+			"label": "Doanh thu bản dịch · khóa 90 ngày",
+			"ink": float(summary.get("translation_locked", 0.0))
+		},
+		{
+			"key": "translator",
+			"label": "Cọc ứng tuyển dịch giả · hàng chờ 30 ngày",
+			"ink": wallet_pools
+		},
+		{
+			"key": "report",
+			"label": "Cọc tố cáo · 30 ngày",
+			"ink": snappedf(float(summary.get("report_locked", 0.0)) + wallet.report_deposit_locked_leaf, 0.01)
+		},
+		{
+			"key": "appeal",
+			"label": "Cọc khiếu nại · chờ xét lại",
+			"ink": snappedf(float(summary.get("appeal_locked", 0.0)) + wallet.appeal_deposit_locked_leaf, 0.01)
+		},
+		{
+			"key": "moderation",
+			"label": "Cọc kiểm duyệt",
+			"ink": snappedf(wallet.moderation_stake_locked_leaf, 0.01)
+		},
+		{
+			"key": "stake",
+			"label": "Stake INK · hoàn 100% gốc",
+			"ink": snappedf(float(summary.get("stake_locked", 0.0)) + wallet.story_staked_leaf, 0.01)
+		}
+	]
+	if other > 0.009:
+		rows.append({
+			"key": "other",
+			"label": "Khoản khóa khác",
+			"ink": other
+		})
+	return rows
+
+
+func locked_total_exact() -> float:
+	var total := 0.0
+	for row in locked_breakdown():
+		var item: Dictionary = row
+		total += float(item.get("ink", 0.0))
+	return snappedf(total, 0.01)
+
+
+func totals() -> Dictionary:
+	var summary := _base_summary()
 	summary["custody_locked"] = snappedf(
 		wallet.report_deposit_locked_leaf + wallet.moderation_stake_locked_leaf + wallet.appeal_deposit_locked_leaf,
 		0.01
 	)
-	summary["locked_total"] = snappedf(float(summary.get("locked_total", 0.0)) + float(summary["custody_locked"]), 0.01)
+	var breakdown := locked_breakdown()
+	summary["locked_breakdown"] = breakdown
+	summary["locked_total"] = locked_total_exact()
 	summary["total_assets"] = snappedf(float(summary.get("available", 0.0)) + float(summary["locked_total"]), 0.01)
 	summary["available_pi"] = WalletVaultEngine.to_pi(float(summary.get("available", 0.0)))
 	summary["locked_pi"] = WalletVaultEngine.to_pi(float(summary["locked_total"]))

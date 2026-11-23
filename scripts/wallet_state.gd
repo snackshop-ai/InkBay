@@ -82,6 +82,7 @@ func initialize(p_store: Variant) -> void:
 	ledger = WalletMockData.ledger()
 	sync_pi_from_store()
 	_load()
+	_seed_funding_history()
 	_reset_daily_if_needed()
 
 
@@ -251,6 +252,74 @@ func request_pi_withdrawal(amount: float, destination: String) -> Dictionary:
 	_append(entry)
 	_save()
 	return {"ok": true, "message": "Đã tạo yêu cầu rút Pi.", "entry": entry}
+
+
+## Rút Pi về ví của tôi: chỉ trừ INK khả dụng, quy đổi 100 INK = 1 Pi,
+# phí rút 0,01 Pi và thực nhận net_pi. INK đang khóa không bị đụng tới.
+func validate_ink_withdrawal(ink_amount: float, destination: String) -> String:
+	var error := WalletWithdrawalEngine.validate(ink_amount, available_leaf)
+	if not error.is_empty():
+		return error
+	return WalletWithdrawalEngine.destination_error(destination)
+
+
+func request_ink_withdrawal(ink_amount: float, destination: String) -> Dictionary:
+	var error := validate_ink_withdrawal(ink_amount, destination)
+	if not error.is_empty():
+		return {"ok": false, "message": error}
+	var quote := WalletWithdrawalEngine.quote(ink_amount, available_leaf)
+	var ink := float(quote.get("ink", 0.0))
+	var gross_pi := float(quote.get("gross_pi", 0.0))
+	var fee_pi := float(quote.get("fee_pi", WalletTypes.WITHDRAW_FEE_PI))
+	var net_pi := float(quote.get("net_pi", 0.0))
+	available_leaf = snappedf(available_leaf - ink, 0.01)
+	var entry := _entry(
+		WalletTypes.TYPE_INK_WITHDRAWAL,
+		"Rút %s INK → %s Pi về ví của tôi" % [UiKit.token(ink), WalletWithdrawalEngine.pi_text(net_pi)],
+		-ink,
+		"INK",
+		WalletTypes.WITHDRAW_STATUS_PENDING,
+		"Trừ %s INK khả dụng; quy đổi %s Pi theo 100 INK = 1 Pi, phí rút %s Pi, thực nhận %s Pi. INK đang khóa và ký quỹ không bị ảnh hưởng." % [
+			UiKit.token(ink),
+			WalletWithdrawalEngine.pi_text(gross_pi),
+			WalletWithdrawalEngine.pi_text(fee_pi),
+			WalletWithdrawalEngine.pi_text(net_pi)
+		]
+	)
+	entry["ink_amount"] = ink
+	entry["gross_pi"] = gross_pi
+	entry["fee_pi"] = fee_pi
+	entry["net_pi"] = net_pi
+	entry["destination"] = destination
+	entry["pending"] = true
+	_append(entry)
+	_save()
+	return {
+		"ok": true,
+		"message": "Đã trừ %s INK · thực nhận %s Pi." % [UiKit.token(ink), WalletWithdrawalEngine.pi_text(net_pi)],
+		"ink": ink,
+		"net_pi": net_pi,
+		"entry": entry
+	}
+
+
+func funding_entries(filter_key: String = WalletWithdrawalEngine.FILTER_ALL) -> Array:
+	return WalletWithdrawalEngine.funding_entries(ledger, filter_key)
+
+
+## Bổ sung lịch sử Nạp/Rút mẫu cho bản lưu cũ chưa từng có khoản nạp/rút nào.
+# Chỉ ghi bản ghi lịch sử, không đổi số dư và không phát sinh INK.
+func _seed_funding_history() -> void:
+	for entry in ledger:
+		var item: Dictionary = entry
+		if WalletWithdrawalEngine.is_deposit(item) or WalletWithdrawalEngine.is_withdrawal(item):
+			return
+	var demo := WalletMockData.funding_history()
+	if demo.is_empty():
+		return
+	for index in range(demo.size() - 1, -1, -1):
+		ledger.push_front(demo[index])
+	_save()
 
 
 func pay_translator_fee() -> Dictionary:
@@ -604,12 +673,13 @@ func entries_for(filter_key: String) -> Array:
 func _entry(type: String, label: String, change: float, unit: String, status: String, detail: String) -> Dictionary:
 	var timestamp := Time.get_datetime_dict_from_system()
 	return {
-		"id": "%s-%04X" % [type.substr(0, 2).to_upper(), randi() % 65536],
+		"id": "%s-%04X" % [WalletWithdrawalEngine.id_prefix(type), randi() % 65536],
 		"type": type,
 		"label": label,
 		"change": change,
 		"unit": unit,
 		"at": "%02d/%02d · %02d:%02d" % [int(timestamp.day), int(timestamp.month), int(timestamp.hour), int(timestamp.minute)],
+		"at_unix": int(Time.get_unix_time_from_system()),
 		"status": status,
 		"detail": detail
 	}

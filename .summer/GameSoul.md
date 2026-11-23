@@ -97,6 +97,9 @@ Nền tảng đọc truyện chữ của tác giả Việt, nơi tác giả gi�
 ## Ví Pi & INK
 
 - Ví tách bạch bốn nhóm dòng tiền: số dư khả dụng (kèm Tip cộng ngay), doanh thu mở khóa bản dịch khóa 90 ngày, cọc tác phẩm 1.000 INK / 90 ngày và cọc tố cáo 20 INK / 30 ngày, cọc khiếu nại 100 INK, cùng Stake INK hoàn 100% gốc. Mọi thẻ đều hiện quy đổi 100 INK = 1 Pi.
+- Tổng tài sản chỉ còn hai nút hành động `Nạp INK` và `Rút Pi về ví của tôi`; bảng ngay dưới tách bạch INK khả dụng với INK đang bị khóa (ký quỹ 90 ngày, doanh thu bản dịch, cọc ứng tuyển dịch giả, cọc tố cáo/khiếu nại, stake) và nêu rõ khoản khóa không thể rút. Các lối Tip, Stake, Khoản cọc, Sổ cái, Quy đổi INK không còn nằm trong cụm nút này.
+- Rút Pi: tối thiểu 10 INK và tối đa bằng INK khả dụng; 100 INK = 1 Pi, phí rút cố định 0,01 Pi, thực nhận = Pi quy đổi - 0,01 Pi. Xác nhận chỉ trừ INK khả dụng, không in thêm INK, không đụng khoản khóa; yêu cầu ghi ngay vào Lịch sử Nạp & Rút ở trạng thái Đang chờ xử lý (mô phỏng, chưa gửi on-chain).
+- Lịch sử Nạp & Rút nằm ngay dưới Tổng tài sản với bộ lọc `Tất cả` / `Nạp INK` / `Rút Pi`; mở từng giao dịch để xem INK đã nạp/rút, Pi quy đổi, phí 0,01 Pi, Pi thực nhận, thời gian, mã giao dịch và trạng thái Hoàn thành / Đang chờ xử lý / Thất bại / Hoàn lại.
 - Doanh thu bản dịch chỉ chuyển sang khả dụng khi hết 90 ngày sạch vi phạm. Nếu bản dịch bị kết luận VI PHẠM, áp dụng Phương án A: hủy chuyển sang khả dụng và hoàn đúng phần INK độc giả đã trả để mở khóa (chia theo tỉ lệ tiền mỗi người đã trả, phần lẻ dồn về người đầu tiên), ghi từng dòng hoàn vào sổ cái; không in thêm INK.
 - Cọc tố cáo: đủ 5 độc giả khác nhau trong 30 ngày thì mở phễu; quá 30 ngày chưa đủ thì đóng cửa sổ và hoàn 100% cọc 20 INK cho từng người.
 - Cọc khiếu nại 100 INK: thắng kiện hoàn đủ 100 INK và giữ nguyên ký quỹ 90 ngày; thua kiện thì tịch thu tổng 1.100 INK.

@@ -56,6 +56,8 @@ var active_tab := "explore"
 var wallet_swap_direction := "pi_to_leaf"
 var wallet_ledger_filter := WalletVaultTypes.FILTER_ALL
 var wallet_show_all_history := false
+var wallet_funding_filter := "all"
+var wallet_funding_show_all := false
 var library_segment := "all"
 var studio_section := "dashboard"
 var current_mode := "tab"
@@ -1098,7 +1100,7 @@ func open_rules_sheet(topic: String) -> void:
 
 func open_wallet() -> void:
 	go_tab("wallet")
-	var sheet := open_sheet("Nạp Pi đổi thành INK", 470.0)
+	var sheet := open_sheet("Nạp INK & rút Pi về ví", 470.0)
 	var box: VBoxContainer = sheet["box"]
 	box.add_child(UiKit.wrap("Pi chỉ dùng ở cổng nạp, quy đổi và rút. Mọi giao dịch trong ứng dụng dùng INK.", 11, UiKit.MUTED))
 	box.add_child(UiKit.label("%s INK khả dụng" % UiKit.token(wallet_state.available_leaf), 26, UiKit.INK, true))
@@ -1109,12 +1111,12 @@ func open_wallet() -> void:
 		open_wallet_deposit()
 	)
 	box.add_child(deposit)
-	var convert := UiKit.ghost_button("Quy đổi INK → Pi", 11)
-	convert.pressed.connect(func() -> void:
+	var withdraw_pi := UiKit.ghost_button("Rút Pi về ví của tôi", 11)
+	withdraw_pi.pressed.connect(func() -> void:
 		_close_sheets()
-		open_wallet_convert()
+		open_wallet_pi_withdrawal()
 	)
-	box.add_child(convert)
+	box.add_child(withdraw_pi)
 	box.add_child(UiKit.vline(1, UiKit.LINE))
 	var go := UiKit.button("Mở Ví", false, 11)
 	go.pressed.connect(func() -> void:
