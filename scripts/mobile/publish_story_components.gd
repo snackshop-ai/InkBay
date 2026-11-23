@@ -173,7 +173,7 @@ static func _cover_block(app: Control, screen: Control, draft: Dictionary) -> Co
 	head.add_theme_constant_override("separation", 6)
 	head.add_child(UiKit.label("Ảnh bìa truyện", 10, UiKit.INK, true))
 	head.add_child(UiKit.spacer())
-	head.add_child(UiKit.badge("KHUNG 2:3", UiKit.MUTED, UiKit.PAPER_DEEP))
+	head.add_child(UiKit.badge("CHUẨN 2:3", UiKit.MUTED, UiKit.PAPER_DEEP))
 	col.add_child(head)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
@@ -200,13 +200,18 @@ static func _cover_block(app: Control, screen: Control, draft: Dictionary) -> Co
 	var url := line_edit(str(draft.get("cover_url", "")), "Dán URL https://… hoặc chọn ảnh từ máy", func(text: String) -> void: draft["cover_url"] = text.strip_edges())
 	url.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	url.custom_minimum_size = Vector2(0, 36)
-	url.focus_exited.connect(func() -> void: screen.refresh())
+	url.focus_exited.connect(func() -> void:
+		if url.text.strip_edges().begins_with("https://"):
+			_check_cover_url(app, screen, draft, url.text, url)
+		else:
+			screen.refresh()
+	)
 	url_row.add_child(url)
 	var pick := UiKit.ghost_button("Chọn ảnh", 8)
 	pick.custom_minimum_size = Vector2(88, 36)
 	url_row.add_child(pick)
 	controls.add_child(url_row)
-	var note := UiKit.label("%s · ảnh bìa hiển thị dọc 2:3 ở trang truyện." % ENGINE.cover_label(draft), 7, UiKit.MUTED)
+	var note := UiKit.label("%s · bắt buộc tỉ lệ 2:3, tối thiểu 400×600 px." % ENGINE.cover_label(draft), 7, UiKit.MUTED)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	controls.add_child(note)
 	row.add_child(controls)
@@ -223,7 +228,10 @@ static func _cover_block(app: Control, screen: Control, draft: Dictionary) -> Co
 			app.toast(str(imported.get("message", "Không đọc được ảnh bìa.")))
 			return
 		draft["cover_url"] = str(imported.get("path", ""))
-		app.toast("Đã thêm ảnh bìa · xem trước theo khung 2:3.")
+		if bool(imported.get("cropped", false)):
+			app.toast(str(imported.get("message", "Đã cắt giữa ảnh bìa về đúng chuẩn 2:3.")))
+		else:
+			app.toast("Đã thêm ảnh bìa · đạt chuẩn 2:3.")
 		screen.refresh()
 	)
 	pick.pressed.connect(func() -> void: dialog.popup_centered_ratio(0.72))
@@ -259,17 +267,61 @@ static func _cover_preview(draft: Dictionary) -> Control:
 static func _import_cover_image(source_path: String) -> Dictionary:
 	var image := Image.new()
 	if image.load(source_path) != OK:
-		return {"ok": false, "message": "Không đọc được ảnh này. Hãy chọn PNG, JPEG hoặc WebP."}
-	if image.get_width() < 400 or image.get_height() < 600:
-		return {"ok": false, "message": "Ảnh bìa cần tối thiểu 400×600 px (khung dọc 2:3)."}
+		return {"ok": false, "code": "cover_load", "message": "Không đọc được ảnh này. Hãy chọn PNG, JPEG hoặc WebP."}
+	var decision := ENGINE.cover_resolve(image.get_width(), image.get_height())
+	if not bool(decision.get("ok", false)):
+		return {"ok": false, "code": str(decision.get("code", "")), "ratio": str(decision.get("ratio", "")), "message": str(decision.get("message", ""))}
+	var cropped := bool(decision.get("cropped", false))
+	if cropped:
+		image = ENGINE.crop_to_cover_ratio(image)
 	var directory := ProjectSettings.globalize_path("user://author_covers")
 	var dir_error := DirAccess.make_dir_recursive_absolute(directory)
 	if dir_error != OK and dir_error != ERR_ALREADY_EXISTS:
-		return {"ok": false, "message": "Không thể lưu ảnh bìa vào thư viện cục bộ."}
+		return {"ok": false, "code": "cover_save", "message": "Không thể lưu ảnh bìa vào thư viện cục bộ."}
 	var destination := "user://author_covers/cover_%d.png" % Time.get_ticks_usec()
 	if image.save_png(destination) != OK:
-		return {"ok": false, "message": "Không thể lưu ảnh bìa đã chọn."}
-	return {"ok": true, "path": destination}
+		return {"ok": false, "code": "cover_save", "message": "Không thể lưu ảnh bìa đã chọn."}
+	return {"ok": true, "path": destination, "cropped": cropped, "ratio": str(decision.get("ratio", "")), "message": str(decision.get("message", ""))}
+
+
+static func _check_cover_url(app: Control, screen: Control, draft: Dictionary, raw_url: String, field: LineEdit) -> void:
+	var link := raw_url.strip_edges()
+	if not link.begins_with("https://"):
+		return
+	var request := HTTPRequest.new()
+	request.timeout = 10.0
+	screen.add_child(request)
+	request.request_completed.connect(func(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+		request.queue_free()
+		if result != HTTPRequest.RESULT_SUCCESS or code < 200 or code >= 300:
+			app.toast("Không tải được ảnh bìa từ URL này. Hãy chọn ảnh từ máy.")
+			return
+		var image := Image.new()
+		var error := image.load_png_from_buffer(body)
+		if error != OK:
+			error = image.load_jpg_from_buffer(body)
+		if error != OK:
+			error = image.load_webp_from_buffer(body)
+		if error != OK:
+			draft["cover_url"] = ""
+			field.text = ""
+			screen.refresh()
+			app.toast("Link này không phải ảnh PNG, JPEG hoặc WebP.")
+			return
+		var decision := ENGINE.cover_resolve(image.get_width(), image.get_height())
+		if not bool(decision.get("ok", false)):
+			draft["cover_url"] = ""
+			field.text = ""
+			screen.refresh()
+			app.toast(str(decision.get("message", "Ảnh bìa không đạt chuẩn 2:3.")))
+			return
+		screen.refresh()
+		if bool(decision.get("cropped", false)):
+			app.toast(str(decision.get("message", "")) + " Khung hiển thị 2:3 sẽ cắt giữa.")
+		else:
+			app.toast("Ảnh bìa đạt chuẩn 2:3.")
+	)
+	request.request(link)
 
 
 static func origin_panel(app: Control, screen: Control, draft: Dictionary) -> Control:

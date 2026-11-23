@@ -94,10 +94,34 @@ func run() -> Dictionary:
 	_check_publish_novel(out)
 	_check_publish_comic(out)
 	_check_blocks(out)
+	_check_cover_ratio(out)
 	out["smoke_total"] = _bool_count(out)
 	out["smoke_failed_count"] = _failed_count(out)
 	out["smoke_passed"] = _failed_count(out) == 0
 	return out
+
+
+
+func _check_cover_ratio(out: Dictionary) -> void:
+	_check(out, "cover_ok_1080x1620", bool(ENGINE.cover_check(1080.0, 1620.0).get("ok", false)))
+	_check(out, "cover_ratio_square_blocked", str(ENGINE.cover_check(1080.0, 1080.0).get("code", "")) == "cover_ratio")
+	_check(out, "cover_ratio_landscape_blocked", str(ENGINE.cover_check(1920.0, 1080.0).get("code", "")) == "cover_ratio")
+	_check(out, "cover_size_too_small", str(ENGINE.cover_check(320.0, 480.0).get("code", "")) == "cover_size")
+	_check(out, "cover_label_16_9", ENGINE.cover_ratio_label(1920.0, 1080.0) == "16:9")
+	_check(out, "cover_label_square", ENGINE.cover_ratio_label(1080.0, 1080.0) == "1:1")
+	var exact := ENGINE.cover_resolve(1080.0, 1620.0)
+	_check(out, "cover_resolve_exact_ok", bool(exact.get("ok", false)) and not bool(exact.get("cropped", false)))
+	var near := ENGINE.cover_resolve(1080.0, 1440.0)
+	_check(out, "cover_resolve_near_cropped", bool(near.get("ok", false)) and bool(near.get("cropped", false)) and str(near.get("ratio", "")) == "3:4")
+	var far := ENGINE.cover_resolve(1920.0, 1080.0)
+	_check(out, "cover_resolve_far_blocked", not bool(far.get("ok", false)) and str(far.get("code", "")) == "cover_ratio")
+	var wide := Image.create(1600, 900, false, Image.FORMAT_RGB8)
+	var wide_cropped: Image = ENGINE.crop_to_cover_ratio(wide)
+	_check(out, "cover_crop_wide", wide_cropped.get_width() == 600 and wide_cropped.get_height() == 900, "%dx%d" % [wide_cropped.get_width(), wide_cropped.get_height()])
+	var tall := Image.create(600, 1200, false, Image.FORMAT_RGB8)
+	var tall_cropped: Image = ENGINE.crop_to_cover_ratio(tall)
+	_check(out, "cover_crop_tall", tall_cropped.get_width() == 600 and tall_cropped.get_height() == 900, "%dx%d" % [tall_cropped.get_width(), tall_cropped.get_height()])
+	_check(out, "cover_crop_is_2_3", ENGINE.cover_ratio_ok(float(wide_cropped.get_width()), float(wide_cropped.get_height())))
 
 
 func _check(out: Dictionary, key: String, value: bool, detail: Variant = null) -> void:

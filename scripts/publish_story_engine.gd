@@ -348,6 +348,104 @@ static func cover_label(draft: Dictionary) -> String:
 	return "Bìa mẫu · %s" % str(preset.get("label", "Bến sương"))
 
 
+const COVER_RATIO_W := 2
+const COVER_RATIO_H := 3
+const COVER_MIN_WIDTH := 400
+const COVER_MIN_HEIGHT := 600
+const COVER_RATIO_TOLERANCE := 0.006
+
+
+static func cover_ratio(width: float, height: float) -> float:
+	if height <= 0.0:
+		return 0.0
+	return width / height
+
+
+static func cover_ratio_ok(width: float, height: float) -> bool:
+	return absf(cover_ratio(width, height) - float(COVER_RATIO_W) / float(COVER_RATIO_H)) <= COVER_RATIO_TOLERANCE
+
+
+static func cover_ratio_label(width: float, height: float) -> String:
+	if width <= 0.0 or height <= 0.0:
+		return "?"
+	if cover_ratio_ok(width, height):
+		return "2:3"
+	var ratio := cover_ratio(width, height)
+	if absf(ratio - 1.0) <= 0.02:
+		return "1:1"
+	var divisor := _gcd(int(round(width)), int(round(height)))
+	if divisor > 0 and int(round(width)) / divisor <= 24 and int(round(height)) / divisor <= 24:
+		return "%d:%d" % [int(round(width)) / divisor, int(round(height)) / divisor]
+	return "%.2f:1" % ratio
+
+
+static func _gcd(a: int, b: int) -> int:
+	var x := absi(a)
+	var y := absi(b)
+	while y != 0:
+		var rest := x % y
+		x = y
+		y = rest
+	return x
+
+
+static func cover_check(width: float, height: float) -> Dictionary:
+	if width < COVER_MIN_WIDTH or height < COVER_MIN_HEIGHT:
+		return {"ok": false, "code": "cover_size", "message": "Ảnh bìa cần tối thiểu %d×%d px (chuẩn 2:3)." % [COVER_MIN_WIDTH, COVER_MIN_HEIGHT]}
+	if not cover_ratio_ok(width, height):
+		return {"ok": false, "code": "cover_ratio", "message": "Ảnh bìa phải đúng tỉ lệ 2:3 (ví dụ 800×1200). Ảnh này là %s · %d×%d px." % [cover_ratio_label(width, height), int(width), int(height)]}
+	return {"ok": true, "code": "ok", "message": "Ảnh bìa đạt chuẩn 2:3 · %d×%d px." % [int(width), int(height)]}
+
+
+const COVER_CROP_MAX_DEVIATION := 0.30
+
+
+static func cover_deviation(width: float, height: float) -> float:
+	var target := float(COVER_RATIO_W) / float(COVER_RATIO_H)
+	if height <= 0.0:
+		return 1.0
+	return absf(cover_ratio(width, height) - target) / target
+
+
+static func cover_resolve(width: float, height: float) -> Dictionary:
+	var check := cover_check(width, height)
+	var ratio_name := cover_ratio_label(width, height)
+	check["ratio"] = ratio_name
+	check["cropped"] = false
+	if bool(check.get("ok", false)):
+		check["ratio"] = "2:3"
+		return check
+	if str(check.get("code", "")) == "cover_size":
+		return check
+	if cover_deviation(width, height) > COVER_CROP_MAX_DEVIATION:
+		check["message"] = "Ảnh bìa phải đúng khung dọc 2:3. Ảnh này là %s · %d×%d px, lệch quá nhiều để cắt an toàn — hãy chọn ảnh dọc (ví dụ 800×1200)." % [ratio_name, int(width), int(height)]
+		return check
+	return {
+		"ok": true,
+		"code": "cover_cropped",
+		"cropped": true,
+		"ratio": ratio_name,
+		"message": "Ảnh %s · %d×%d px lệch tỉ lệ, đã cắt giữa về đúng chuẩn 2:3." % [ratio_name, int(width), int(height)]
+	}
+
+static func crop_to_cover_ratio(image: Image) -> Image:
+	var width := image.get_width()
+	var height := image.get_height()
+	if width <= 0 or height <= 0:
+		return image
+	var target := float(COVER_RATIO_W) / float(COVER_RATIO_H)
+	var current := float(width) / float(height)
+	if absf(current - target) <= 0.0005:
+		return image
+	if current > target:
+		var new_width := int(round(float(height) * target))
+		var x := int((width - new_width) / 2)
+		return image.get_region(Rect2i(x, 0, new_width, height))
+	var new_height := int(round(float(width) / target))
+	var y := int((height - new_height) / 2)
+	return image.get_region(Rect2i(0, y, width, new_height))
+
+
 static func summary_rows(draft: Dictionary) -> Array:
 	var format := str(draft.get("format", NOVEL))
 	var free_count := maxi(0, int(draft.get("free_chapters_count", 0)))
@@ -355,6 +453,7 @@ static func summary_rows(draft: Dictionary) -> Array:
 	var rows: Array = [
 		["Định dạng", format_label(format)],
 		["Ảnh bìa", cover_label(draft)],
+		["Chuẩn bìa", "2:3 · tối thiểu %d×%d px" % [COVER_MIN_WIDTH, COVER_MIN_HEIGHT]],
 		["Thể loại", str(draft.get("genre", ""))],
 		["Nguồn gốc", origin_label(str(draft.get("origin", ORIGINAL)))],
 		["Ký quỹ", "%s INK · %d ngày" % [UiKit.token(ESCROW_INK), ESCROW_DAYS]],

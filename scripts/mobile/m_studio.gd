@@ -10,6 +10,7 @@ const RECRUITMENT_TYPES := preload("res://scripts/recruitment_flow_types.gd")
 const AUTHOR_STORIES := preload("res://scripts/author_stories_state.gd")
 const AUTHOR_STORIES_DATA := preload("res://scripts/author_stories_data.gd")
 const COMMUNITY_STATE := preload("res://scripts/author_community_state.gd")
+const PUBLISH_ENGINE := preload("res://scripts/publish_story_engine.gd")
 
 const SEGMENTS := [
 	{"key": "dashboard", "label": "Tổng quan", "index": "01 — SỨC KHỎE KÊNH"},
@@ -3781,7 +3782,7 @@ func _open_story_form(existing_story: Dictionary) -> void:
 	var cover_image := TextureRect.new()
 	cover_image.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	cover_image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	cover_image.stretch_mode = TextureRect.STRETCH_SCALE
+	cover_image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	cover_image.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cover_frame.add_child(cover_image)
 	var cover_glyph := UiKit.label("", 27, UiKit.CREAM, true)
@@ -3837,7 +3838,7 @@ func _open_story_form(existing_story: Dictionary) -> void:
 	choose_cover.custom_minimum_size = Vector2(84, 40)
 	cover_source_row.add_child(choose_cover)
 	cover_controls.add_child(cover_source_row)
-	var cover_note := UiKit.label("Ảnh bìa được xem trước theo khung dọc 2:3.", 7, UiKit.MUTED)
+	var cover_note := UiKit.label("Bắt buộc khung dọc 2:3 · tối thiểu 400×600 px. Ảnh lệch nhẹ sẽ tự cắt giữa.", 7, UiKit.MUTED)
 	cover_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	cover_controls.add_child(cover_note)
 	cover_row.add_child(cover_controls)
@@ -3864,12 +3865,24 @@ func _open_story_form(existing_story: Dictionary) -> void:
 			error = image.load_jpg_from_buffer(body)
 		if error != OK:
 			error = image.load_webp_from_buffer(body)
-		if error == OK:
-			cover_image.texture = ImageTexture.create_from_image(image)
-			cover_glyph.text = ""
-			cover_note.text = "Đã tải ảnh xem trước · tỷ lệ hiển thị 2:3."
-		else:
+		if error != OK:
 			cover_note.text = "Định dạng ảnh chưa hỗ trợ; có thể dùng PNG, JPG hoặc WebP."
+			return
+		var decision := PUBLISH_ENGINE.cover_resolve(image.get_width(), image.get_height())
+		if not bool(decision.get("ok", false)):
+			form.cover_url = ""
+			cover_url.text = ""
+			cover_image.texture = null
+			cover_glyph.text = str(AUTHOR_STORIES_DATA.cover_preset(str(form.cover_preset_id)).get("glyph", "N"))
+			cover_note.text = str(decision.get("message", "Ảnh bìa không đạt chuẩn 2:3."))
+			return
+		if bool(decision.get("cropped", false)):
+			image = PUBLISH_ENGINE.crop_to_cover_ratio(image)
+			cover_note.text = str(decision.get("message", "Đã cắt giữa ảnh về 2:3."))
+		else:
+			cover_note.text = "Đã tải ảnh xem trước · đạt chuẩn 2:3."
+		cover_image.texture = ImageTexture.create_from_image(image)
+		cover_glyph.text = ""
 	)
 	cover_url.text_changed.connect(func(value: String) -> void:
 		form.cover_url = value.strip_edges()
@@ -4088,10 +4101,13 @@ func _import_story_cover(source_path: String, form: Dictionary, cover_url: LineE
 	var selected_image := Image.new()
 	if selected_image.load(source_path) != OK:
 		note.text = "Không đọc được ảnh này. Hãy chọn PNG, JPEG hoặc WebP."
-	if selected_image.get_width() < 400 or selected_image.get_height() < 600:
-		note.text = "Ảnh bìa cần tối thiểu 400×600 px (khung dọc 2:3)."
 		return
+	var decision := PUBLISH_ENGINE.cover_resolve(selected_image.get_width(), selected_image.get_height())
+	if not bool(decision.get("ok", false)):
+		note.text = str(decision.get("message", "Ảnh bìa không đạt chuẩn 2:3."))
 		return
+	if bool(decision.get("cropped", false)):
+		selected_image = PUBLISH_ENGINE.crop_to_cover_ratio(selected_image)
 	var directory := ProjectSettings.globalize_path("user://author_covers")
 	var dir_error := DirAccess.make_dir_recursive_absolute(directory)
 	if dir_error != OK and dir_error != ERR_ALREADY_EXISTS:
@@ -4105,7 +4121,7 @@ func _import_story_cover(source_path: String, form: Dictionary, cover_url: LineE
 	cover_url.text = destination
 	image.texture = ImageTexture.create_from_image(selected_image)
 	glyph.text = ""
-	note.text = "Đã thêm ảnh bìa · xem trước theo khung dọc 2:3."
+	note.text = str(decision.get("message", "Đã thêm ảnh bìa · đạt chuẩn 2:3."))
 
 
 func _save_author_story(form: Dictionary, publish_now: bool) -> void:
