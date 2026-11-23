@@ -50,19 +50,6 @@ func build(p_app: Control) -> void:
 	app.set_sim_groups(self, WalletVaultComponents.simulator_groups(app))
 
 
-func scroll_to_swap() -> void:
-	if page_scroll == null or swap_card == null:
-		return
-	page_scroll.ensure_control_visible(swap_card)
-
-
-func scroll_to_ledger() -> void:
-	if page_scroll != null and ledger_card != null and is_instance_valid(ledger_card):
-		page_scroll.ensure_control_visible(ledger_card)
-		return
-	_open_ledger_sheet()
-
-
 func _open_ledger_sheet() -> void:
 	var sheet: Dictionary = app.open_sheet("Sổ cái giao dịch", 600.0)
 	var box: VBoxContainer = sheet["box"]

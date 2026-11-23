@@ -556,11 +556,6 @@ func open_wallet_convert() -> void:
 		current_view.call("open_convert")
 
 
-func scroll_wallet_to_ledger() -> void:
-	if current_view != null and current_view.has_method("scroll_to_ledger"):
-		current_view.call("scroll_to_ledger")
-
-
 func set_current_user_context(user_id: String) -> bool:
 	for account in DEMO_ACCOUNTS:
 		if str(account[1]) == user_id:
