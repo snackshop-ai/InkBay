@@ -116,6 +116,17 @@ static func open(app: Control) -> void:
 			error_label.add_theme_color_override("font_color", UiKit.WARN_INK)
 		confirm.disabled = not error.is_empty()
 	input.text_changed.connect(refresh)
+	var last_seen := [input.text]
+	var watch := func() -> void:
+		if input.text == str(last_seen[0]):
+			return
+		last_seen[0] = input.text
+		refresh.call()
+	var watcher := Timer.new()
+	watcher.wait_time = 0.12
+	watcher.autostart = true
+	watcher.timeout.connect(watch)
+	box.add_child(watcher)
 	refresh.call()
 
 
