@@ -1,7 +1,7 @@
 class_name UI
 extends RefCounted
 
-## Lớp component ngữ nghĩa dùng chung cho mọi màn hình InkDAO.
+## Lớp component ngữ nghĩa dùng chung cho mọi màn hình InkBay.
 ## Quy ước: màn hình không tự dựng lại thẻ/tiêu đề/nhãn trạng thái/số dư nữa.
 
 

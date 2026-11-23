@@ -27,7 +27,7 @@ func _render() -> void:
 func _header() -> Control:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 4)
-	box.add_child(UiKit.tracked("INKDAO · STAKING HUB", 7, UiKit.ACCENT, 2))
+	box.add_child(UiKit.tracked("INKBAY · STAKING HUB", 7, UiKit.ACCENT, 2))
 	box.add_child(UiKit.label("Đẩy hạng truyện", 25, UiKit.INK, true))
 	box.add_child(UiKit.wrap("Ủng hộ truyện bằng INK có kỳ hạn. Kỳ hạn dài tăng điểm xếp hạng; gốc tự hoàn khi đáo hạn.", 9, UiKit.MUTED))
 	return box

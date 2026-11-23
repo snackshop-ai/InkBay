@@ -11,7 +11,8 @@ const SUITES := {
 	"publish_format": "res://tests/publish_format_smoke.gd",
 	"story_chat": "res://tests/story_chat_smoke.gd",
 	"waitlist_hiring": "res://tests/waitlist_hiring_smoke.gd",
-	"wallet_withdrawal": "res://tests/wallet_withdrawal_smoke.gd"
+	"wallet_withdrawal": "res://tests/wallet_withdrawal_smoke.gd",
+	"explore": "res://tests/explore_smoke.gd"
 }
 
 

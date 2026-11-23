@@ -3409,7 +3409,7 @@ func _open_scan() -> void:
 		row.add_child(UiKit.label(str(row_data[1]), 9, UiKit.MUTED))
 		box.add_child(row)
 	box.add_child(UiKit.vline(1, UiKit.LINE))
-	box.add_child(UiKit.wrap("Hệ thống đối chiếu toàn văn với kho nội dung công khai và các truyện đã đăng trên InkDAO. Kết quả lưu vào hồ sơ bản quyền.", 9, UiKit.MUTED))
+	box.add_child(UiKit.wrap("Hệ thống đối chiếu toàn văn với kho nội dung công khai và các truyện đã đăng trên InkBay. Kết quả lưu vào hồ sơ bản quyền.", 9, UiKit.MUTED))
 	var rescan := UiKit.button("Quét lại", true, 11)
 	rescan.pressed.connect(func() -> void: app.toast("Đã bắt đầu quét lại · khoảng 2 phút"))
 	box.add_child(rescan)

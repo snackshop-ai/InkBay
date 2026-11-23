@@ -1,4 +1,4 @@
-# InkDAO - linh hồn sản phẩm
+# InkBay - linh hồn sản phẩm
 
 Nền tảng đọc truyện chữ của tác giả Việt, nơi tác giả giữ 88% doanh thu và mọi đồng tiền đều nhìn thấy được.
 
@@ -75,6 +75,15 @@ Nền tảng đọc truyện chữ của tác giả Việt, nơi tác giả gi�
 - Mỗi bộ truyện lưu tổng lượt đọc = lượt đọc bản gốc + lượt đọc các bản dịch đã xuất bản; trang truyện tách riêng hai phần kèm tỷ lệ và giữ tỷ giá 100 INK = 1 Pi.
 - Mục Đọc nhiều nhất nằm ngay dưới Top Stake ở Khám phá, xếp giảm dần theo tổng lượt đọc và hiện hạng, tên truyện, tác giả, nhãn Tự sáng tác / Nguồn Web2 cùng tổng lượt.
 - Chống trùng: cùng một người đọc lại cùng chương và cùng phiên bản trong 120 giây chỉ tính một lượt. Lượt đọc chỉ phục vụ xếp hạng, không phát sinh INK thưởng; tổng được lưu cùng hồ sơ trong netchu_save.json.
+
+## Khám phá InkBay: thẻ 5 dòng & 8 thể loại
+
+- Header gọn: logo InkBay, INK khả dụng kèm tỷ giá 100 INK = 1 Pi và ô tìm truyện/tác giả; số dư chỉ hiện một lần ở đây.
+- Bộ lọc định dạng Tất cả / Truyện chữ / Truyện tranh và đúng 8 thể loại chuẩn; thể loại cũ (Trinh thám, Kỳ ảo, Khoa học viễn tưởng...) được gộp về nhóm chuẩn, bộ lọc áp cho cả ba khu vực và có nút Xóa lọc.
+- Mọi thẻ truyện dùng chung 5 dòng: định dạng (NOVEL/COMIC) + nguồn (Tự sáng tác/Nguồn Web2); tên tối đa 2 dòng; tác giả + thể loại chuẩn; tổng INK stake + tổng lượt đọc hợp lệ; số bản dịch đã xuất bản.
+- Thứ tự bắt buộc: Top Stake (INK cao nhất) → Đọc nhiều nhất (lượt đọc hợp lệ) → Khám phá & Đề cử; chạm thẻ mở Chi tiết truyện với Lưu truyện, Stake (cấm tự stake) và Cộng đồng.
+- Chỉ đọc số liệu, không in INK ở bất kỳ thao tác xem, tăng lượt đọc hay xếp hạng nào.
+- Mã: `scripts/explore_types.gd`, `scripts/explore_ranking_engine.gd`, `scripts/explore_story_card.gd`, `scripts/mobile/m_explore.gd`; kiểm thử `tests/explore_smoke.gd`.
 
 ## Trung tâm tố cáo & phân xử
 

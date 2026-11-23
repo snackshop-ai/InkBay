@@ -220,7 +220,7 @@ func _build_backdrop() -> void:
 	seal_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	seal.add_child(seal_text)
 	side_left.add_child(seal)
-	side_left.add_child(UiKit.tracked("INKDAO · WEB3", 9, UiKit.GOLD_BRIGHT, 3))
+	side_left.add_child(UiKit.tracked("INKBAY · WEB3", 9, UiKit.GOLD_BRIGHT, 3))
 
 	var headline := UiKit.label("Đọc chậm.\nViết thật.\nNhận đủ.", 42, UiKit.CREAM, true)
 	headline.add_theme_constant_override("line_spacing", 8)

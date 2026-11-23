@@ -1,7 +1,7 @@
 class_name UITokens
 extends RefCounted
 
-## Design tokens dùng chung cho toàn bộ InkDAO.
+## Design tokens dùng chung cho toàn bộ InkBay.
 ## Mọi màn hình đọc màu/khoảng cách/kiểu chữ từ đây thay vì tự khai báo.
 
 # --- Bề mặt (surface)
