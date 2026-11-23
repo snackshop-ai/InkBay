@@ -85,6 +85,16 @@ Nền tảng đọc truyện chữ của tác giả Việt, nơi tác giả gi�
 - Chỉ đọc số liệu, không in INK ở bất kỳ thao tác xem, tăng lượt đọc hay xếp hạng nào.
 - Mã: `scripts/explore_types.gd`, `scripts/explore_ranking_engine.gd`, `scripts/explore_story_card.gd`, `scripts/mobile/m_explore.gd`; kiểm thử `tests/explore_smoke.gd`.
 
+## Tủ sách InkBay: Đã lưu / Đang đọc / Đã Stake / Vai trò
+
+- Header Tủ sách: tiêu đề, dòng "N đã lưu · N đang đọc · đồng bộ theo tài khoản", pill INK khả dụng kèm "~X Pi · 100 INK = 1 Pi" (chạm mở Ví); ô tìm truyện/tác giả luôn hiện; lọc định dạng Tất cả / Truyện chữ (NOVEL) / Truyện tranh (COMIC), lọc ngôn ngữ bản dịch và sắp xếp (gần nhất / mới cập nhật / nhiều chương mới / tên A–Z).
+- Khối "Đọc tiếp gần nhất" ghim tác phẩm đọc dở: tiến độ chương, ngôn ngữ đang đọc (Bản gốc hoặc Tiếng Anh/Tiếng Trung...), số chương mới chưa đọc và nút Đọc tiếp / Mở khóa Ch.N. Phiên bản đọc được lưu trong tiến độ (`edition`) nên Đọc tiếp mở đúng bản dịch đang đọc.
+- Bốn tab: `Đã lưu` (bỏ lưu nhanh, mở Chi tiết · Cộng đồng), `Đang đọc` (truyện đã phát sinh lượt đọc hợp lệ, ưu tiên gần nhất), `Đã Stake` (chỉ truyện người dùng đã stake, hiện INK đã stake, chặn tự stake truyện mình), `Vai trò` (Tác giả/Dịch giả). Tab cũ `all`/`unlocked` được chuẩn hóa về `Đã lưu` để không vỡ trạng thái sẵn có.
+- Thẻ truyện trong tủ giữ đúng 5 dòng chuẩn của hệ thống: NOVEL/COMIC + Tự sáng tác/Nguồn Web2 + Gốc · ngôn ngữ, tên tối đa 2 dòng, tác giả · thể loại chuẩn, tổng INK stake + tổng lượt đọc, số bản dịch; thêm dòng tiến độ (chương/trang, ngôn ngữ) hoặc INK đã stake theo tab.
+- Tab Vai trò: thẻ Tác giả nêu rõ độc giả không bị khóa Sáng tác, huy hiệu tự bật khi đăng tác phẩm kèm ký quỹ 1.000 INK / 90 ngày, liệt kê truyện đã đăng (nguồn, ngôn ngữ gốc, dòng ký quỹ "hoàn dd/mm/yyyy") và nút Mở Sáng tác / Đăng truyện mới; thẻ Dịch giả nêu cọc 200 INK, tối đa 1 dịch giả/ngôn ngữ, hàng chờ 30 ngày hoàn đủ 200 INK, cấm tự dịch truyện của mình, liệt kê dự án dịch kèm tiến độ và nút Mở Trung tâm Dịch giả. Hai nút này luôn bấm được vì Sáng tác và Trung tâm Dịch giả không khóa theo vai.
+- Mọi số liệu đọc từ tài khoản đang đăng nhập (đã lưu, đang đọc, tiến độ, stake, truyện sở hữu, job dịch); mở tủ, đọc tiếp, lưu/bỏ lưu hay chuyển tab không phát sinh INK.
+- Mã: `scripts/library_engine.gd` (hàm thuần: chuẩn hóa tab, lọc/sắp xếp, đếm chương mới, tổng stake đang chạy, tổng hợp vai trò), `scripts/mobile/m_library.gd` (`MLibraryView`); kiểm thử `tests/library_smoke.gd` (51 check) trong bộ `tests/run_comic_smoke.gd`.
+
 ## Trung tâm tố cáo & phân xử
 
 - Mở từ Ví → Kiếm INK → Trung tâm tố cáo, hoặc từ thẻ Kiểm duyệt viên ở Hồ sơ. Bốn tab: Vụ việc, Ca của tôi, Cấp bậc, Sổ cái.

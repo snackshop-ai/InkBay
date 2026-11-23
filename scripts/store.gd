@@ -595,11 +595,34 @@ func progress_of(story_id: String) -> Dictionary:
 
 
 func set_progress(story_id: String, chapter_index: int, ratio: float) -> void:
-	progress[story_id] = {
+	var row := {
 		"chapter": chapter_index,
 		"ratio": clampf(ratio, 0.0, 1.0),
 		"last_read_at": int(Time.get_unix_time_from_system())
 	}
+	var edition := str(progress.get(story_id, {}).get("edition", ""))
+	if not edition.is_empty():
+		row["edition"] = edition
+	progress[story_id] = row
+
+
+## Ghi ngôn ngữ đang đọc (bản gốc hoặc bản dịch) cùng vị trí mở gần nhất.
+# Không phát sinh INK; chỉ phục vụ khối "Đọc tiếp" và nhãn ngôn ngữ ở Tủ sách.
+func note_reading_edition(story_id: String, chapter_index: int, edition_code: String) -> void:
+	if story_id.is_empty():
+		return
+	var current: Dictionary = progress.get(story_id, {})
+	var same_chapter := int(current.get("chapter", 0)) == chapter_index
+	var row := {
+		"chapter": maxi(1, chapter_index),
+		"ratio": clampf(float(current.get("ratio", 0.0)), 0.0, 1.0) if same_chapter else 0.0,
+		"last_read_at": int(Time.get_unix_time_from_system())
+	}
+	var code := edition_code.strip_edges()
+	if not code.is_empty():
+		row["edition"] = code
+	progress[story_id] = row
+	_save()
 
 
 func save_progress(story_id: String, chapter_index: int, ratio: float) -> void:

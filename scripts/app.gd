@@ -876,6 +876,7 @@ func _record_chapter_read(story: Dictionary, chapter_index: int, edition_code: S
 	if not bool(store.can_read(chapter).get("ok", false)):
 		return
 	read_stats.record_read(story_id, edition_code, str(chapter.get("id", "")), current_user_id)
+	store.note_reading_edition(story_id, chapter_index, edition_code)
 
 
 func refresh_read_stats() -> void:

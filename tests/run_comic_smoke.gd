@@ -12,7 +12,8 @@ const SUITES := {
 	"story_chat": "res://tests/story_chat_smoke.gd",
 	"waitlist_hiring": "res://tests/waitlist_hiring_smoke.gd",
 	"wallet_withdrawal": "res://tests/wallet_withdrawal_smoke.gd",
-	"explore": "res://tests/explore_smoke.gd"
+	"explore": "res://tests/explore_smoke.gd",
+	"library": "res://tests/library_smoke.gd"
 }
 
 
