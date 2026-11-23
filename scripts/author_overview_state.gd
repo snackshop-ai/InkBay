@@ -2,30 +2,31 @@ class_name AuthorOverviewState
 extends RefCounted
 
 const AUTHOR_TRANSLATIONS = preload("res://scripts/author_translation_state.gd")
-const OVERVIEW_DATA = preload("res://scripts/author_overview_data.gd")
 
-static func revenue(store: NetStore, author: String, range_key: String) -> Dictionary:
-	var hub := AUTHOR_TRANSLATIONS.ensure(store, author)
-	var translated_all := 0.0
-	for translation in hub.get("translations", []):
-		var author_pct := float(translation.get("author_pct", 60.0))
-		for chapter in translation.get("chapters", []):
-			translated_all += float(chapter.get("gross_leaf", 0.0)) * author_pct / 100.0
-	var original_leaf := float(OVERVIEW_DATA.original_unlock_revenue(range_key))
-	var translated_leaf := translated_all * OVERVIEW_DATA.translation_period_ratio(range_key)
-	var total_leaf := original_leaf + translated_leaf
-	var trend := "↑ 8,4% so với kỳ trước" if range_key == "7d" else ("↑ 12,1% so với kỳ trước" if range_key == "30d" else "Tích lũy kể từ khi bắt đầu")
+## Doanh thu thật của đúng tài khoản: tổng creator đã ghi nhận. Phần bản dịch
+## đọc từ sổ chia của chính tác giả, phần gốc là phần còn lại. Tài khoản chưa
+## có dữ liệu trả 0 thay vì số mẫu dùng chung.
+static func revenue(store: NetStore, author: String, _range_key: String) -> Dictionary:
+	var total_ink := float(store.creator_stats(author).get("revenue", 0))
+	var translated_ink := 0.0
+	if not author.is_empty():
+		var hub := AUTHOR_TRANSLATIONS.ensure(store, author)
+		for translation in hub.get("translations", []):
+			var author_pct := float(translation.get("author_pct", 60.0))
+			for chapter in translation.get("chapters", []):
+				translated_ink += float(chapter.get("gross_leaf", 0.0)) * author_pct / 100.0
+	translated_ink = minf(maxf(0.0, translated_ink), total_ink)
+	var original_ink := maxf(0.0, total_ink - translated_ink)
+	var trend := "Chưa có doanh thu" if total_ink <= 0.0 else "Tích lũy thực tế"
 	return {
-		"original_leaf": original_leaf,
-		"translation_leaf": translated_leaf,
-		"total_leaf": total_leaf,
-		"reference_pi": total_leaf / 100.0,
+		"original_leaf": original_ink,
+		"translation_leaf": translated_ink,
+		"total_leaf": total_ink,
+		"reference_pi": total_ink / 100.0,
 		"trend": trend,
-		"range": range_key
+		"range": "all"
 	}
 
-static func story_unlock_count(story: Dictionary) -> int:
-	return OVERVIEW_DATA.story_unlock_count(story)
 
-static func followers_this_week() -> int:
-	return OVERVIEW_DATA.FOLLOWERS_THIS_WEEK
+static func followers_this_week(store: NetStore, author: String) -> int:
+	return int(store.author_profile(author).get("new_followers", 0))

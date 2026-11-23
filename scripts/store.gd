@@ -10,7 +10,31 @@ const AUTHOR_ACCOUNT_IDS := {
 	"Hạ Vũ": "author_havu",
 	"Trần Mộc": "author_tranmoc",
 	"Linh San": "author_linhsan",
-	"Đỗ Nam": "author_donam"
+	"Đỗ Nam": "author_donam",
+	"Ngọc Hân": "reader_demo",
+	"Bảo Trân": "reader_tier2",
+	"Quốc Huy": "reader_tier3",
+	"Minh Anh": "translator_minhanh"
+}
+
+## Danh tính hiển thị của từng tài khoản đang đăng nhập. Mọi dữ liệu Studio
+# đọc theo tài khoản này, không dùng chung một tác giả mẫu.
+const ACCOUNT_AUTHOR_NAMES := {
+	"reader_demo": "Ngọc Hân",
+	"reader_tier2": "Bảo Trân",
+	"reader_tier3": "Quốc Huy",
+	"author_havu": "Hạ Vũ",
+	"translator_minhanh": "Minh Anh"
+}
+
+## Tài khoản mẫu đã có tác phẩm/dữ liệu cộng đồng sẵn để trình diễn.
+const SEEDED_AUTHOR_NAMES := ["Hạ Vũ", "Trần Mộc", "Linh San", "Đỗ Nam"]
+
+const WEEKLY_FOLLOWERS := {
+	"Hạ Vũ": 128,
+	"Trần Mộc": 86,
+	"Linh San": 154,
+	"Đỗ Nam": 41
 }
 
 const AUTHOR_PROFILES := {
@@ -89,6 +113,7 @@ var edits: Dictionary = {}
 var extra_chapters: Array = []
 var creator: Dictionary = {}
 var creator_author := "Hạ Vũ"
+var current_account_id := "reader_demo"
 var platform_revenue_ink := 0.0
 var translator_cert_state: Variant = null
 var custom_stories: Array = []
@@ -814,8 +839,9 @@ func author_profile(name: String) -> Dictionary:
 	if profile.is_empty():
 		profile = {"handle": "", "followers": 0, "verified": false, "color": "#4b4a63", "bio": "Tác giả trên InkDAO."}
 	profile["name"] = name
-	if name == creator_author:
+	if name == current_author_name():
 		profile["verified"] = author_badge_active()
+	profile["new_followers"] = int(WEEKLY_FOLLOWERS.get(name, 0))
 	var count := 0
 	var reads := 0
 	for story in stories:
@@ -1029,19 +1055,92 @@ func request_payout(author: String) -> String:
 	return ""
 
 
+## Danh tính của tài khoản đang đăng nhập. Mọi trang Studio đọc theo tên này.
+func current_author_name() -> String:
+	if ACCOUNT_AUTHOR_NAMES.has(current_account_id):
+		return str(ACCOUNT_AUTHOR_NAMES[current_account_id])
+	return creator_author
+
+
+
+func set_account_identity(account_id: String) -> void:
+	if account_id.strip_edges().is_empty():
+		return
+	current_account_id = account_id.strip_edges()
+	if ACCOUNT_AUTHOR_NAMES.has(current_account_id):
+		creator_author = str(ACCOUNT_AUTHOR_NAMES[current_account_id])
+	_save()
+
+
+func is_seeded_author(author_name: String) -> bool:
+	return author_name in SEEDED_AUTHOR_NAMES
+
+
+func _badge_table() -> Dictionary:
+	var raw: Variant = author_program.get("accounts", {})
+	if typeof(raw) != TYPE_DICTIONARY:
+		return {}
+	return raw
+
+
+## Huy hiệu Tác giả lưu riêng cho từng tài khoản. Bản lưu cũ (một huy hiệu
+# toàn cục) được quy về tài khoản Hạ Vũ để không cấp nhầm cho độc giả khác.
+func account_badge_entry(account_id: String = "") -> Dictionary:
+	var target := account_id if not account_id.is_empty() else current_account_id
+	var table := _badge_table()
+	if table.has(target) and typeof(table[target]) == TYPE_DICTIONARY:
+		return (table[target] as Dictionary).duplicate(true)
+	if target == "author_havu":
+		return {
+			"badge": bool(author_program.get("badge", false)),
+			"status": str(author_program.get("status", "inactive"))
+		}
+	return {"badge": false, "status": "inactive"}
+
+
+func _set_account_badge(account_id: String, badge: bool, status: String = "") -> void:
+	var table := _badge_table()
+	var entry: Dictionary = {}
+	if table.has(account_id) and typeof(table[account_id]) == TYPE_DICTIONARY:
+		entry = (table[account_id] as Dictionary).duplicate(true)
+	entry["badge"] = badge
+	entry["status"] = status if not status.is_empty() else ("active" if badge else "inactive")
+	table[account_id] = entry
+	author_program["accounts"] = table
+
+
+func _account_has_published_story(account_id: String) -> bool:
+	var name := str(ACCOUNT_AUTHOR_NAMES.get(account_id, ""))
+	for story in stories:
+		var status := str(story.get("status", ""))
+		if status == "Bản nháp":
+			continue
+		if str(story.get("author_id", "")) == account_id:
+			return true
+		if not name.is_empty() and str(story.get("author", "")) == name:
+			return true
+	return false
+
+
 func author_status() -> String:
-	if current_role != "author":
-		return "reader"
-	return "active"
+	var entry := account_badge_entry()
+	if str(entry.get("status", "")) == "revoked":
+		return "revoked"
+	return "active" if has_author_badge_flag() else "none"
 
 
 func author_badge_active() -> bool:
-	return current_role == "author" or bool(author_program.get("badge", false))
+	return has_author_badge_flag()
 
 
-## Huy hiệu đã kiếm được: giữ nguyên kể cả khi vai trò hiển thị đổi sang độc giả/dịch giả.
+## Huy hiệu Tác giả chỉ có được bằng xuất bản tác phẩm + ký quỹ 1.000 INK.
+# Tài khoản đang có tác phẩm đã phát hành luôn mang huy hiệu, kể cả khi bản lưu
+# chưa kịp ghi cờ badge. Vai hiển thị (reader/translator) không cấp huy hiệu.
 func has_author_badge_flag() -> bool:
-	return current_role == "author" or bool(author_program.get("badge", false))
+	var entry := account_badge_entry()
+	if bool(entry.get("badge", false)):
+		return true
+	return _account_has_published_story(current_account_id)
 
 
 func has_translator_badge_flag() -> bool:
@@ -1064,12 +1163,16 @@ func author_account_id(author_name: String) -> String:
 
 
 func current_author_account_id() -> String:
-	return author_account_id(creator_author)
+	return current_account_id
+
+
+func author_name_for_account(account_id: String) -> String:
+	return str(ACCOUNT_AUTHOR_NAMES.get(account_id, ""))
 
 
 ## Danh tính dùng cho mọi kiểm tra "truyện của chính mình" ở Trung tâm Dịch giả.
 func translator_viewer_identity() -> Dictionary:
-	return {"author": creator_author, "author_id": current_author_account_id()}
+	return {"author": current_author_name(), "author_id": current_author_account_id()}
 
 
 func translator_is_own_story(post: Dictionary) -> bool:
@@ -1137,7 +1240,7 @@ func role_unlocks(role: String = "") -> Array:
 		"translator":
 			return ["Nhận dự án dịch & nộp bản dịch", "Rút doanh thu bản dịch", "Huy hiệu Dịch giả trên hồ sơ", "Không bao giờ nhận dịch chính tác phẩm của mình"]
 		_:
-			return ["Đọc, lưu và bình luận truyện", "Kiểm duyệt & xét cấp uy tín", "Thẩm định ngôn ngữ bản địa"]
+			return ["Đọc, lưu và bình luận truyện", "Mở Sáng tác để đăng tác phẩm đầu tiên", "Kiểm duyệt & xét cấp uy tín", "Thẩm định ngôn ngữ bản địa"]
 
 
 func role_locks(role: String = "") -> Array:
@@ -1148,7 +1251,7 @@ func role_locks(role: String = "") -> Array:
 		"translator":
 			return ["Tự dịch truyện của chính mình", "Kiểm duyệt & thẩm định chéo"]
 		_:
-			return ["Creator Studio", "Trung tâm Dịch giả (cần chứng chỉ ACTIVE)"]
+			return ["Trung tâm Dịch giả (cần chứng chỉ ACTIVE)"]
 
 
 func role_allows(feature: String) -> bool:
@@ -1156,33 +1259,44 @@ func role_allows(feature: String) -> bool:
 		"moderate", "assess":
 			# Rào chắn !hasAuthorBadge && !hasTranslatorBadge: huy hiệu đã kiếm
 			# được vẫn khóa kiểm duyệt/thẩm định dù vai hiển thị là Độc giả.
-			return current_role == "reader" and reviewer_conflict_reason().is_empty()
+			return reviewer_conflict_reason().is_empty()
 		"translate":
-			return current_role == "translator" or has_active_translator_cert()
+			return current_role == "translator" or has_active_translator_cert() or has_translator_badge_flag()
 		"create", "publish":
-			return current_role == "author"
+			# Sáng tác luôn mở cho mọi tài khoản: ai cũng có thể đăng tác phẩm
+			# đầu tiên và ký quỹ 1.000 INK để nhận huy hiệu Tác giả.
+			return true
 		_:
 			return true
 
 
 func role_feature_line() -> String:
 	match current_role:
-		"author":
-			return "Huy hiệu Tác giả: mở Creator Studio, đăng truyện và ký quỹ 1.000 INK trong 90 ngày; vẫn được dịch truyện của tác giả khác khi có chứng chỉ ACTIVE, nhưng không bao giờ tự dịch truyện của mình và bị khóa kiểm duyệt/thẩm định chéo."
 		"translator":
 			return "Huy hiệu Dịch giả: mở Trung tâm Dịch giả, nhận dự án và doanh thu khóa 90 ngày; khóa kiểm duyệt và thẩm định chéo."
 		_:
-			return "Độc giả thuần túy: mở kiểm duyệt viên, ví quản trị 20%/80% và bài thẩm định ngôn ngữ; chưa đăng truyện hay nhận dự án dịch."
+			if has_author_badge_flag():
+				return "Huy hiệu Tác giả: mở Sáng tác, đăng truyện và ký quỹ 1.000 INK trong 90 ngày; khóa kiểm duyệt/thẩm định chéo."
+			return "Độc giả: mở Sáng tác bất cứ lúc nào để đăng tác phẩm đầu tiên; huy hiệu Tác giả bật sau khi xuất bản + ký quỹ 1.000 INK."
 
 
 func set_account_role(role: String) -> Dictionary:
-	var target := role
-	if target != "reader" and target != "translator" and target != "author":
-		target = "reader"
+	if role == "author":
+		return {
+			"ok": false,
+			"code": "badge_required",
+			"role": current_role,
+			"previous": current_role,
+			"changed": false,
+			"label": role_name(),
+			"badge": role_badge_label(),
+			"unlocks": role_unlocks(),
+			"locks": role_locks(),
+			"message": "Huy hiệu Tác giả chỉ kích hoạt khi xuất bản tác phẩm và ký quỹ 1.000 INK trong 90 ngày. Sáng tác vẫn mở cho mọi tài khoản."
+		}
+	var target := "translator" if role == "translator" else "reader"
 	var previous := current_role
 	current_role = target
-	if target == "author":
-		author_program = {"status": "active"}
 	if target == "translator":
 		var prof: Dictionary = translator.get("profile", {}).duplicate(true)
 		if str(prof.get("tier", "none")) == "none":
@@ -1203,32 +1317,21 @@ func set_account_role(role: String) -> Dictionary:
 
 
 func activate_story_author_badge() -> Dictionary:
-	if author_badge_active():
-		author_program["badge"] = true
-		if str(author_program.get("status", "inactive")) != "active":
-			author_program["status"] = "active"
-		if current_role == "author":
-			_save()
-		return {"ok": true, "already_active": true, "status": author_status()}
-	current_role = "author"
-	author_program = {"status": "active", "badge": true}
+	var already := bool(account_badge_entry().get("badge", false))
+	_set_account_badge(current_account_id, true, "active")
 	_save()
-	return {"ok": true, "already_active": false, "status": author_status()}
+	return {"ok": true, "already_active": already, "status": author_status()}
 
 
 ## Bật/tắt huy hiệu Tác giả cho mô phỏng Trung tâm Dịch giả. Huy hiệu không
 # cấp quyền kiểm duyệt; khi bật, tài khoản bị khóa kiểm duyệt/thẩm định chéo.
 func set_demo_author_badge(enabled: bool) -> void:
-	author_program["badge"] = enabled
-	if enabled:
-		author_program["status"] = "active"
-	elif current_role == "author":
-		current_role = "reader"
+	_set_account_badge(current_account_id, enabled, "active" if enabled else "inactive")
 	_save()
 
 
 func author_can_publish() -> bool:
-	return author_badge_active()
+	return true
 
 
 func _ensure_native_reviewer_state() -> void:
@@ -1435,10 +1538,9 @@ func _seed_author_badge_from_stories() -> bool:
 	if bool(author_program.get("badge_seeded_from_stories", false)):
 		return false
 	author_program["badge_seeded_from_stories"] = true
-	if stories_by_author(creator_author).is_empty():
+	if stories_by_author("Hạ Vũ").is_empty():
 		return true
-	author_program["badge"] = true
-	author_program["status"] = "active"
+	_set_account_badge("author_havu", true, "active")
 	return true
 
 
@@ -1526,6 +1628,7 @@ func translator_submit_hiring_application(post_id: String, experience: String, p
 	var applications: Array = translator.get("hiring_applications", [])
 	var application := {
 		"id": "hire_%d_%d" % [now, applications.size()],
+		"applicant_account_id": str(current_account_id),
 		"post_id": post_id,
 		"story_id": str(post.get("story_id", "")),
 		"story_title": str(post.get("story_title", "")),
@@ -2495,6 +2598,8 @@ func create_author_story(author: String, payload: Dictionary, publish_now: bool)
 		"slug": "truyen-moi-%d" % number,
 		"title": title,
 		"author": author,
+		"author_id": author_account_id(author),
+		"author_account_id": author_account_id(author),
 		"author_pen_name": str(payload.get("author_pen_name", author)),
 		"source_language": str(payload.get("source_language", "vi")),
 		"genre": str(payload.get("primary_genre", "Đời thường")),

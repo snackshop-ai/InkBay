@@ -24,8 +24,27 @@ func _save() -> void:
 		wallet.save_now()
 
 
+## Ký quỹ thuộc đúng tài khoản đang đăng nhập. Ví mô phỏng dùng chung, nên
+# nếu không lọc theo chủ sở hữu thì Studio của độc giả sẽ thấy cọc của Hạ Vũ.
+func _escrow_owned(escrow: Dictionary) -> bool:
+	if store == null:
+		return true
+	var author := str(escrow.get("author", "")).strip_edges()
+	var account_name := str(store.current_author_name())
+	if not author.is_empty() and not account_name.is_empty():
+		return author == account_name
+	var account_id := str(escrow.get("author_user_id", ""))
+	if account_id.is_empty():
+		return false
+	return account_id == str(store.current_author_account_id())
+
+
 func escrows() -> Array:
-	return wallet.story_escrows
+	var out: Array = []
+	for escrow in wallet.story_escrows:
+		if _escrow_owned(escrow):
+			out.append(escrow)
+	return out
 
 
 func escrow_for(story_id: String) -> Dictionary:
@@ -37,7 +56,7 @@ func escrow_for(story_id: String) -> Dictionary:
 
 func active_escrows() -> Array:
 	var out: Array = []
-	for escrow in wallet.story_escrows:
+	for escrow in escrows():
 		if AuthorPublishTypes.is_active(str(escrow.get("status", ""))):
 			out.append(escrow)
 	return out
@@ -60,15 +79,20 @@ func total_locked_ink() -> float:
 
 func ensure_demo(at: int = 0) -> void:
 	var now := _now() if at <= 0 else at
+	if store == null:
+		return
+	var account_name := str(store.current_author_name())
+	if not store.is_seeded_author(account_name):
+		return
+	var seed_story: Dictionary = store.story_by_id(AuthorPublishData.SEED_STORY_ID)
+	if seed_story.is_empty() or str(seed_story.get("author", "")) != account_name:
+		return
 	if bool(wallet.story_escrow_seeded):
 		_sync_moderator_lock()
 		return
 	wallet.story_escrow_seeded = true
 	if not escrow_for(AuthorPublishData.SEED_STORY_ID).is_empty():
 		_sync_moderator_lock()
-		_save()
-		return
-	if store == null or store.story_by_id(AuthorPublishData.SEED_STORY_ID).is_empty():
 		_save()
 		return
 	if wallet.available_leaf + 0.000001 < AuthorPublishTypes.STORY_DEPOSIT_INK:
@@ -111,11 +135,20 @@ func publish_story(story: Dictionary, proof: Dictionary, at: int = 0) -> Diction
 	)
 	if not bool(lock.get("ok", false)):
 		return lock
+	var story_author := str(story.get("author", "Tác giả"))
+	if store != null:
+		var fallback_author := str(store.get("creator_author")) if "creator_author" in store else str(story_author)
+		if store.has_method("current_author_name"):
+			fallback_author = str(store.current_author_name())
+		story_author = str(story.get("author", fallback_author))
+	var story_author_id := str(story.get("author_id", story.get("author_account_id", "")))
+	if story_author_id.is_empty() and store != null and store.has_method("author_account_id"):
+		story_author_id = str(store.author_account_id(story_author))
 	var escrow := AuthorPublishEngine.new_escrow(
 		story_id,
 		title,
-		str(story.get("author", AuthorPublishData.AUTHOR_NAME)),
-		AuthorPublishData.AUTHOR_USER_ID,
+		story_author,
+		story_author_id,
 		proof,
 		now
 	)
@@ -152,16 +185,18 @@ func update_proof(story_id: String, proof: Dictionary) -> void:
 func lock_moderator_role(role: String) -> Dictionary:
 	if report_center == null:
 		return {"ok": false, "message": "Chưa có hồ sơ kiểm duyệt trong phiên này."}
+	var account_id := str(store.current_author_account_id()) if store != null else AuthorPublishData.AUTHOR_USER_ID
 	if report_center.has_method("convert_moderator_role_for"):
-		return report_center.convert_moderator_role_for(AuthorPublishData.AUTHOR_USER_ID, role)
+		return report_center.convert_moderator_role_for(account_id, role)
 	return report_center.convert_moderator_role(role)
 
 
 func moderator_profile() -> Dictionary:
 	if report_center == null:
 		return {}
+	var account_id := str(store.current_author_account_id()) if store != null else AuthorPublishData.AUTHOR_USER_ID
 	if report_center.has_method("moderator_profile_for"):
-		return report_center.moderator_profile_for(AuthorPublishData.AUTHOR_USER_ID)
+		return report_center.moderator_profile_for(account_id)
 	return {}
 
 
@@ -325,7 +360,7 @@ func forfeit_without_appeal(story_id: String, at: int = 0) -> Dictionary:
 func advance_days(days: int, at: int = 0) -> Dictionary:
 	var now := _now() if at <= 0 else at
 	var shift := maxi(0, days) * 86400
-	for escrow in wallet.story_escrows:
+	for escrow in escrows():
 		if not AuthorPublishTypes.is_active(str(escrow.get("status", ""))):
 			continue
 		escrow["started_at"] = int(escrow.get("started_at", now)) - shift

@@ -108,6 +108,17 @@ func set_selection(story_id: String, chapter_index: int, ids: Array) -> Dictiona
 	var images := ENGINE.chapter_images(comic_data, chapter_index)
 	var result := ENGINE.validate_test_selection(images, ids)
 	if bool(result.get("ok", false)):
+		var spec := image_spec()
+		for raw_id in result.get("ids", []):
+			for image in images:
+				if str(image.get("id", "")) != str(raw_id):
+					continue
+				var image_check := ENGINE.validate_image(image, spec)
+				if not bool(image_check.get("ok", false)):
+					var blocked := image_check.duplicate(true)
+					blocked["ok"] = false
+					blocked["message"] = "Ảnh %s chưa đạt chuẩn kích thước: %s" % [str(raw_id), str(image_check.get("message", ""))]
+					return blocked
 		selections[story_id] = {"chapter_index": chapter_index, "image_ids": (result.get("ids", []) as Array).duplicate()}
 		_save()
 		result["selection"] = selections[story_id].duplicate(true)
@@ -198,6 +209,29 @@ func accepted_name(story_id: String, language: String) -> String:
 
 func accepted_key(story_id: String, language: String) -> String:
 	return "%s|%s" % [story_id.strip_edges(), MARKET.normalize_code(language)]
+
+
+func current_author_name() -> String:
+	if store != null and store.has_method("current_author_name"):
+		return str(store.current_author_name())
+	return str(store.creator_author) if store != null else ""
+
+
+func current_author_id() -> String:
+	if store != null and store.has_method("current_author_account_id"):
+		return str(store.current_author_account_id())
+	return ""
+
+
+func is_self_application(application: Dictionary) -> bool:
+	var applicant_id := str(application.get("applicant_id", "")).strip_edges()
+	var story := comic(str(application.get("story_id", "")))
+	var story_author_id := str(story.get("author_id", "")).strip_edges()
+	if not applicant_id.is_empty() and not story_author_id.is_empty() and applicant_id == story_author_id:
+		return true
+	var applicant := str(application.get("applicant", application.get("pen_name", ""))).strip_edges()
+	var story_author := str(story.get("author", application.get("author", ""))).strip_edges()
+	return not applicant.is_empty() and applicant == story_author
 
 
 func has_my_pending(post_id: String) -> bool:
@@ -309,8 +343,14 @@ func accept(application_id: String) -> Dictionary:
 	var application := find_application(application_id)
 	if application.is_empty():
 		return {"ok": false, "message": "Không tìm thấy hồ sơ ứng viên."}
-	if str(application.get("status", "")) != TYPES.STATUS_APPLIED:
+	var status := str(application.get("status", ""))
+	var from_waitlist := status == TYPES.STATUS_WAITLISTED
+	if status != TYPES.STATUS_APPLIED and not from_waitlist:
 		return {"ok": false, "message": "Hồ sơ này không còn ở trạng thái chờ chấp nhận."}
+	if from_waitlist and int(application.get("waitlist_until", 0)) <= now():
+		return {"ok": false, "code": "expired", "message": "Hồ sơ đã hết hạn 30 ngày và rời hàng chờ; 200 INK cọc đã được hoàn về số dư khả dụng."}
+	if is_self_application(application):
+		return {"ok": false, "code": "self_translation", "message": TYPES.SELF_TRANSLATION_MESSAGE}
 	var post := post_by_id(str(application.get("post_id", "")))
 	if post.is_empty():
 		return {"ok": false, "message": "Đơn tuyển dịch không còn tồn tại."}
@@ -327,12 +367,20 @@ func accept(application_id: String) -> Dictionary:
 			continue
 		siblings.append(other)
 	var forfeited := 0.0
+	if from_waitlist and bool(application.get("mine", false)) and not wallet.translator_application_stakes.has(application_id):
+		return {"ok": false, "code": "deposit_missing", "message": "Không tìm thấy 200 INK cọc của ứng viên trong ESCROW; không thể chốt chọn."}
 	if wallet.translator_application_stakes.has(application_id):
 		if wallet.forfeit_translator_application(application_id):
 			forfeited = TYPES.APPLICANT_STAKE_INK
 	application["status"] = TYPES.STATUS_ACCEPTED
 	application["decided_at"] = now()
 	application["deposit_consumed"] = true
+	application["deposit_committed"] = forfeited > 0.0 or not bool(application.get("mine", false))
+	application["preserved_report"] = (application.get("review", {}) as Dictionary).duplicate(true)
+	application["selected_from_waitlist"] = from_waitlist
+	if from_waitlist:
+		application["waitlist_selected_at"] = now()
+		application["waitlist_released"] = true
 	application["has_translator_badge"] = true
 	application["revenue_lock_days"] = TYPES.UNLOCK_REVENUE_LOCK_DAYS
 	application["revenue_lock_until"] = now() + TYPES.UNLOCK_REVENUE_LOCK_DAYS * 86400
@@ -342,17 +390,27 @@ func accept(application_id: String) -> Dictionary:
 		sibling["waitlist_started_at"] = now()
 		sibling["waitlist_until"] = now() + TYPES.WAITLIST_SECONDS
 	var contract: Dictionary = _register_contract(application, post)
-	events.push_front({"kind": "accepted", "at": now(), "label": "Đã nhận %s cho %s · %s · khấu trừ %s INK cọc." % [str(application.get("pen_name", "")), str(post.get("story_title", "")), str(post.get("name", "")), UiKit.token(TYPES.APPLICANT_STAKE_INK)]})
+	var event_label := "Đã chọn %s từ hàng chờ cho %s · chốt %s INK cọc đã giữ trong ESCROW." if from_waitlist else "Đã nhận %s cho %s · %s · khấu trừ %s INK cọc."
+	var event_args: Array = [str(application.get("pen_name", "")), str(post.get("name", "")), UiKit.token(TYPES.APPLICANT_STAKE_INK)]
+	if not from_waitlist:
+		event_args = [str(application.get("pen_name", "")), str(post.get("story_title", "")), str(post.get("name", "")), UiKit.token(TYPES.APPLICANT_STAKE_INK)]
+	events.push_front({"kind": "accepted", "at": now(), "label": event_label % event_args})
 	if not siblings.is_empty():
 		events.push_front({"kind": "waitlist", "at": now(), "label": "%d ứng viên còn lại vào hàng chờ %d ngày." % [siblings.size(), TYPES.WAITLIST_DAYS]})
 	_save()
+	var message := "Đã nhận %s cho ngôn ngữ %s. Cọc %s INK đã khấu trừ hoàn tất; %d ứng viên còn lại vào hàng chờ %d ngày." % [
+		str(application.get("pen_name", "")), str(post.get("name", "")), UiKit.token(TYPES.APPLICANT_STAKE_INK), siblings.size(), TYPES.WAITLIST_DAYS
+	]
+	if from_waitlist:
+		message = "Đã chọn %s từ hàng chờ cho ngôn ngữ %s · chốt 200 INK cọc đã giữ trong ESCROW, không trừ thêm ví tác giả." % [
+			str(application.get("pen_name", "")), str(post.get("name", ""))
+		]
 	return {
 		"ok": true,
-		"message": "Đã nhận %s cho ngôn ngữ %s. Cọc %s INK đã khấu trừ hoàn tất; %d ứng viên còn lại vào hàng chờ %d ngày." % [
-			str(application.get("pen_name", "")), str(post.get("name", "")), UiKit.token(TYPES.APPLICANT_STAKE_INK), siblings.size(), TYPES.WAITLIST_DAYS
-		],
+		"message": message,
 		"application": application,
 		"forfeited_ink": forfeited,
+		"from_waitlist": from_waitlist,
 		"siblings": siblings,
 		"contract": contract
 	}
@@ -373,6 +431,9 @@ func _register_contract(application: Dictionary, post: Dictionary) -> Dictionary
 		"deposit_ink": TYPES.APPLICANT_STAKE_INK,
 		"deposit_consumed": true,
 		"deposit_refundable": false,
+		"deposit_committed": bool(application.get("deposit_committed", false)),
+		"selected_from_waitlist": bool(application.get("selected_from_waitlist", false)),
+		"preserved_report": (application.get("preserved_report", {}) as Dictionary).duplicate(true),
 		"has_translator_badge": true,
 		"revenue_lock_days": TYPES.UNLOCK_REVENUE_LOCK_DAYS,
 		"revenue_lock_until": now() + TYPES.UNLOCK_REVENUE_LOCK_DAYS * 86400,
@@ -403,7 +464,7 @@ func find_application(application_id: String) -> Dictionary:
 
 func own_posts() -> Array:
 	var out: Array = []
-	var me := str(store.creator_author)
+	var me := current_author_name()
 	for post in posts():
 		if str(post.get("author", "")) == me:
 			out.append(post)
@@ -424,6 +485,28 @@ func waitlist_applications() -> Array:
 		if str(application.get("status", "")) in [TYPES.STATUS_WAITLISTED, TYPES.STATUS_EXPIRED]:
 			out.append(application)
 	return out
+
+
+func waitlist_summary(story_id: String, language: String) -> Dictionary:
+	var code := MARKET.normalize_code(language)
+	var waiting: Array = []
+	var reviewing := 0
+	for application in applications:
+		if str(application.get("story_id", "")) != story_id or str(application.get("language", "")) != code:
+			continue
+		var status := str(application.get("status", ""))
+		if status == TYPES.STATUS_WAITLISTED and int(application.get("waitlist_until", 0)) > now():
+			waiting.append(application)
+		elif status == TYPES.STATUS_APPLIED:
+			reviewing += 1
+	var accepted_value := accepted_name(story_id, code)
+	var requires_new := accepted_value.is_empty() and waiting.is_empty() and reviewing == 0
+	return {
+		"story_id": story_id, "language": code, "waitlist_count": waiting.size(),
+		"reviewing_count": reviewing, "accepted": accepted_value,
+		"requires_new_job": requires_new,
+		"message": "Hàng chờ đã hết — Vui lòng đăng tin tuyển dịch giả mới." if requires_new else ""
+	}
 
 
 ## Tự động quét hết hạn 30 ngày: xóa khỏi hàng chờ và hoàn đủ 200 INK.

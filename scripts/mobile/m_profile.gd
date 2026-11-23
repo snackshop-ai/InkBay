@@ -282,9 +282,9 @@ func _author_activation_card() -> Control:
 	top.add_child(head)
 	top.add_child(UiKit.badge("ĐÃ KÍCH HOẠT" if active else "CHƯA KÍCH HOẠT", UiKit.GOLD if active else UiKit.MUTED, UiKit.WARN_BG if active else UiKit.PAPER_DEEP))
 	box.add_child(top)
-	var copy := "Bạn đang ở vai Tác giả: mở Creator Studio để đăng truyện, đặt giá chương và tuyển dịch giả. Mỗi tác phẩm đăng bán ký quỹ 1.000 INK trong 90 ngày; chương gốc tác giả nhận 90%, nền tảng 10%."
+	var copy := "Bạn đã có Huy hiệu Tác giả: mở Creator Studio để đăng truyện, đặt giá chương và tuyển dịch giả. Mỗi tác phẩm đăng bán ký quỹ 1.000 INK trong 90 ngày; chương gốc tác giả nhận 90%, nền tảng 10%."
 	if not active:
-		copy = "Kích hoạt vai Tác giả để nhận huy hiệu và mở Creator Studio. Không cần ký quỹ tài khoản; mỗi tác phẩm đăng bán ký quỹ 1.000 INK trong 90 ngày."
+		copy = "Sáng tác luôn mở cho mọi tài khoản. Đăng tác phẩm đầu tiên kèm ký quỹ 1.000 INK trong 90 ngày để tự động nhận Huy hiệu Tác giả; bạn không cần chuyển vai thủ công."
 	box.add_child(UiKit.wrap(copy, 10, UiKit.INK_2))
 	var chips := HFlowContainer.new()
 	chips.add_theme_constant_override("h_separation", 6)
@@ -294,13 +294,14 @@ func _author_activation_card() -> Control:
 	box.add_child(chips)
 	var actions := HBoxContainer.new()
 	actions.add_theme_constant_override("separation", 7)
-	var open_btn := UiKit.button("Mở Creator Studio" if active else "Kích hoạt huy hiệu Tác giả", true, 10)
+	var open_btn := UiKit.button("Mở Creator Studio" if active else "Đăng tác phẩm đầu tiên", true, 10)
 	open_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	open_btn.custom_minimum_size = Vector2(0, 36)
 	open_btn.pressed.connect(func() -> void:
-		if not active:
-			app.apply_account_role("author")
-		app.show_studio()
+		if active:
+			app.show_studio()
+		else:
+			app.show_publish_story()
 	)
 	actions.add_child(open_btn)
 	var escrow_btn := UiKit.ghost_button("Ký quỹ tác phẩm", 9)

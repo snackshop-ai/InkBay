@@ -5,6 +5,13 @@ const DATA = preload("res://scripts/author_stories_data.gd")
 
 static func ensure_demo(store: NetStore, author: String) -> void:
 	var marker := "author_stories_demo_seeded_%s" % author
+	# Chỉ tài khoản mẫu mới có bản nháp minh hoạ. Độc giả/tác giả thật chỉ thấy
+	# đúng tác phẩm do chính tài khoản đó đăng.
+	if not store.is_seeded_author(author):
+		_cleanup_legacy_draft(store, author)
+		store.translator[marker] = true
+		store._save()
+		return
 	if bool(store.translator.get(marker, false)):
 		return
 	var authored := store.stories_by_author(author)
@@ -55,6 +62,34 @@ static func ensure_demo(store: NetStore, author: String) -> void:
 			authored.append(draft)
 	store.translator[marker] = true
 	store._save()
+
+
+## Dọn bản nháp mẫu "Thư gửi ngày chưa tới" do bản cũ tự tạo cho mọi tài khoản.
+static func _cleanup_legacy_draft(store: NetStore, author: String) -> void:
+	var fake_synopsis := "Trong căn phòng nhỏ nhìn ra con hẻm đầy nắng, một lá thư chưa gửi"
+	var keep: Array = []
+	var removed: Array = []
+	for story in store.stories:
+		var story_id := str(story.get("id", ""))
+		var is_legacy: bool = (
+			str(story.get("author", "")) == author
+			and str(story.get("title", "")) == "Thư gửi ngày chưa tới"
+			and str(story.get("status", "")) == "Bản nháp"
+			and str(story.get("synopsis", "")).begins_with(fake_synopsis)
+			and store.chapters_of(story_id).is_empty()
+		)
+		if is_legacy:
+			removed.append(story_id)
+		else:
+			keep.append(story)
+	if removed.is_empty():
+		return
+	store.stories = keep
+	var custom: Array = []
+	for story in store.custom_stories:
+		if not (str(story.get("id", "")) in removed):
+			custom.append(story)
+	store.custom_stories = custom
 
 static func validate(payload: Dictionary, publish_now: bool, deposit_leaf: float, require_deposit: bool = true) -> String:
 	var title := str(payload.get("title", "")).strip_edges()

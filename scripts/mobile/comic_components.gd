@@ -528,6 +528,17 @@ static func candidate_card(app: Control, state: ComicState, screen: Control, app
 		col.add_child(UI.notice("ĐƯỢC NHẬN · đã khấu trừ 200 INK cọc để trả công hội đồng. Huy hiệu Dịch giả bật; doanh thu mở khóa bản dịch khóa 90 ngày, Tip trực tiếp dùng ngay.", "ok"))
 	elif status == TYPES.STATUS_WAITLISTED:
 		col.add_child(UI.countdown(ENGINE.waitlist_label(application, state.now()), "Hết hạn tự xóa + hoàn đủ 200 INK"))
+		var self_blocked: bool = state.is_self_application(application)
+		col.add_child(UiKit.wrap("Kết quả đánh giá bên trên được giữ nguyên từ đợt tuyển trước. Cọc 200 INK nằm trong ESCROW; chọn người này sẽ chốt trừ đúng một lần, không trừ thêm ví tác giả.", 7, UiKit.INK_2))
+		var select_wait := UiKit.button("Chọn từ hàng chờ · chốt 200 INK ESCROW", true, 10)
+		select_wait.custom_minimum_size = Vector2(0, 36)
+		select_wait.disabled = accepted_here or self_blocked
+		select_wait.pressed.connect(func() -> void: screen.confirm_accept(str(application.get("id", ""))))
+		col.add_child(select_wait)
+		if self_blocked:
+			col.add_child(UiKit.wrap(TYPES.SELF_TRANSLATION_MESSAGE, 7, UiKit.WARN_INK))
+		elif accepted_here:
+			col.add_child(UiKit.wrap("Ngôn ngữ này đã có 1 dịch giả được nhận nên nút chọn từ hàng chờ đã khóa.", 7, UiKit.MUTED))
 	elif status == TYPES.STATUS_EXPIRED:
 		col.add_child(UI.status_pill("Hết 30 ngày · đã xóa khỏi hàng chờ", "locked"))
 	else:
@@ -584,17 +595,35 @@ static func review_panel(app: Control, state: ComicState, screen: Control) -> Co
 			head.add_child(UiKit.badge("1/1 DỊCH GIẢ", UiKit.OK if not accepted.is_empty() else UiKit.MUTED, UiKit.OK_SOFT if not accepted.is_empty() else UiKit.PAPER_DEEP))
 			col.add_child(head)
 			var own_story := str(story.get("author_id", "")) == str(app.store.current_author_account_id())
+			own_story = own_story or str(story.get("author", "")) == state.current_author_name()
 			if not own_story:
 				col.add_child(UI.notice("Mô phỏng quyền tác giả: truyện này thuộc %s. Trong ứng dụng thật, chỉ tác giả sở hữu truyện mới được bấm Chấp nhận." % str(story.get("author", sample.get("author", ""))), "info"))
 			var candidates := state.candidates(story_id, language)
 			var decided: Array = []
+			var waitlisted: Array = []
 			for application in rows:
-				if str(application.get("status", "")) != TYPES.STATUS_APPLIED:
+				var row_status := str(application.get("status", ""))
+				if row_status == TYPES.STATUS_WAITLISTED and int(application.get("waitlist_until", 0)) > state.now():
+					waitlisted.append(application)
+				elif row_status != TYPES.STATUS_APPLIED:
 					decided.append(application)
-			if candidates.is_empty():
+			var summary := state.waitlist_summary(story_id, language)
+			if bool(summary.get("requires_new_job", false)):
+				col.add_child(UI.notice(str(summary.get("message", "")), "warn"))
+				var new_job := UiKit.button("Đăng tin tuyển mới · chọn đúng 10 ảnh", true, 9)
+				new_job.pressed.connect(func() -> void:
+					screen.select_comic(story_id, 1)
+					screen.go("test")
+				)
+				col.add_child(new_job)
+			elif candidates.is_empty() and waitlisted.is_empty():
 				col.add_child(UiKit.wrap("Không còn ứng viên đang chờ chấp nhận cho ngôn ngữ này.", 8, UiKit.MUTED))
 			for application in candidates:
 				col.add_child(candidate_card(app, state, screen, application, not accepted.is_empty()))
+			if not waitlisted.is_empty():
+				col.add_child(UiKit.tracked("HÀNG CHỜ 30 NGÀY · GIỮ NGUYÊN ĐÁNH GIÁ", 7, UiKit.GOLD, 1))
+				for application in waitlisted:
+					col.add_child(candidate_card(app, state, screen, application, not accepted.is_empty()))
 			for application in decided:
 				col.add_child(candidate_card(app, state, screen, application, true))
 			box.add_child(card)
@@ -639,7 +668,7 @@ static func stake_badge(app: Control, application: Dictionary) -> Control:
 	return UiKit.badge("CỌC THẬT 200 INK" if staked else "HỒ SƠ MẪU", UiKit.GOLD if staked else UiKit.MUTED, UiKit.WARN_BG if staked else UiKit.PAPER_DEEP)
 
 
-static func _waitlist_row(app: Control, application: Dictionary, state: ComicState, removed: bool) -> Control:
+static func _waitlist_row(app: Control, application: Dictionary, state: ComicState, removed: bool, screen: Control) -> Control:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 2)
 	var head := HBoxContainer.new()
@@ -657,6 +686,9 @@ static func _waitlist_row(app: Control, application: Dictionary, state: ComicSta
 	else:
 		note += " · còn %d ngày" % ENGINE.waitlist_days_left(application, state.now())
 	box.add_child(UiKit.wrap(note, 7, UiKit.MUTED))
+	var review: Dictionary = application.get("review", {})
+	box.add_child(UiKit.label("Điểm %d · Sát nghĩa %d · Tự nhiên %d · Xưng hô %d · Không máy %d" % [state.overall_score(application), int(review.get("meaning", 0)), int(review.get("naturalness", 0)), int(review.get("voice", 0)), int(review.get("no_machine", 0))], 7, UiKit.INK_2))
+	box.add_child(UiKit.wrap("Nhận xét giữ nguyên: %s" % str(application.get("note", "")), 7, UiKit.MUTED))
 	var refund := float(application.get("refunded_ink", 0.0))
 	var real_stake: bool = app.wallet_state.translator_application_stakes.has(str(application.get("id", ""))) or refund > 0.0
 	var refund_text := ""
@@ -667,6 +699,21 @@ static func _waitlist_row(app: Control, application: Dictionary, state: ComicSta
 	else:
 		refund_text = "Chờ hoàn 200 INK khi hết hạn"
 	box.add_child(UiKit.label(refund_text, 7, UiKit.OK if refund > 0.0 else UiKit.MUTED))
+	if not removed:
+		var story_id := str(application.get("story_id", ""))
+		var language := str(application.get("language", ""))
+		var own_story := str(application.get("author", "")) == state.current_author_name()
+		var accepted_here := not state.accepted_name(story_id, language).is_empty()
+		var self_blocked := state.is_self_application(application)
+		var select_wait := UiKit.button("Chọn dịch giả này từ hàng chờ", true, 9)
+		select_wait.custom_minimum_size = Vector2(0, 34)
+		select_wait.disabled = not own_story or accepted_here or self_blocked
+		select_wait.pressed.connect(func() -> void: screen.confirm_accept(str(application.get("id", ""))))
+		box.add_child(select_wait)
+		if self_blocked:
+			box.add_child(UiKit.wrap(TYPES.SELF_TRANSLATION_MESSAGE, 7, UiKit.WARN_INK))
+		elif accepted_here:
+			box.add_child(UiKit.wrap("Ngôn ngữ này đã có 1 dịch giả được nhận nên nút chọn đã khóa.", 7, UiKit.MUTED))
 	return box
 
 static func waitlist_tracker(app: Control, state: ComicState, screen: Control) -> Control:
@@ -733,16 +780,35 @@ static func waitlist_tracker(app: Control, state: ComicState, screen: Control) -
 	table.add_child(table_col)
 	table_col.add_child(UI.card_title("Danh sách hàng chờ 30 ngày", "%d HỒ SƠ" % active.size(), UiKit.GOLD))
 	if active.is_empty():
-		table_col.add_child(UiKit.wrap("Không có hồ sơ đang chờ. Hồ sơ hết hạn đã tự xóa khỏi hàng chờ và chuyển xuống lịch sử hoàn cọc bên dưới.", 8, UiKit.MUTED))
+		var gaps: Array = []
+		for post in state.own_posts():
+			var gap := state.waitlist_summary(str(post.get("story_id", "")), str(post.get("target_language", "")))
+			if bool(gap.get("requires_new_job", false)):
+				gap["story_title"] = str(post.get("story_title", ""))
+				gaps.append(gap)
+		if gaps.is_empty():
+			table_col.add_child(UiKit.wrap("Không có hồ sơ đang chờ. Hồ sơ hết hạn đã tự xóa khỏi hàng chờ và chuyển xuống lịch sử hoàn cọc bên dưới.", 8, UiKit.MUTED))
+		else:
+			for gap in gaps:
+				table_col.add_child(UI.notice("Hàng chờ đã hết — Vui lòng đăng tin tuyển dịch giả mới.", "warn"))
+				var gap_title := str((gap as Dictionary).get("story_title", ""))
+				var gap_story := str((gap as Dictionary).get("story_id", ""))
+				table_col.add_child(UiKit.label("%s · %s" % [gap_title, MARKET.language_short(str((gap as Dictionary).get("language", "")))], 8, UiKit.MUTED))
+				var new_job := UiKit.button("Đăng tin tuyển mới · chọn đúng 10 ảnh", true, 9)
+				new_job.pressed.connect(func() -> void:
+					screen.select_comic(gap_story, 1)
+					screen.go("test")
+				)
+				table_col.add_child(new_job)
 	else:
 		for raw in active:
 			var application: Dictionary = raw
-			table_col.add_child(_waitlist_row(app, application, state, false))
+			table_col.add_child(_waitlist_row(app, application, state, false, screen))
 	if not removed.is_empty():
 		table_col.add_child(UiKit.tracked("LỊCH SỬ TỰ ĐỘNG XÓA KHỎI HÀNG CHỜ", 7, UiKit.MUTED, 1))
 		for raw in removed:
 			var application: Dictionary = raw
-			table_col.add_child(_waitlist_row(app, application, state, true))
+			table_col.add_child(_waitlist_row(app, application, state, true, screen))
 	box.add_child(table)
 	var actions:= HFlowContainer.new()
 	actions.add_theme_constant_override("h_separation", 6)

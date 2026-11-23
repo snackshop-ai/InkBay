@@ -6,6 +6,7 @@ const MOCK = preload("res://scripts/mock_recruitment_data.gd")
 const ENGINE = preload("res://scripts/review_settlement_engine.gd")
 const MARKET = preload("res://scripts/translator_marketplace_engine.gd")
 const AUTHOR_STATE = preload("res://scripts/author_translation_state.gd")
+const AUTHOR_TYPES = preload("res://scripts/author_translation_types.gd")
 const AUTHOR_DATA = preload("res://scripts/author_translation_data.gd")
 
 static func ensure(store: NetStore, author: String = "") -> Dictionary:
@@ -481,15 +482,35 @@ static func _settle_session(store: NetStore, _wallet: WalletState, state: Dictio
 	session["report"] = report
 	session["settled_at"] = int(report.get("settled_at", Time.get_unix_time_from_system()))
 	session["payout_pending"] = true
-	sessions[str(session.get("application_id", ""))] = session
-	state["sessions"] = sessions
 	var application_id := str(session.get("application_id", ""))
+	var language := str(session.get("target_language", ""))
+	var story_id := _session_story_id(session, store)
+	var waitlisted := false
+	if not language.is_empty() and not story_id.is_empty():
+		if not _accepted_pair_session(state, store, story_id, language, application_id).is_empty():
+			var late_now := int(Time.get_unix_time_from_system())
+			session["status"] = TYPES.SESSION_WAITLISTED
+			session["waitlisted_at"] = late_now
+			session["waitlist_until"] = late_now + TYPES.WAITLIST_SECONDS
+			session["waitlist_reason"] = "Ngôn ngữ %s của tác phẩm đã có dịch giả được chấp nhận trong lúc phiên đang chấm." % MARKET.language_short(language)
+			session["waitlist_deposit_ink"] = TYPES.CANDIDATE_STAKE_INK
+			session["preserved_report"] = report.duplicate(true)
+			session["payout_pending"] = false
+			waitlisted = true
+	sessions[application_id] = session
+	state["sessions"] = sessions
 	var application := _hiring_application(store, application_id)
 	if not application.is_empty():
-		application["status"] = TYPES.SESSION_WAITING_AUTHOR
+		application["status"] = str(session.get("status", TYPES.SESSION_WAITING_AUTHOR))
 		application["review_report"] = report.duplicate(true)
 		application["stake_locked"] = true
+		if waitlisted:
+			application["waitlist_until"] = int(session.get("waitlist_until", 0))
+			application["waitlist_reason"] = str(session.get("waitlist_reason", ""))
+			application["preserved_report"] = report.duplicate(true)
 	_save(store, state)
+	if waitlisted:
+		return {"ok": true, "waitlisted": true, "message": "Phiên 72 giờ đã chốt muộn. Ngôn ngữ này đã có dịch giả nên hồ sơ vào hàng chờ 30 ngày, giữ nguyên kết quả đánh giá.", "report": report}
 	return {"ok": true, "message": "Phiên 72 giờ đã chốt. Cọc %s INK vẫn giữ trong ESCROW chờ tác giả quyết định." % UiKit.token(TYPES.CANDIDATE_STAKE_INK), "report": report}
 
 static func set_demo_verification(store: NetStore, language_code: String, enabled: bool) -> Dictionary:
@@ -528,12 +549,14 @@ static func author_candidates(store: NetStore, author: String) -> Array:
 	for job in hub.get("jobs", []):
 		jobs_by_id[str(job.get("id", ""))] = job
 	var output: Array = []
+	var seen_sessions := {}
 	for application in hub.get("applications", []):
 		var application_id := str(application.get("id", ""))
 		if not sessions.has(application_id):
 			continue
 		var job: Dictionary = jobs_by_id.get(str(application.get("job_id", "")), {})
 		output.append(_author_candidate(application, job, sessions[application_id], "author_demo"))
+		seen_sessions[str(sessions[application_id].get("id", ""))] = true
 	for application in store.translator_hiring_applications():
 		if str(application.get("author", "")) != author:
 			continue
@@ -541,7 +564,40 @@ static func author_candidates(store: NetStore, author: String) -> Array:
 		if not sessions.has(application_id):
 			continue
 		var job := _hiring_post(store, str(application.get("post_id", "")))
+		if job.is_empty():
+			job = jobs_by_id.get(str(application.get("job_id", "")), {})
 		output.append(_author_candidate(application, job, sessions[application_id], "store"))
+		seen_sessions[str(sessions[application_id].get("id", ""))] = true
+	# Phiên tuyển còn lại không có bản ghi ứng tuyển (hồ sơ mẫu / lịch sử) vẫn phải
+	# được tính: ngôn ngữ đã có người được nhận thì không được báo "hàng chờ đã hết".
+	for session in sessions.values():
+		var session_id := str(session.get("id", ""))
+		if session_id.is_empty() or seen_sessions.has(session_id):
+			continue
+		var session_status := str(session.get("status", TYPES.SESSION_REVIEWING))
+		if session_status not in [TYPES.SESSION_REVIEWING, TYPES.SESSION_WAITING_AUTHOR, TYPES.SESSION_ACCEPTED, TYPES.SESSION_WAITLISTED]:
+			continue
+		var job_id := str(session.get("job_id", ""))
+		var session_job: Dictionary = jobs_by_id.get(job_id, {})
+		if session_job.is_empty():
+			session_job = _hiring_post(store, job_id)
+		if session_job.is_empty():
+			continue
+		var synthetic := {
+			"id": str(session.get("application_id", session_id)),
+			"job_id": job_id,
+			"post_id": job_id,
+			"story_id": str(session_job.get("story_id", "")),
+			"story_title": str(session_job.get("story_title", "")),
+			"author": author,
+			"target_language": str(session.get("target_language", session_job.get("target_language", ""))),
+			"sample_source": str(session.get("sample_source", session_job.get("sample_source", ""))),
+			"sample_translation": str(session.get("sample_translation", "")),
+			"applicant_account_id": str(session.get("translator_id", session.get("applicant_account_id", ""))),
+			"pen_name": str(session.get("translator", session.get("pen_name", ""))),
+			"submitted_at": int(session.get("started_at", 0))
+		}
+		output.append(_author_candidate(synthetic, session_job, session, "session"))
 	output.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return int(a.get("sort_time", 0)) > int(b.get("sort_time", 0))
 	)
@@ -551,7 +607,15 @@ static func _author_candidate(application: Dictionary, job: Dictionary, session:
 	var profile: Dictionary = application.get("application_profile", {})
 	var report: Dictionary = session.get("report", {}).duplicate(true)
 	report.erase("outcomes")
-	var target_code := str(application.get("target_language", application.get("lang", job.get("target_language", job.get("code", "en")))))
+	var target_code := str(application.get("target_language", "")).strip_edges()
+	if target_code.is_empty():
+		target_code = str(application.get("lang", "")).strip_edges()
+	if target_code.is_empty():
+		target_code = str(session.get("target_language", "")).strip_edges()
+	if target_code.is_empty():
+		target_code = str(job.get("target_language", job.get("code", "en"))).strip_edges()
+	if target_code.is_empty():
+		target_code = "en"
 	var translator_pct := float(application.get("proposed_translator_pct", profile.get("translator_percent", job.get("translator_pct", job.get("share", 30)))))
 	var author_pct := float(application.get("proposed_author_pct", 90.0 - translator_pct))
 	if application.has("agreed_translator_pct"):
@@ -563,6 +627,7 @@ static func _author_candidate(application: Dictionary, job: Dictionary, session:
 	return {
 		"id": str(application.get("id", "")),
 		"source": source,
+		"applicant_account_id": str(application.get("applicant_account_id", application.get("translator_id", ""))),
 		"session_id": str(session.get("id", "")),
 		"waitlist_until": int(session.get("waitlist_until", 0)),
 		"waitlist_days_left": waitlist_days_left(session) if str(session.get("status", "")) == TYPES.SESSION_WAITLISTED else 0,
@@ -582,6 +647,7 @@ static func _author_candidate(application: Dictionary, job: Dictionary, session:
 		"word_count": int(application.get("word_count", _count_words(str(profile.get("sample_translation", application.get("sample_translation", "")))))),
 		"status": status,
 		"review_expires_at": int(session.get("expires_at", 0)),
+		"demo": bool(session.get("demo", application.get("demo", source == "author_demo"))),
 		"author_pct": author_pct,
 		"translator_pct": translator_pct,
 		"platform_pct": TYPES.PLATFORM_PERCENT,
@@ -597,8 +663,15 @@ static func author_decision(store: NetStore, author: String, application_id: Str
 		if str(item.get("id", "")) == application_id:
 			candidate = item
 			break
-	if candidate.is_empty() or str(candidate.get("status", "")) != TYPES.SESSION_WAITING_AUTHOR:
-		return {"ok": false, "message": "Chỉ có thể quyết định hồ sơ đã chốt phiên đánh giá."}
+	if candidate.is_empty() or not _decidable(candidate):
+		return {"ok": false, "message": "Chỉ có thể chọn hồ sơ đã chốt phiên đánh giá hoặc còn hạn trong hàng chờ 30 ngày."}
+	if _candidate_is_self(store, author, candidate):
+		return {"ok": false, "code": "self_translation", "message": "Không thể chọn chính bạn làm dịch giả cho tác phẩm của mình."}
+	var from_waitlist := str(candidate.get("status", "")) == TYPES.SESSION_WAITLISTED
+	if accept and from_waitlist:
+		var waitlist_guard := waitlist_selection_preview(store, author, application_id, wallet)
+		if not bool(waitlist_guard.get("ok", false)):
+			return waitlist_guard
 	if not accept and note.strip_edges().length() < 8:
 		return {"ok": false, "message": "Nhập lý do từ chối tối thiểu 8 ký tự."}
 	if accept:
@@ -623,6 +696,12 @@ static func author_decision(store: NetStore, author: String, application_id: Str
 		session["decision_note"] = note.strip_edges()
 		session["decided_at"] = int(Time.get_unix_time_from_system())
 		session["payout_pending"] = false
+		if accept and from_waitlist:
+			session["selected_from_waitlist"] = true
+			session["waitlist_selected_at"] = int(Time.get_unix_time_from_system())
+			session["preserved_report"] = (session.get("report", {}) as Dictionary).duplicate(true)
+			session["waitlist_released"] = true
+			session["deposit_committed"] = true
 	if str(candidate.get("source", "")) == "store":
 		var application := _hiring_application(store, application_id)
 		if not application.is_empty():
@@ -634,28 +713,25 @@ static func author_decision(store: NetStore, author: String, application_id: Str
 				"translator_pct": float(candidate.get("translator_pct", 30.0)),
 				"platform_pct": TYPES.PLATFORM_PERCENT
 			}
-		if accept:
-			var translations: Array = store.translator.get("author_translations", [])
-			translations.push_front({
-				"story_id": str(candidate.get("story_id", "")), "story_title": str(candidate.get("story_title", "")),
-				"code": str(candidate.get("target_language", "")), "name": TYPES.language_name(str(candidate.get("target_language", ""))),
-				"translator": str(candidate.get("pen_name", "")), "status": "Đã chấp nhận · chờ bản dịch đầu tiên",
-				"merged": false, "application_id": application_id,
-				"revenue_split": {"author_pct": candidate.get("author_pct", 60.0), "translator_pct": candidate.get("translator_pct", 30.0), "platform_pct": TYPES.PLATFORM_PERCENT}
-			})
-			store.translator["author_translations"] = translations
 		store._save()
 	var contract: Dictionary = {}
 	var waitlisted_count := 0
+	# Cọc chỉ được coi là đã chốt khi hồ sơ thực sự có 200 INK trong ESCROW tại
+	# thời điểm tác giả quyết định; quỹ có thể đã chia hết ngay sau đó.
+	var deposit_committed := bool(candidate.get("demo", false))
+	if wallet != null and wallet.translator_application_stakes.has(str(candidate.get("id", ""))):
+		deposit_committed = true
 	if accept:
 		_pay_accepted_application(store, wallet, state, session, candidate)
 		_grant_translator_project(store, candidate)
+		_register_translation(store, author, candidate)
 		contract = _activate_translator_contract(store, candidate)
 		waitlisted_count = _waitlist_other_applicants(store, author, state, candidate)
 		if not session.is_empty():
 			session["contract_id"] = str(contract.get("id", ""))
 			session["contract_status"] = "ACCEPTED_ACTIVE_CONTRACT"
 			session["revenue_lock_until"] = int(contract.get("revenue_lock_until", 0))
+			session["deposit_committed"] = deposit_committed
 	else:
 		_refund_rejected_application(store, wallet, state, session)
 	_save(store, state)
@@ -664,7 +740,7 @@ static func author_decision(store: NetStore, author: String, application_id: Str
 			"ok": true,
 			"contract": contract,
 			"waitlisted_count": waitlisted_count,
-			"message": "Đã chấp nhận %s · %s INK cọc khấu trừ vĩnh viễn · %d hồ sơ còn lại vào hàng chờ %d ngày." % [
+			"message": "Đã chấp nhận %s · chốt %s INK cọc đã giữ trong ESCROW, không trừ thêm ví tác giả · %d hồ sơ còn lại vào hàng chờ %d ngày." % [
 				str(candidate.get("pen_name", "dịch giả")), UiKit.token(TYPES.CANDIDATE_STAKE_INK), waitlisted_count, TYPES.WAITLIST_DAYS
 			]
 		}
@@ -672,6 +748,53 @@ static func author_decision(store: NetStore, author: String, application_id: Str
 
 
 ## Xem trước hậu quả trước khi tác giả bấm Chấp nhận: không thay đổi dữ liệu.
+static func _register_translation(store: NetStore, author: String, candidate: Dictionary) -> void:
+	var story_id := str(candidate.get("story_id", ""))
+	var code := str(candidate.get("target_language", ""))
+	if story_id.is_empty() or code.is_empty():
+		return
+	var split := {
+		"author_pct": float(candidate.get("author_pct", 60.0)),
+		"translator_pct": float(candidate.get("translator_pct", 30.0)),
+		"platform_pct": TYPES.PLATFORM_PERCENT
+	}
+	var translations: Array = store.translator.get("author_translations", [])
+	var exists := false
+	for row in translations:
+		if str(row.get("story_id", "")) == story_id and str(row.get("code", row.get("target_language", ""))) == code:
+			exists = true
+			break
+	if not exists:
+		translations.push_front({
+			"story_id": story_id, "story_title": str(candidate.get("story_title", "")),
+			"code": code, "name": TYPES.language_name(code),
+			"translator": str(candidate.get("pen_name", "")), "status": "Đã chấp nhận · chờ bản dịch đầu tiên",
+			"merged": false, "application_id": str(candidate.get("id", "")),
+			"revenue_split": split
+		})
+		store.translator["author_translations"] = translations
+	var hub := ensure(store, author)
+	var hub_translations: Array = hub.get("translations", [])
+	var hub_exists := false
+	for row in hub_translations:
+		if str(row.get("story_id", "")) == story_id and str(row.get("target_language", row.get("code", ""))) == code:
+			hub_exists = true
+			break
+	if not hub_exists:
+		hub_translations.push_front({
+			"id": "translation_%s_%s" % [story_id, code],
+			"story_id": story_id, "story_title": str(candidate.get("story_title", "")),
+			"pen_name": str(candidate.get("pen_name", "")), "target_language": code,
+			"author_pct": int(round(float(candidate.get("author_pct", 60.0)))),
+			"translator_pct": int(round(float(candidate.get("translator_pct", 30.0)))),
+			"platform_pct": int(round(TYPES.PLATFORM_PERCENT)),
+			"published_chapters": 0, "unlocks": 0, "pass_rate": 0.0, "first_pass_rate": 0.0,
+			"chapters": [], "status": "Đã chấp nhận · chờ bản dịch đầu tiên"
+		})
+		hub["translations"] = hub_translations
+		AUTHOR_STATE._save_hub(store, author, hub)
+
+
 static func accept_preview(store: NetStore, author: String, application_id: String) -> Dictionary:
 	var candidate: Dictionary = {}
 	for item in author_candidates(store, author):
@@ -680,8 +803,10 @@ static func accept_preview(store: NetStore, author: String, application_id: Stri
 			break
 	if candidate.is_empty():
 		return {"ok": false, "message": "Không tìm thấy hồ sơ ứng viên."}
-	if str(candidate.get("status", "")) != TYPES.SESSION_WAITING_AUTHOR:
-		return {"ok": false, "message": "Chỉ có thể chấp nhận hồ sơ đã chốt phiên đánh giá."}
+	if not _decidable(candidate):
+		return {"ok": false, "message": "Chỉ có thể chấp nhận hồ sơ đã chốt phiên đánh giá hoặc còn hạn trong hàng chờ 30 ngày."}
+	if _candidate_is_self(store, author, candidate):
+		return {"ok": false, "code": "self_translation", "message": "Không thể chọn chính bạn làm dịch giả cho tác phẩm của mình."}
 	var taken := _accepted_session_for_language(store, author, candidate)
 	if not taken.is_empty():
 		return {
@@ -696,13 +821,20 @@ static func accept_preview(store: NetStore, author: String, application_id: Stri
 			continue
 		if str(session.get("target_language", "")) != language:
 			continue
-		if str(session.get("status", "")) not in [TYPES.SESSION_REVIEWING, TYPES.SESSION_WAITING_AUTHOR]:
+		var other_status := str(session.get("status", ""))
+		if other_status == TYPES.SESSION_WAITLISTED:
+			var until := int(session.get("waitlist_until", 0))
+			if until > 0 and int(Time.get_unix_time_from_system()) >= until:
+				continue
+		elif other_status != TYPES.SESSION_REVIEWING and other_status != TYPES.SESSION_WAITING_AUTHOR:
 			continue
 		if _session_story_id(session, store) != story_id:
 			continue
 		other_count += 1
 	return {
 		"ok": true, "candidate": candidate, "other_count": other_count,
+		"from_waitlist": str(candidate.get("status", "")) == TYPES.SESSION_WAITLISTED,
+		"preserved_report": (candidate.get("report", {}) as Dictionary).duplicate(true),
 		"consequences": MARKET.accept_consequences(candidate, other_count)
 	}
 
@@ -926,6 +1058,8 @@ static func _accepted_session_for_language(store: NetStore, author: String, cand
 			continue
 		if str(session.get("application_id", "")) == own_id:
 			continue
+		if str(session.get("contract_status", "")) == "TERMINATED_QUALITY_BREACH":
+			continue
 		if str(session.get("target_language", "")) != language:
 			continue
 		if _session_story_id(session, store) != story_id:
@@ -938,12 +1072,19 @@ static func _session_story_id(session: Dictionary, store: NetStore) -> String:
 	var application := _hiring_application(store, str(session.get("application_id", "")))
 	if not application.is_empty():
 		return str(application.get("story_id", ""))
-	var post := _hiring_post(store, str(session.get("job_id", "")))
-	return str(post.get("story_id", ""))
+	var job_id := str(session.get("job_id", ""))
+	var post := _hiring_post(store, job_id)
+	if not post.is_empty():
+		return str(post.get("story_id", ""))
+	for hub in store.translator.get("author_translation_hubs", {}).values():
+		for job in (hub as Dictionary).get("jobs", []):
+			if str((job as Dictionary).get("id", "")) == job_id:
+				return str((job as Dictionary).get("story_id", ""))
+	return ""
 
 
 static func _pay_accepted_application(store: NetStore, wallet: WalletState, state: Dictionary, session: Dictionary, _candidate: Dictionary) -> void:
-	if session.is_empty() or wallet == null or bool(session.get("demo", false)):
+	if session.is_empty() or wallet == null:
 		return
 	var application_id := str(session.get("application_id", ""))
 	var session_id := str(session.get("id", ""))
@@ -1008,7 +1149,7 @@ static func _waitlist_other_applicants(store: NetStore, _author: String, state: 
 		var application_id := str(session.get("application_id", ""))
 		if application_id == accepted_id:
 			continue
-		if str(session.get("status", "")) not in [TYPES.SESSION_REVIEWING, TYPES.SESSION_WAITING_AUTHOR]:
+		if str(session.get("status", "")) != TYPES.SESSION_WAITING_AUTHOR:
 			continue
 		if str(session.get("target_language", "")) != language:
 			continue
@@ -1019,6 +1160,7 @@ static func _waitlist_other_applicants(store: NetStore, _author: String, state: 
 		session["waitlist_until"] = until
 		session["waitlist_reason"] = "Ngôn ngữ %s của tác phẩm đã có dịch giả được chấp nhận." % MARKET.language_short(language)
 		session["waitlist_deposit_ink"] = TYPES.CANDIDATE_STAKE_INK
+		session["preserved_report"] = (session.get("report", {}) as Dictionary).duplicate(true)
 		moved += 1
 		var application := _hiring_application(store, application_id)
 		if not application.is_empty():
@@ -1171,3 +1313,252 @@ static func _count_words(text: String) -> int:
 		if not part.strip_edges().is_empty():
 			count += 1
 	return count
+## Hồ sơ chỉ được quyết định khi đã chốt phiên đánh giá, hoặc còn hạn 30 ngày
+# trong hàng chờ. Hồ sơ quá hạn luôn bị loại để không chọn nhầm người đã được
+# hoàn cọc.
+static func _decidable(candidate: Dictionary) -> bool:
+	var status := str(candidate.get("status", ""))
+	if status == TYPES.SESSION_WAITING_AUTHOR:
+		return true
+	if status != TYPES.SESSION_WAITLISTED:
+		return false
+	var until := int(candidate.get("waitlist_until", 0))
+	return until <= 0 or int(Time.get_unix_time_from_system()) < until
+
+
+static func waitlist_expired(session: Dictionary) -> bool:
+	if str(session.get("status", "")) != TYPES.SESSION_WAITLISTED:
+		return false
+	var until := int(session.get("waitlist_until", 0))
+	return until > 0 and int(Time.get_unix_time_from_system()) >= until
+
+
+## Chặn tự chọn chính mình: so bút danh và mã tài khoản ứng viên với tác giả.
+static func _candidate_is_self(store: NetStore, author: String, candidate: Dictionary) -> bool:
+	var author_name := str(author).strip_edges()
+	var pen := str(candidate.get("pen_name", "")).strip_edges()
+	if not pen.is_empty() and not author_name.is_empty() and pen == author_name:
+		return true
+	var applicant_id := str(candidate.get("applicant_account_id", candidate.get("translator_id", ""))).strip_edges()
+	if store == null:
+		return false
+	if applicant_id.is_empty():
+		applicant_id = str(store.author_account_id(pen))
+	if applicant_id.is_empty():
+		return false
+	var author_id := str(store.author_account_id(author_name))
+	return not author_id.is_empty() and applicant_id == author_id
+
+
+static func _accepted_pair_session(state: Dictionary, store: NetStore, story_id: String, language: String, except_application_id: String) -> Dictionary:
+	for session in state.get("sessions", {}).values():
+		if str(session.get("status", "")) != TYPES.SESSION_ACCEPTED:
+			continue
+		if str(session.get("application_id", "")) == except_application_id:
+			continue
+		if str(session.get("contract_status", "")) == "TERMINATED_QUALITY_BREACH":
+			continue
+		if str(session.get("target_language", "")) != language:
+			continue
+		if _session_story_id(session, store) != story_id:
+			continue
+		return session
+	return {}
+
+
+## Xem trước khi chọn từ hàng chờ: không thay đổi dữ liệu. Trả về báo cáo đánh
+# giá đã lưu để giao diện hiển thị lại nguyên vẹn.
+static func waitlist_selection_preview(store: NetStore, author: String, application_id: String, wallet: WalletState = null) -> Dictionary:
+	var candidate: Dictionary = {}
+	for item in author_candidates(store, author):
+		if str(item.get("id", "")) == application_id:
+			candidate = item
+			break
+	if candidate.is_empty():
+		return {"ok": false, "code": "not_found", "message": "Không tìm thấy hồ sơ ứng viên."}
+	if not _decidable(candidate):
+		if str(candidate.get("status", "")) in [TYPES.SESSION_WAITLISTED, TYPES.SESSION_EXPIRED]:
+			return {"ok": false, "code": "expired", "message": "Hồ sơ đã hết hạn 30 ngày và rời hàng chờ; 200 INK cọc đã được hoàn về số dư khả dụng."}
+		return {"ok": false, "code": "not_ready", "message": "Hồ sơ chưa chốt phiên đánh giá nên chưa thể chọn."}
+	if _candidate_is_self(store, author, candidate):
+		return {"ok": false, "code": "self_translation", "message": "Không thể chọn chính bạn làm dịch giả cho tác phẩm của mình."}
+	if not _accepted_session_for_language(store, author, candidate).is_empty():
+		return {"ok": false, "code": "language_taken", "message": "Ngôn ngữ %s của tác phẩm đã có dịch giả được chấp nhận. Mỗi ngôn ngữ chỉ nhận 1 dịch giả." % TYPES.language_name(str(candidate.get("target_language", "")))}
+	var application := _hiring_application(store, application_id)
+	if not application.is_empty() and not bool(application.get("demo", false)):
+		if not bool(application.get("cert_verified", true)):
+			return {"ok": false, "code": "cert_missing", "message": "Chứng chỉ Dịch giả ACTIVE của ứng viên không còn khớp cặp ngôn ngữ. Hãy mở tin tuyển mới."}
+	var deposit_held := true
+	if wallet != null:
+		deposit_held = bool(candidate.get("demo", false)) or wallet.translator_application_stakes.has(application_id)
+	if not deposit_held:
+		return {"ok": false, "code": "deposit_missing", "message": "Không tìm thấy 200 INK cọc của ứng viên trong ESCROW. Không thể chốt chọn."}
+	var report: Dictionary = (candidate.get("report", {}) as Dictionary).duplicate(true)
+	report.erase("outcomes")
+	var from_waitlist := str(candidate.get("status", "")) == TYPES.SESSION_WAITLISTED
+	return {
+		"ok": true, "code": "ready",
+		"message": "Có thể chọn dịch giả từ hàng chờ." if from_waitlist else "Có thể chấp nhận hồ sơ đã chốt đánh giá.",
+		"candidate": candidate,
+		"from_waitlist": from_waitlist,
+		"preserved_report": report,
+		"deposit_ink": TYPES.CANDIDATE_STAKE_INK,
+		"deposit_state": "held",
+		"language": str(candidate.get("target_language", "")),
+		"language_name": TYPES.language_name(str(candidate.get("target_language", ""))),
+		"story_id": str(candidate.get("story_id", ""))
+	}
+
+
+## Chọn đúng 1 dịch giả từ hàng chờ cho tác phẩm + ngôn ngữ. Cọc 200 INK đã nằm
+# trong ESCROW từ lúc nộp bài nên chỉ chốt trừ một lần; không trừ thêm ví tác
+# giả và không in thêm INK.
+static func select_waitlisted(store: NetStore, author: String, application_id: String, wallet: WalletState = null, note: String = "") -> Dictionary:
+	var preview := waitlist_selection_preview(store, author, application_id, wallet)
+	if not bool(preview.get("ok", false)):
+		return preview
+	if not bool(preview.get("from_waitlist", false)):
+		return {"ok": false, "code": "not_waitlisted", "message": "Hồ sơ này không nằm trong hàng chờ; hãy dùng nút chấp nhận thường."}
+	var decision_note := note.strip_edges()
+	if decision_note.is_empty():
+		decision_note = "Chọn từ hàng chờ 30 ngày sau khi giữ nguyên kết quả đánh giá."
+	var result := author_decision(store, author, application_id, true, decision_note, wallet)
+	if bool(result.get("ok", false)):
+		result["from_waitlist"] = true
+		result["preserved_report"] = preview.get("preserved_report", {})
+		result["deposit_ink"] = TYPES.CANDIDATE_STAKE_INK
+	return result
+
+
+## Tin tuyển đang mở (mới nhất) cho đúng cặp tác phẩm + ngôn ngữ.
+static func open_job_for(store: NetStore, author: String, story_id: String, language: String) -> Dictionary:
+	var hub := AUTHOR_STATE.ensure(store, author)
+	var best: Dictionary = {}
+	var best_epoch := -1
+	for job in hub.get("jobs", []):
+		if str(job.get("status", "")) != AUTHOR_TYPES.JOB_OPEN:
+			continue
+		if str(job.get("story_id", "")) != story_id or str(job.get("target_language", "")) != language:
+			continue
+		var epoch := int(job.get("created_at_epoch", 0))
+		if best.is_empty() or epoch > best_epoch:
+			best = job
+			best_epoch = epoch
+	return best
+
+
+## Tin tuyển đã từng nhận hồ sơ nào chưa. Tin vừa đăng mà chưa ai nộp là
+# trạng thái "đang tuyển", không phải hàng chờ đã hết.
+static func _job_has_any_application(store: NetStore, job_id: String) -> bool:
+	if job_id.is_empty():
+		return true
+	for application in store.translator.get("hiring_applications", []):
+		if str(application.get("post_id", application.get("job_id", ""))) == job_id:
+			return true
+	var state: Dictionary = store.translator.get("recruitment_flow", {})
+	for session in state.get("sessions", {}).values():
+		if str(session.get("job_id", "")) == job_id:
+			return true
+	return false
+
+
+## Trạng thái hàng chờ của đúng tác phẩm + ngôn ngữ. Không còn ứng viên nào để
+# chọn (kể cả hồ sơ đang chấm), chưa có dịch giả được nhận và không còn tin
+# tuyển mới nào đang chờ hồ sơ thì bắt buộc đăng tin tuyển mới.
+static func waitlist_summary(store: NetStore, author: String, story_id: String, language: String) -> Dictionary:
+	var available: Array = []
+	var reviewing := 0
+	var expired := 0
+	var accepted: Dictionary = {}
+	for item in author_candidates(store, author):
+		if str(item.get("story_id", "")) != story_id:
+			continue
+		if str(item.get("target_language", "")) != language:
+			continue
+		var status := str(item.get("status", ""))
+		if status == TYPES.SESSION_ACCEPTED:
+			accepted = item
+		elif status == TYPES.SESSION_WAITLISTED:
+			if _decidable(item):
+				available.append(item)
+			else:
+				expired += 1
+		elif status == TYPES.SESSION_WAITING_AUTHOR:
+			available.append(item)
+		elif status == TYPES.SESSION_REVIEWING:
+			reviewing += 1
+	var has_accepted := not accepted.is_empty()
+	var open_job := open_job_for(store, author, story_id, language)
+	var open_job_id := str(open_job.get("id", ""))
+	var recruiting := not has_accepted and available.is_empty() and reviewing == 0 and not open_job_id.is_empty() and not _job_has_any_application(store, open_job_id)
+	var requires_new := not has_accepted and available.is_empty() and reviewing == 0 and not recruiting
+	var message := ""
+	if has_accepted:
+		message = "Ngôn ngữ %s đã có dịch giả." % TYPES.language_name(language)
+	elif recruiting:
+		message = "Tin tuyển %s đang mở — chờ ứng viên nộp bài test." % TYPES.language_name(language)
+	elif requires_new:
+		message = "Hàng chờ đã hết — Vui lòng đăng tin tuyển dịch giả mới."
+	return {
+		"story_id": story_id, "language": language, "language_name": TYPES.language_name(language),
+		"candidates": available, "waitlist_count": available.size(),
+		"reviewing_count": reviewing, "expired_count": expired,
+		"accepted": accepted, "has_accepted": has_accepted, "recruiting": recruiting,
+		"open_job_id": open_job_id, "requires_new_job": requires_new, "message": message
+	}
+
+
+## Các cặp đã đăng tin tuyển mới nhưng chưa nhận hồ sơ nào: đang tuyển, không
+# được đòi đăng thêm tin trùng.
+static func recruiting_pairs(store: NetStore, author: String) -> Array:
+	var seen := {}
+	var pairs: Array = []
+	var hub := AUTHOR_STATE.ensure(store, author)
+	for job in hub.get("jobs", []):
+		var story_id := str(job.get("story_id", ""))
+		var job_language := str(job.get("target_language", ""))
+		if story_id.is_empty() or job_language.is_empty():
+			continue
+		var key := "%s|%s" % [story_id, job_language]
+		if seen.has(key):
+			continue
+		seen[key] = true
+		var summary := waitlist_summary(store, author, story_id, job_language)
+		if bool(summary.get("recruiting", false)):
+			summary["story_title"] = str(job.get("story_title", ""))
+			pairs.append(summary)
+	return pairs
+
+
+## Mọi cặp tác phẩm + ngôn ngữ của tác giả đang thực sự cần tin tuyển mới.
+static func queue_gaps(store: NetStore, author: String) -> Array:
+	var seen := {}
+	var pairs: Array = []
+	var hub := AUTHOR_STATE.ensure(store, author)
+	for job in hub.get("jobs", []):
+		var job_story := str(job.get("story_id", ""))
+		var job_language := str(job.get("target_language", ""))
+		if job_story.is_empty() or job_language.is_empty():
+			continue
+		var job_key := "%s|%s" % [job_story, job_language]
+		if seen.has(job_key):
+			continue
+		seen[job_key] = true
+		var summary := waitlist_summary(store, author, job_story, job_language)
+		if bool(summary.get("requires_new_job", false)):
+			summary["story_title"] = str(job.get("story_title", ""))
+			pairs.append(summary)
+	for item in author_candidates(store, author):
+		var story_id := str(item.get("story_id", ""))
+		var language := str(item.get("target_language", ""))
+		if story_id.is_empty() or language.is_empty():
+			continue
+		var key := "%s|%s" % [story_id, language]
+		if seen.has(key):
+			continue
+		seen[key] = true
+		var summary2 := waitlist_summary(store, author, story_id, language)
+		if bool(summary2.get("requires_new_job", false)):
+			summary2["story_title"] = str(item.get("story_title", ""))
+			pairs.append(summary2)
+	return pairs

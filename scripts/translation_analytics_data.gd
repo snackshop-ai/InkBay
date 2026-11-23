@@ -2,9 +2,11 @@ class_name TranslationAnalyticsData
 extends RefCounted
 
 static func sample_translations(store: NetStore, author: String) -> Array:
+	if not store.is_seeded_author(author):
+		return []
 	var stories: Array = store.stories_by_author(author)
 	if stories.is_empty():
-		stories = store.stories
+		return []
 	var first: Dictionary = stories[0] if not stories.is_empty() else {}
 	var second: Dictionary = stories[1] if stories.size() > 1 else first
 	var third: Dictionary = stories[2] if stories.size() > 2 else first

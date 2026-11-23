@@ -64,6 +64,9 @@ var current_user_id := "reader_demo"
 
 
 func _ready() -> void:
+	# Danh tính Studio phải khớp tài khoản đang đăng nhập trước khi mọi module
+	# đọc dữ liệu tác giả, nếu không trang Sáng tác sẽ hiển thị dữ liệu Hạ Vũ.
+	store.set_account_identity(current_user_id)
 	wallet_state.initialize(store)
 	wallet_vault.initialize(wallet_state, store)
 	wallet_state.wallet_vault = wallet_vault
@@ -83,7 +86,8 @@ func _ready() -> void:
 	moderator_cert.initialize(current_user_id)
 	report_center.set_moderator_cert(moderator_cert)
 	author_publish = AuthorPublishState.new(wallet_state, store, report_center)
-	author_publish.ensure_demo()
+	if store.is_seeded_author(store.current_author_name()):
+		author_publish.ensure_demo()
 	author_publish.process_refunds()
 	comic_state = ComicState.new()
 	comic_state.initialize(store, wallet_state, author_publish)
@@ -467,11 +471,11 @@ func _sync_language_assessment_role() -> void:
 func role_effect_text(role: String) -> String:
 	match role:
 		"author":
-			return "mở Sáng tác & Creator Studio, khoá kiểm duyệt và dịch thuật"
+			return "Sáng tác luôn mở; huy hiệu mở quyền dịch truyện người khác khi có Chứng chỉ Dịch giả ACTIVE, khoá kiểm duyệt và thẩm định chéo"
 		"translator":
-			return "mở Trung tâm Dịch giả, khoá Sáng tác và kiểm duyệt"
+			return "mở Trung tâm Dịch giả; Sáng tác vẫn mở để đăng tác phẩm đầu tiên; khoá kiểm duyệt và thẩm định chéo"
 		_:
-			return "mở kiểm duyệt & thẩm định ngôn ngữ, khoá Sáng tác và dịch thuật"
+			return "Sáng tác vẫn mở để đăng tác phẩm đầu tiên; mở kiểm duyệt & thẩm định ngôn ngữ; Trung tâm Dịch giả cần Chứng chỉ ACTIVE"
 
 
 func apply_account_role(role: String) -> Dictionary:
@@ -559,8 +563,10 @@ func set_current_user_context(user_id: String) -> bool:
 	for account in DEMO_ACCOUNTS:
 		if str(account[1]) == user_id:
 			current_user_id = user_id
+			store.set_account_identity(user_id)
 			report_center.set_current_user(user_id)
 			moderator_rank.set_user(user_id)
+			_sync_role_state()
 			_sync_wallet_vault_role()
 			_sync_language_assessment_role()
 			language_assessment.set_current_user(user_id)
@@ -633,7 +639,8 @@ func show_library() -> void:
 
 
 func show_studio() -> void:
-	author_publish.ensure_demo()
+	if store.is_seeded_author(store.current_author_name()):
+		author_publish.ensure_demo()
 	author_publish.process_refunds()
 	var view := MStudioView.new()
 	view.build(self)
@@ -1187,7 +1194,7 @@ func _debug_recruitment_reset() -> void:
 			continue
 		application["status"] = "Chờ tác giả xem hồ sơ"
 		application["stake_locked"] = true
-		for key in ["decision_note", "waitlist_until", "waitlist_reason", "expired_at", "refund_ink", "deposit_refunded"]:
+		for key in ["decision_note", "waitlist_until", "waitlist_reason", "expired_at", "refund_ink", "deposit_refunded", "preserved_report", "selected_from_waitlist", "waitlist_selected_at"]:
 			application.erase(key)
 		kept.append(application)
 	store.translator["hiring_applications"] = kept
@@ -1201,7 +1208,7 @@ func _debug_recruitment_reset() -> void:
 			continue
 		var session: Dictionary = sessions[app_id]
 		session["status"] = RecruitmentFlow.TYPES.SESSION_WAITING_AUTHOR
-		for key in ["contract_id", "contract_status", "revenue_lock_until", "waitlist_until", "waitlisted_at", "waitlist_reason", "waitlist_deposit_ink", "expired_at", "expired_refunded", "refund_ink", "decision_note", "decided_at", "payout_pending"]:
+		for key in ["contract_id", "contract_status", "revenue_lock_until", "waitlist_until", "waitlisted_at", "waitlist_reason", "waitlist_deposit_ink", "expired_at", "expired_refunded", "refund_ink", "decision_note", "decided_at", "payout_pending", "preserved_report", "selected_from_waitlist", "waitlist_selected_at", "waitlist_released", "deposit_committed"]:
 			session.erase(key)
 	flow_state["sessions"] = sessions
 	var quality_cases: Dictionary = flow_state.get("quality_cases", {})

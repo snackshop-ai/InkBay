@@ -50,6 +50,16 @@ Nền tảng đọc truyện chữ của tác giả Việt, nơi tác giả gi�
 - Hợp đồng dịch khóa doanh thu mở khóa 90 ngày (Tip dùng ngay), cấm tự stake vào bản dịch của mình; vi phạm chất lượng không hoàn tiền mở chương và gửi hồ sơ cho tác giả quyết định.
 - Kiểm thử: `tests/translator_marketplace_smoke.gd` cho hàm thuần và `debug_recruitment_smoke()` cho toàn bộ luồng cọc/duyệt/hàng chờ trên ví tạm.
 
+## Sáng tác mở cho mọi vai & chọn dịch giả từ hàng chờ
+
+- Giao diện Sáng tác không bị khóa theo vai: độc giả luôn vào được. Ai đăng một tác phẩm và ký quỹ đúng 1.000 INK trong 90 ngày cũng trở thành tác giả; huy hiệu Tác giả tự bật khi tài khoản có tác phẩm đã đăng, không cần thao tác riêng.
+- Tổng quan, Tác phẩm, Dịch thuật và Cộng đồng đọc đúng dữ liệu của tài khoản đang đăng nhập: doanh thu, tác phẩm sở hữu, job dịch, hàng chờ và feed cộng đồng đều tách theo tài khoản, không lẫn dữ liệu mẫu của tác giả khác.
+- Hàng chờ giữ nguyên kết quả đánh giá đã lưu của từng ứng viên (điểm, nhận xét sát nghĩa/xưng hô/sắc thái, bài test chữ hoặc 10 ảnh truyện tranh) khi xem lại và khi được chọn; không ghi đè, không xóa.
+- Tác giả chọn tối đa 1 dịch giả cho mỗi ngôn ngữ của bộ truyện. Cấm tự chọn chính mình làm dịch giả cho truyện của mình. Khi chọn, cọc 200 INK của ứng viên được chốt một lần (phân bổ công đánh giá theo tỷ lệ), không trừ thêm ví tác giả và không in INK mới.
+- Hết 30 ngày mà chưa được nhận: ứng viên tự rời hàng chờ và được hoàn đủ 200 INK về số dư khả dụng, ghi rõ trên Ví Pi & INK.
+- Hết hàng chờ: khóa nút chọn, hiện thông báo "Hàng chờ đã hết — Vui lòng đăng tin tuyển dịch giả mới." và bắt buộc mở form đăng tin mới (truyện chữ: đoạn test 200–500 từ; truyện tranh: đúng 10 ảnh đúng chuẩn kích thước).
+- Kiểm thử: `tests/waitlist_hiring_smoke.gd` phủ giữ điểm đánh giá, chọn từ hàng chờ, chặn trùng ngôn ngữ, chặn tự dịch, hoàn cọc 30 ngày, khóa khi hết hàng chờ và form tuyển mới.
+
 ## Trình đọc chương
 
 - Giữ nguyên tỷ giá 100 INK = 1 Pi ở mọi giá mở khóa, tip và cọc; không phát sinh INK thưởng.

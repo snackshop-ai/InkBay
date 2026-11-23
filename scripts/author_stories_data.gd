@@ -18,7 +18,6 @@ const COVER_PRESETS := [
 	{"id": "ember", "label": "Tàn lửa", "top": "#bc7859", "bottom": "#422327", "glyph": "火"},
 	{"id": "paper", "label": "Giấy cũ", "top": "#b99c68", "bottom": "#51402d", "glyph": "書"}
 ]
-const STORY_UNLOCKS := {"s1": 1860, "s2": 1240, "s5": 970, "s6": 680}
 
 static func language_name(code: String) -> String:
 	for item in LANGUAGES:
@@ -32,8 +31,12 @@ static func cover_preset(preset_id: String) -> Dictionary:
 			return item
 	return COVER_PRESETS[0]
 
-static func story_unlock_count(story: Dictionary) -> int:
+static func story_read_count(store: NetStore, story: Dictionary) -> int:
 	var story_id := str(story.get("id", ""))
-	if STORY_UNLOCKS.has(story_id):
-		return int(STORY_UNLOCKS[story_id])
-	return maxi(0, roundi(float(story.get("reads", 0)) / 18.0))
+	if store != null:
+		var rows: Variant = store.read_stats_data
+		if typeof(rows) == TYPE_DICTIONARY and (rows as Dictionary).has(story_id):
+			var row: Variant = (rows as Dictionary)[story_id]
+			if typeof(row) == TYPE_DICTIONARY:
+				return maxi(0, int((row as Dictionary).get("total_reads", 0)))
+	return maxi(0, int(story.get("reads", 0)))

@@ -12,9 +12,13 @@ const SAMPLE_TRANSLATIONS := [
 ]
 
 static func seed(store: NetStore, author: String) -> Dictionary:
+	# Dữ liệu tuyển dịch mẫu chỉ thuộc các tài khoản demo. Tác giả thật bắt đầu
+	# với 0 tin tuyển, 0 ứng viên và 0 bản dịch.
+	if not store.is_seeded_author(author):
+		return {"jobs": [], "applications": [], "translations": [], "seeded": true}
 	var owned: Array = store.stories_by_author(author)
 	if owned.is_empty():
-		owned = store.stories.duplicate()
+		return {"jobs": [], "applications": [], "translations": [], "seeded": true}
 	var first: Dictionary = owned[0] if not owned.is_empty() else {}
 	var second: Dictionary = owned[1] if owned.size() > 1 else first
 	var first_id := str(first.get("id", "s1"))

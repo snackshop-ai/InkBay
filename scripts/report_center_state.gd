@@ -109,14 +109,14 @@ func completed_votes() -> int:
 
 
 func has_author_badge() -> bool:
-	if store != null and store.has_method("account_role"):
-		return str(store.account_role()) == "author"
+	if store != null and store.has_method("has_author_badge_flag"):
+		return bool(store.has_author_badge_flag())
 	return bool(profile().get("author", false))
 
 
 func has_translator_badge() -> bool:
-	if store != null and store.has_method("account_role"):
-		return str(store.account_role()) == "translator"
+	if store != null and store.has_method("has_translator_badge_flag"):
+		return bool(store.has_translator_badge_flag())
 	return bool(profile().get("translator", false))
 
 

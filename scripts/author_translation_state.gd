@@ -11,6 +11,10 @@ static func ensure(store: NetStore, author: String) -> Dictionary:
 		hubs[author] = hub
 		store.translator["author_translation_hubs"] = hubs
 	var active_hub: Dictionary = hubs[author]
+	# Dọn dữ liệu tuyển dịch từng bị tạo nhầm từ tác phẩm của tài khoản khác.
+	_prune_foreign_data(store, author, active_hub)
+	_restore_author_jobs(store, author, active_hub)
+	_close_duplicate_open_jobs(store, author, active_hub)
 	if not bool(active_hub.get("hiring_posts_synced", false)):
 		_sync_jobs_to_translator(store, active_hub)
 		active_hub["hiring_posts_synced"] = true
@@ -18,6 +22,132 @@ static func ensure(store: NetStore, author: String) -> Dictionary:
 		store.translator["author_translation_hubs"] = hubs
 		store._save()
 	return active_hub
+
+
+## Tin tuyển của chính tác giả vẫn nằm trong hiring_posts sau khi hub bị dọn.
+# Dựng lại job trong hub để tab Dịch thuật và trạng thái hết hàng chờ luôn
+# phản ánh đúng các cặp tác phẩm + ngôn ngữ đang mở.
+static func _restore_author_jobs(store: NetStore, author: String, hub: Dictionary) -> void:
+	var jobs: Array = hub.get("jobs", [])
+	var known := {}
+	for job in jobs:
+		known[str(job.get("id", ""))] = true
+	var owned := _owned_story_ids(store, author)
+	var restored := false
+	for post in store.translator.get("hiring_posts", []):
+		var post_id := str(post.get("id", ""))
+		if post_id.is_empty() or known.has(post_id):
+			continue
+		var mine := str(post.get("author", "")) == author or str(post.get("author_id", "")) == store.author_account_id(author)
+		var story_id := str(post.get("story_id", ""))
+		if not mine or not owned.has(story_id):
+			continue
+		jobs.append({
+			"id": post_id,
+			"author": author,
+			"story_id": story_id,
+			"story_title": str(post.get("story_title", "")),
+			"genre": str(post.get("genre", "")),
+			"chapter_count": store.chapters_of(story_id).size(),
+			"chapter_start": 1,
+			"chapter_end": 0,
+			"source_language": str(post.get("source_language", "vi")),
+			"target_language": str(post.get("target_language", post.get("code", "en"))),
+			"sample_source": str(post.get("sample_source", "")),
+			"criteria": ["Sát nghĩa & mạch truyện", "Văn phong tự nhiên", "Chuẩn thuật ngữ / xưng hô"],
+			"author_pct": int(post.get("author_pct", 60)),
+			"translator_pct": int(post.get("translator_pct", 30)),
+			"platform_pct": int(post.get("platform_pct", 10)),
+			"allow_negotiation": false,
+			"unlock_price_leaf": float(post.get("unlock_price_leaf", 10)),
+			"weekly_pace": str(post.get("pace", "")),
+			"deadline": "—",
+			"blind_review": true,
+			"status": TYPES.JOB_OPEN if str(post.get("status", "")) == "Đang mở" else TYPES.JOB_CLOSED,
+			"created_at": str(post.get("created", "")),
+			"applicant_count": int(post.get("applicants", 0))
+		})
+		known[post_id] = true
+		restored = true
+	if restored:
+		hub["jobs"] = jobs
+		_save_hub(store, author, hub)
+
+
+## Chỉ giữ đúng một tin mở cho mỗi cặp tác phẩm + ngôn ngữ. Tin mới nhất
+# thắng; tin cũ bị đóng và biến khỏi chợ dịch giả.
+static func _close_duplicate_open_jobs(store: NetStore, author: String, hub: Dictionary) -> void:
+	var jobs: Array = hub.get("jobs", [])
+	var keep := {}
+	var best_epoch := {}
+	var close_ids: Array = []
+	for job in jobs:
+		if str(job.get("status", "")) != TYPES.JOB_OPEN:
+			continue
+		var key := "%s|%s" % [str(job.get("story_id", "")), str(job.get("target_language", ""))]
+		var epoch := int(job.get("created_at_epoch", 0))
+		if not keep.has(key):
+			keep[key] = job
+			best_epoch[key] = epoch
+			continue
+		if epoch > int(best_epoch[key]):
+			close_ids.append(str((keep[key] as Dictionary).get("id", "")))
+			keep[key] = job
+			best_epoch[key] = epoch
+		else:
+			close_ids.append(str(job.get("id", "")))
+	if close_ids.is_empty():
+		return
+	for job in jobs:
+		if close_ids.has(str(job.get("id", ""))):
+			job["status"] = TYPES.JOB_CLOSED
+	var posts: Array = store.translator.get("hiring_posts", [])
+	for post in posts:
+		if close_ids.has(str(post.get("id", ""))):
+			post["status"] = "Đã đóng"
+	store.translator["hiring_posts"] = posts
+	_save_hub(store, author, hub)
+
+
+static func _owned_story_ids(store: NetStore, author: String) -> Dictionary:
+	var owned := {}
+	for story in store.stories_by_author(author):
+		owned[str(story.get("id", ""))] = true
+	return owned
+
+
+static func _prune_foreign_data(store: NetStore, author: String, hub: Dictionary) -> void:
+	var owned := _owned_story_ids(store, author)
+	var pruned_jobs := {}
+	var changed := false
+	for key in ["jobs", "applications", "translations"]:
+		var source: Array = hub.get(key, [])
+		var kept: Array = []
+		for item in source:
+			var story_id := str(item.get("story_id", ""))
+			if owned.has(story_id):
+				kept.append(item)
+			elif not story_id.is_empty():
+				if key == "jobs":
+					pruned_jobs[str(item.get("id", ""))] = true
+				changed = true
+		if kept.size() != source.size():
+			hub[key] = kept
+	if not changed:
+		return
+	var posts: Array = store.translator.get("hiring_posts", [])
+	var kept_posts: Array = []
+	for post in posts:
+		var post_id := str(post.get("id", ""))
+		var post_author := str(post.get("author", ""))
+		var post_author_id := str(post.get("author_id", ""))
+		var mine := post_author == author or post_author_id == store.author_account_id(author)
+		var foreign := pruned_jobs.has(post_id) or (mine and not owned.has(str(post.get("story_id", ""))))
+		if mine and foreign:
+			continue
+		kept_posts.append(post)
+	store.translator["hiring_posts"] = kept_posts
+	store._save()
 
 static func _save_hub(store: NetStore, author: String, hub: Dictionary) -> void:
 	var hubs: Dictionary = store.translator.get("author_translation_hubs", {})
@@ -64,6 +194,7 @@ static func _sync_jobs_to_translator(store: NetStore, hub: Dictionary) -> void:
 				post["genre"] = str(job.get("genre", "Văn học"))
 				post["author"] = str(job.get("author", ""))
 				post["author_id"] = store.author_account_id(str(job.get("author", "")))
+				post["status"] = "Đang mở" if str(job.get("status", "")) == TYPES.JOB_OPEN else "Đã đóng"
 				break
 		if exists:
 			continue
@@ -119,8 +250,31 @@ static func create_job(store: NetStore, author: String, payload: Dictionary) -> 
 		return {"ok": false, "message": "Phạm vi chương không nằm trong số chương hiện có."}
 	var hub := ensure(store, author)
 	var jobs: Array = hub.get("jobs", [])
+	for translation in hub.get("translations", []):
+		if str(translation.get("story_id", "")) != story_id:
+			continue
+		var covered := str(translation.get("code", translation.get("target_language", "")))
+		if covered == target_language:
+			return {"ok": false, "message": "Ngôn ngữ này đã có dịch giả cho tác phẩm; mỗi ngôn ngữ chỉ nhận 1 dịch giả."}
+	for contract in store.translator.get("translator_contracts", []):
+		if str(contract.get("status", "")) != "ACCEPTED_ACTIVE_CONTRACT":
+			continue
+		if str(contract.get("story_id", "")) == story_id and str(contract.get("language", "")) == target_language:
+			return {"ok": false, "message": "Ngôn ngữ này đã có dịch giả được nhận cho tác phẩm; mỗi ngôn ngữ chỉ nhận 1 dịch giả."}
 	var job_id := "authorjob_%d_%d" % [int(Time.get_unix_time_from_system()), jobs.size()]
 	var created_at_epoch := int(Time.get_unix_time_from_system())
+	# Mỗi cặp tác phẩm + ngôn ngữ chỉ có một tin tuyển mở. Tin mới thay thế
+	# tin cũ để hàng đợi không bị hỏi "đăng tin mới" lặp lại và dịch giả
+	# không thấy hai tin trùng trong chợ.
+	var superseded: Array = []
+	for old_job in jobs:
+		if str(old_job.get("story_id", "")) != story_id or str(old_job.get("target_language", "")) != target_language:
+			continue
+		if str(old_job.get("status", "")) != TYPES.JOB_OPEN:
+			continue
+		old_job["status"] = TYPES.JOB_CLOSED
+		old_job["superseded_at_epoch"] = created_at_epoch
+		superseded.append(str(old_job.get("id", "")))
 	var job := {
 		"id": job_id, "author": author, "author_id": store.author_account_id(author),
 		"story_id": story_id, "story_title": str(story.get("title", "")),
@@ -138,6 +292,9 @@ static func create_job(store: NetStore, author: String, payload: Dictionary) -> 
 	jobs.push_front(job)
 	hub["jobs"] = jobs
 	var posts: Array = store.translator.get("hiring_posts", [])
+	for post in posts:
+		if superseded.has(str(post.get("id", ""))):
+			post["status"] = "Đã đóng"
 	posts.push_front({
 		"id": job_id, "story_id": story_id, "story_title": str(story.get("title", "")),
 		"code": target_language, "name": language_name(target_language), "share": int(translator_pct),

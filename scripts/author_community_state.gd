@@ -6,6 +6,9 @@ const DATA := preload("res://scripts/author_community_data.gd")
 static var _seeded := false
 static var _posts: Array = []
 static var _glossary: Array = []
+static var _author := ""
+static var _accounts: Dictionary = {}
+static var _store: Variant = null
 static var story_filter := "all"
 static var language_filter := "all"
 static var kind_filter := "all"
@@ -20,16 +23,66 @@ static var announcement_draft := ""
 static var last_hidden_id := ""
 
 
-static func ensure_demo(stories: Array, saved_terms: Array = []) -> void:
+## Mỗi tài khoản có feed và thuật ngữ riêng. Chỉ tài khoản mẫu mới nhận bài
+## minh hoạ; tác giả thật chỉ thấy bình luận thật trên chính tác phẩm của mình.
+static func ensure_demo(store: NetStore, author: String, stories: Array, saved_terms: Array = []) -> void:
+	var selected := author.strip_edges()
+	if selected != _author:
+		_author = selected
+		_store = store
+		var saved_bucket: Variant = _accounts.get(selected, {})
+		if typeof(saved_bucket) == TYPE_DICTIONARY:
+			_posts = (saved_bucket as Dictionary).get("posts", [])
+			_glossary = (saved_bucket as Dictionary).get("glossary", [])
+			_seeded = bool((saved_bucket as Dictionary).get("seeded", false))
+		else:
+			_posts = []
+			_glossary = []
+			_seeded = false
+	elif _store == null:
+		_store = store
 	if _seeded:
+		_remember()
 		return
 	_seeded = true
-	_posts = DATA.seed_posts(stories)
-	_glossary = DATA.seed_glossary(stories)
+	if store != null and store.is_seeded_author(selected):
+		_posts = DATA.seed_posts(stories)
+		_glossary = DATA.seed_glossary(stories)
+	else:
+		_posts = _posts_from_store_comments(store, stories)
+		_glossary = []
 	for term in saved_terms:
 		var saved: Dictionary = term.duplicate(true)
 		saved["status"] = "saved"
 		_glossary.push_front(saved)
+	_remember()
+
+
+static func _remember() -> void:
+	_accounts[_author] = {"posts": _posts, "glossary": _glossary, "seeded": _seeded}
+
+
+static func _posts_from_store_comments(store: NetStore, stories: Array) -> Array:
+	var out: Array = []
+	if store == null:
+		return out
+	for story in stories:
+		var story_id := str(story.get("id", ""))
+		for chapter in store.chapters_of(story_id):
+			var chapter_id := str(chapter.get("id", ""))
+			for comment in store.comments_for(chapter_id):
+				var text := str(comment.get("text", "")).strip_edges()
+				if text.is_empty():
+					continue
+				out.append({
+					"id": "comment-%s-%d" % [chapter_id, out.size()],
+					"kind": "chapter", "name": str(comment.get("name", "Độc giả")), "role": "Độc giả",
+					"story_id": story_id, "story": str(story.get("title", "Tác phẩm")),
+					"language": "vi", "language_name": "Tiếng Việt", "original": true,
+					"chapter": int(chapter.get("index", 0)), "time": str(comment.get("at", "mới đây")),
+					"text": text, "tag": "", "likes": 0, "replies": [], "pinned": false, "hidden": false
+				})
+	return out
 
 
 static func visible_posts(tab_key: String = "") -> Array:
@@ -90,9 +143,12 @@ static func stats() -> Dictionary:
 				unanswered += 1
 		else:
 			announcement_engagement += int(post.get("likes", 0)) + (post.get("replies", []) as Array).size()
+	var followers := 0
+	if _store != null and not _author.is_empty():
+		followers = int(_store.author_profile(_author).get("new_followers", 0))
 	return {
-		"new_followers": 128,
-		"follower_change": "+12% so với tuần trước",
+		"new_followers": followers,
+		"follower_change": ("+%d so với 7 ngày" % followers) if followers > 0 else "Chưa ghi nhận biến động",
 		"discussions": discussions,
 		"unanswered": unanswered,
 		"announcement_engagement": announcement_engagement

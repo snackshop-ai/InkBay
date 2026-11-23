@@ -431,7 +431,9 @@ func confirm_accept(application_id: String) -> void:
 	var candidates: Array = state.candidates(story_id, language)
 	var sibling_count := maxi(0, candidates.size() - 1)
 	var lines: Array = ENGINE.accept_preview(name, sibling_count)
-	var sheet: Dictionary = app.open_sheet("Chấp nhận 1 dịch giả · %s" % MARKET.language_short(language), 560.0)
+	var from_waitlist := str(application.get("status", "")) == TYPES.STATUS_WAITLISTED
+	var sheet_title := "Chọn từ hàng chờ · %s" if from_waitlist else "Chấp nhận 1 dịch giả · %s"
+	var sheet: Dictionary = app.open_sheet(sheet_title % MARKET.language_short(language), 560.0)
 	var body: VBoxContainer = sheet["box"]
 	var footer: VBoxContainer = sheet["footer"]
 	body.add_child(UiKit.label("%s · %s" % [str(application.get("story_title", "")), name], 13, UiKit.INK, true))
@@ -442,7 +444,10 @@ func confirm_accept(application_id: String) -> void:
 		row.add_child(UiKit.wrap(str(line), 9, UiKit.INK_2))
 		body.add_child(row)
 	body.add_child(UI.notice("Chỉ tối đa 1 dịch giả cho mỗi ngôn ngữ của bộ truyện tranh. Khoản cọc của người không được chọn vẫn nằm nguyên trong ESCROW cho tới khi hết hạn hàng chờ.", "warn"))
-	var confirm := UiKit.button("Chấp nhận %s · khấu trừ %s INK" % [name, UiKit.token(TYPES.APPLICANT_STAKE_INK)], true, 10)
+	if from_waitlist:
+		body.add_child(UI.notice("Báo cáo đánh giá trước đó được giữ nguyên. Cọc 200 INK đã nằm trong ESCROW nên chỉ chốt trừ đúng một lần; không trừ thêm ví tác giả và không phát thêm INK.", "ok"))
+	var confirm_label := "Chọn từ hàng chờ %s · chốt 200 INK ESCROW" if from_waitlist else "Chấp nhận %s · khấu trừ %s INK"
+	var confirm := UiKit.button(confirm_label % ([name] if from_waitlist else [name, UiKit.token(TYPES.APPLICANT_STAKE_INK)]), true, 10)
 	confirm.custom_minimum_size = Vector2(0, 40)
 	confirm.pressed.connect(func() -> void: _execute_accept(application_id))
 	footer.add_child(confirm)

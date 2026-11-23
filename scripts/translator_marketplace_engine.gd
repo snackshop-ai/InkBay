@@ -202,7 +202,7 @@ static func accept_consequences(candidate: Dictionary, other_count: int) -> Dict
 		"story": str(candidate.get("story_title", "Tác phẩm")),
 		"lines": [
 			"Ngôn ngữ %s của tác phẩm chỉ nhận duy nhất 1 dịch giả; sau bước này không thể chấp nhận thêm." % language_short(language),
-			"Hồ sơ được chọn mất vĩnh viễn %s INK cọc: khoản này chi trả công hội đồng đánh giá bản ngữ, không hoàn lại." % UiKit.token(STAKE_INK),
+			"Hồ sơ được chọn chốt trừ đúng một lần %s INK cọc đã nằm trong ESCROW từ lúc nộp bài: khoản này chi trả công hội đồng đánh giá bản ngữ, không hoàn lại và không trừ thêm ví tác giả." % UiKit.token(STAKE_INK),
 			"%d hồ sơ còn lại của đúng tác phẩm và ngôn ngữ này chuyển sang hàng chờ %d ngày." % [other_count, WAITLIST_DAYS],
 			"Hết %d ngày, hồ sơ trong hàng chờ tự rời danh sách và được hoàn đủ %s INK về số dư khả dụng." % [WAITLIST_DAYS, UiKit.token(STAKE_INK)],
 			"Người được nhận gắn huy hiệu Dịch giả, khóa kiểm duyệt/thẩm định ngôn ngữ và tự stake vào chính tác phẩm; doanh thu mở khóa bản dịch khóa 90 ngày, tip dùng ngay."
