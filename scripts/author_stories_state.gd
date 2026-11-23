@@ -79,6 +79,11 @@ static func validate(payload: Dictionary, publish_now: bool, deposit_leaf: float
 			return "Phần chia nền tảng cố định ở mức 10%."
 	if publish_now and not bool(payload.get("rights_confirmed", false)):
 		return "Xác nhận quyền tác giả và quy tắc xuất bản trước khi đăng."
+	var origin := AuthorPublishTypes.normalize_origin(payload.get("origin", AuthorPublishTypes.ORIGINAL_CREATION))
+	if origin == AuthorPublishTypes.WEB2_SOURCE:
+		var source_error := AuthorPublishEngine.validate_publish_source(origin, payload.get("web2_source", {}), str(payload.get("web2_code", "")))
+		if not source_error.is_empty():
+			return source_error
 	if publish_now and require_deposit and deposit_leaf < DATA.REQUIRED_DEPOSIT_INK:
 		return "Cần đủ %s INK ký quỹ 90 ngày trước khi xuất bản." % UiKit.token(DATA.REQUIRED_DEPOSIT_INK)
 	return ""

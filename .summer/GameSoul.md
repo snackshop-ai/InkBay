@@ -40,6 +40,16 @@ Nền tảng đọc truyện chữ của tác giả Việt, nơi tác giả gi�
 - Độc giả bôi đen câu sai trong bản dịch để báo lỗi; khi dịch giả xác nhận, bản dịch cập nhật và người báo đúng nhận +1 điểm đóng góp.
 - Dữ liệu demo: bộ truyện Kẻ Săn Ký Ức, 3 dự án dịch và 4 hồ sơ ứng viên. Gọi translator_demo_reset() để đặt lại toàn bộ.
 
+## Trung tâm Dịch giả (cọc 200 INK & hàng chờ 30 ngày)
+
+- Bộ lọc khóa cứng theo Chứng chỉ Dịch giả ACTIVE: chỉ hiện đơn đúng cặp ngôn ngữ; đơn sai cặp bị gom vào thẻ khóa kèm lý do.
+- Tác giả có chứng chỉ vẫn được ứng tuyển dịch truyện của tác giả khác. Đơn thuộc chính tác phẩm của mình bị đánh dấu "Tác phẩm của bạn" và khóa nút; engine kiểm tra `job.author_id === currentUser.id` trước mọi bước nên không gửi bài và không khóa 200 INK.
+- Nộp bài: trừ đúng 200 INK từ số dư khả dụng sang ESCROW, mở phiên đánh giá mù. Chỉ ứng viên được tác giả chấp nhận mất 200 INK (chi trả hội đồng bản ngữ); tài khoản được nhận bật `hasTranslatorBadge`.
+- Mỗi tác phẩm + cặp ngôn ngữ nhận duy nhất 1 dịch giả. Ứng viên còn lại chuyển `WAITLISTED_30D`; hết 30 ngày tự rời danh sách (`EXPIRED_REMOVED`) và hoàn đủ 200 INK về số dư khả dụng, ghi rõ trên Ví Pi & INK.
+- Huy hiệu Tác giả hoặc Dịch giả khóa kiểm duyệt/thẩm định chéo: `role_allows("moderate")` chỉ true khi vai Độc giả và `reviewer_conflict_reason()` rỗng. Tác giả đã có chứng chỉ vào thẳng Trung tâm Dịch giả, giữ nguyên huy hiệu.
+- Hợp đồng dịch khóa doanh thu mở khóa 90 ngày (Tip dùng ngay), cấm tự stake vào bản dịch của mình; vi phạm chất lượng không hoàn tiền mở chương và gửi hồ sơ cho tác giả quyết định.
+- Kiểm thử: `tests/translator_marketplace_smoke.gd` cho hàm thuần và `debug_recruitment_smoke()` cho toàn bộ luồng cọc/duyệt/hàng chờ trên ví tạm.
+
 ## Trình đọc chương
 
 - Giữ nguyên tỷ giá 100 INK = 1 Pi ở mọi giá mở khóa, tip và cọc; không phát sinh INK thưởng.
@@ -49,6 +59,12 @@ Nền tảng đọc truyện chữ của tác giả Việt, nơi tác giả gi�
 - Chỉ người đọc được stake 1–90 ngày; tác giả và dịch giả phụ trách bị khóa. Hết hạn hoàn đúng 100% gốc, điểm stake chỉ mở quyền mua NFT.
 - Tố cáo cọc 20 INK, chọn cả bộ truyện hoặc một chương; tố cáo đúng hoàn cọc và nhận 20% từ cọc 1.000 INK của tác phẩm vi phạm, sai thì mất cọc. Vụ việc vào cửa sổ gom 30 ngày; đủ 5 độc giả khác nhau thì mở phễu Cấp 1 48 giờ ở Trung tâm tố cáo.
 - Bôi đen & báo lỗi câu dịch chỉ xuất hiện khi đang đọc bản dịch; bản gốc không có khối Bản dịch cộng đồng. Form báo lỗi luôn hiển thị đúng nội dung chương đang đọc.
+
+## Thống kê lượt đọc & Đọc nhiều nhất
+
+- Mỗi bộ truyện lưu tổng lượt đọc = lượt đọc bản gốc + lượt đọc các bản dịch đã xuất bản; trang truyện tách riêng hai phần kèm tỷ lệ và giữ tỷ giá 100 INK = 1 Pi.
+- Mục Đọc nhiều nhất nằm ngay dưới Top Stake ở Khám phá, xếp giảm dần theo tổng lượt đọc và hiện hạng, tên truyện, tác giả, nhãn Tự sáng tác / Nguồn Web2 cùng tổng lượt.
+- Chống trùng: cùng một người đọc lại cùng chương và cùng phiên bản trong 120 giây chỉ tính một lượt. Lượt đọc chỉ phục vụ xếp hạng, không phát sinh INK thưởng; tổng được lưu cùng hồ sơ trong netchu_save.json.
 
 ## Trung tâm tố cáo & phân xử
 

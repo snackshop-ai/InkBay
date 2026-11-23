@@ -1,12 +1,14 @@
-﻿class_name WalletState
+class_name WalletState
 extends RefCounted
 
 signal changed
 
 const SAVE_PATH := "user://leaf_wallet.json"
 const DAILY_LIMIT_PI := 10.0
+const APPLICANT_STAKE_INK := 200.0
 
 var store: Variant
+var wallet_vault: Variant = null
 var pi_balance := 0.0
 var available_leaf := 0.0
 var locked_leaf := 0.0
@@ -42,6 +44,7 @@ var appeal_deposit_locked_leaf := 0.0
 var story_escrow_locked_leaf := 0.0
 var story_escrows: Array = []
 var story_escrow_seeded := false
+var persist_enabled := true
 
 
 func initialize(p_store: Variant) -> void:
@@ -80,6 +83,55 @@ func initialize(p_store: Variant) -> void:
 	sync_pi_from_store()
 	_load()
 	_reset_daily_if_needed()
+
+
+## Bản sao chỉ dùng cho kiểm thử: không ghi đè ví thật, không đụng tới
+# user://leaf_wallet.json. Mọi khoản cọc/hoàn cọc trong bài smoke chỉ nằm ở bản sao.
+func clone_for_test() -> WalletState:
+	var copy := WalletState.new()
+	copy.store = store
+	copy.persist_enabled = false
+	copy.pi_balance = pi_balance
+	copy.available_leaf = available_leaf
+	copy.locked_leaf = locked_leaf
+	copy.review_locked_leaf = review_locked_leaf
+	copy.translator_pool_locked_leaf = translator_pool_locked_leaf
+	copy.translator_application_locked_leaf = translator_application_locked_leaf
+	copy.unlock_earnings_leaf = unlock_earnings_leaf
+	copy.reserve_pi = reserve_pi
+	copy.reserve_leaf = reserve_leaf
+	copy.daily_limit_pi = daily_limit_pi
+	copy.daily_used_pi = daily_used_pi
+	copy.daily_key = daily_key
+	copy.pending_withdraw_pi = pending_withdraw_pi
+	copy.ledger = ledger.duplicate(true)
+	copy.translator_pool_credit = translator_pool_credit
+	copy.translator_pools = translator_pools.duplicate(true)
+	copy.translator_application_stakes = translator_application_stakes.duplicate(true)
+	copy.review_bonus_pool_leaf = review_bonus_pool_leaf
+	copy.recruitment_pool_locked_leaf = recruitment_pool_locked_leaf
+	copy.recruitment_pool_stakes = recruitment_pool_stakes.duplicate(true)
+	copy.recruitment_review_stakes = recruitment_review_stakes.duplicate(true)
+	copy.story_staked_leaf = story_staked_leaf
+	copy.story_staking_positions = story_staking_positions.duplicate(true)
+	copy.story_staking_history = story_staking_history.duplicate(true)
+	copy.story_staking_time = story_staking_time
+	copy.story_staking_seeded = story_staking_seeded
+	copy.tip_payout_leaf = tip_payout_leaf
+	copy.content_tips = content_tips.duplicate(true)
+	copy.recipient_tip_balances = recipient_tip_balances.duplicate(true)
+	copy.report_deposit_locked_leaf = report_deposit_locked_leaf
+	copy.moderation_stake_locked_leaf = moderation_stake_locked_leaf
+	copy.appeal_deposit_locked_leaf = appeal_deposit_locked_leaf
+	copy.story_escrow_locked_leaf = story_escrow_locked_leaf
+	copy.story_escrows = story_escrows.duplicate(true)
+	copy.story_escrow_seeded = story_escrow_seeded
+	return copy
+
+
+## Tổng INK đang nằm trong ví (khả dụng + khóa), dùng cho kiểm tra bảo toàn.
+func ink_on_hand() -> float:
+	return snappedf(available_leaf + locked_leaf + reserve_leaf, 0.01)
 
 
 func sync_pi_from_store() -> void:
@@ -227,20 +279,20 @@ func stake_translator_application(application_id: String, story_title: String) -
 		return {"ok": false, "message": "Không tìm thấy mã hồ sơ ứng tuyển."}
 	if translator_application_stakes.has(application_id):
 		return {"ok": true, "message": "Cọc ứng tuyển đã được ghi nhận."}
-	if available_leaf < 100.0:
-		return {"ok": false, "message": "Hồ sơ chưa gửi. Cần tối thiểu 100 INK khả dụng để cọc sau khi gửi đơn."}
-	available_leaf = snappedf(available_leaf - 100.0, 0.01)
-	locked_leaf = snappedf(locked_leaf + 100.0, 0.01)
-	translator_application_locked_leaf = snappedf(translator_application_locked_leaf + 100.0, 0.01)
-	translator_application_stakes[application_id] = 100.0
-	var entry := _entry(WalletTypes.TYPE_TRANSLATOR_POOL, "Cọc ứng tuyển dịch giả · %s" % story_title, -100.0, "INK", "Chờ tác giả xem hồ sơ", "Cọc 100 INK phát sinh sau khi gửi yêu cầu ứng tuyển và đang được khóa đến khi hồ sơ được xử lý.")
+	if available_leaf < APPLICANT_STAKE_INK:
+		return {"ok": false, "message": "Hồ sơ chưa gửi. Cần tối thiểu %s INK khả dụng để cọc sau khi gửi đơn." % UiKit.token(APPLICANT_STAKE_INK)}
+	available_leaf = snappedf(available_leaf - APPLICANT_STAKE_INK, 0.01)
+	locked_leaf = snappedf(locked_leaf + APPLICANT_STAKE_INK, 0.01)
+	translator_application_locked_leaf = snappedf(translator_application_locked_leaf + APPLICANT_STAKE_INK, 0.01)
+	translator_application_stakes[application_id] = APPLICANT_STAKE_INK
+	var entry := _entry(WalletTypes.TYPE_TRANSLATOR_POOL, "Cọc ứng tuyển dịch giả · %s" % story_title, -APPLICANT_STAKE_INK, "INK", "Cọc ứng tuyển · chờ tác giả", "%s INK được giữ trong cọc ứng tuyển (ESCROW) cho đến khi tác giả quyết định. Chỉ hồ sơ được chấp nhận mới dùng khoản này để trả công đánh giá." % UiKit.token(APPLICANT_STAKE_INK))
 	entry["application_id"] = application_id
 	_append(entry)
 	_save()
-	return {"ok": true, "message": "Đã khóa cọc 100 INK cho hồ sơ ứng tuyển.", "entry": entry}
+	return {"ok": true, "message": "Đã khóa cọc %s INK cho hồ sơ ứng tuyển." % UiKit.token(APPLICANT_STAKE_INK), "entry": entry}
 
 
-func refund_translator_application(application_id: String) -> bool:
+func refund_translator_application(application_id: String, reason: String = "withdraw") -> bool:
 	if not translator_application_stakes.has(application_id):
 		return false
 	var amount := float(translator_application_stakes[application_id])
@@ -248,12 +300,22 @@ func refund_translator_application(application_id: String) -> bool:
 	locked_leaf = maxf(0.0, locked_leaf - amount)
 	translator_application_locked_leaf = maxf(0.0, translator_application_locked_leaf - amount)
 	available_leaf = snappedf(available_leaf + amount, 0.01)
+	var status_text := "Đã rút đơn · cọc đã hoàn"
+	var title_text := "Hoàn cọc ứng tuyển dịch giả"
+	var detail_text := "Hồ sơ đã được rút trước khi tác giả phản hồi; %s INK trở lại số dư khả dụng." % UiKit.token(amount)
+	if reason == "reject":
+		status_text = "Tác giả từ chối · đã hoàn cọc"
+		detail_text = "Hồ sơ không được chọn; %s INK cọc được hoàn đủ về số dư khả dụng." % UiKit.token(amount)
+	elif reason == "waitlist":
+		status_text = "Hết 30 ngày hàng chờ · đã hoàn cọc"
+		title_text = "Hoàn cọc hàng chờ 30 ngày"
+		detail_text = "Không được gọi thay thế trong 30 ngày; %s INK cọc được hoàn đủ về số dư khả dụng." % UiKit.token(amount)
 	for entry in ledger:
 		if str(entry.get("application_id", "")) == application_id:
-			entry["status"] = "Đã rút đơn · cọc đã hoàn"
-			entry["detail"] = "Người dùng đã rút hồ sơ đang chờ; cọc được trả lại đầy đủ."
+			entry["status"] = status_text
+			entry["detail"] = detail_text
 			break
-	_append(_entry(WalletTypes.TYPE_TRANSLATOR_POOL, "Hoàn cọc ứng tuyển dịch giả", amount, "INK", "Đã hoàn", "Hồ sơ đã được rút trước khi tác giả phản hồi; 100 INK trở lại số dư khả dụng."))
+	_append(_entry(WalletTypes.TYPE_TRANSLATOR_POOL, title_text, amount, "INK", "Đã hoàn", detail_text))
 	_save()
 	return true
 
@@ -268,21 +330,46 @@ func forfeit_translator_application(application_id: String) -> bool:
 	for entry in ledger:
 		if str(entry.get("application_id", "")) != application_id:
 			continue
-		entry["status"] = "Từ chối · cọc không hoàn"
-		entry["detail"] = "Hồ sơ bị từ chối theo quy chế ứng tuyển; %s INK đã khóa được quyết toán và không cộng lại vào số dư khả dụng." % UiKit.token(amount)
+		entry["status"] = "Được chấp nhận · cọc đã dùng"
+		entry["detail"] = "Hồ sơ được tác giả chấp nhận; %s INK cọc được dùng trả công đánh giá cho hội đồng bản ngữ và không hoàn lại." % UiKit.token(amount)
 		break
 	var settlement := _entry(
 		WalletTypes.TYPE_TRANSLATOR_POOL,
-		"Quyết toán cọc ứng tuyển · không hoàn",
+		"Khấu trừ cọc ứng tuyển · đã chấp nhận",
 		0.0,
 		"INK",
 		"Đã chốt",
-		"%s INK cọc hồ sơ %s đã được quyết toán; số dư khả dụng không thay đổi vì khoản cọc đã trừ khi nộp đơn." % [UiKit.token(amount), application_id]
+		"%s INK cọc hồ sơ %s đã khấu trừ hoàn tất để trả công đánh giá; số dư khả dụng không thay đổi vì khoản cọc đã trừ khi nộp đơn." % [UiKit.token(amount), application_id]
 	)
 	settlement["application_id"] = application_id
 	_append(settlement)
 	_save()
 	return true
+
+
+## Rút đúng một phần quỹ 200 INK đã khóa để trả thưởng đánh giá.
+# Không bao giờ trả quá số còn lại; phần trả về là số INK thực sự được tài trợ.
+func consume_recruitment_pool(session_id: String, requested_leaf: float) -> float:
+	if not recruitment_pool_stakes.has(session_id):
+		return 0.0
+	var available_in_pool := maxf(0.0, float(recruitment_pool_stakes[session_id]))
+	var funded := snappedf(minf(maxf(0.0, requested_leaf), available_in_pool), 0.0001)
+	if funded <= 0.0:
+		return 0.0
+	var remaining := snappedf(available_in_pool - funded, 0.0001)
+	if remaining <= 0.00001:
+		recruitment_pool_stakes.erase(session_id)
+	else:
+		recruitment_pool_stakes[session_id] = remaining
+	recruitment_pool_locked_leaf = maxf(0.0, snappedf(recruitment_pool_locked_leaf - funded, 0.0001))
+	locked_leaf = maxf(0.0, snappedf(locked_leaf - funded, 0.01))
+	_save()
+	changed.emit()
+	return funded
+
+
+func recruitment_pool_remaining(session_id: String) -> float:
+	return maxf(0.0, float(recruitment_pool_stakes.get(session_id, 0.0)))
 
 
 func commit_translator_application_to_review_pool(application_id: String, session_id: String) -> bool:
@@ -296,8 +383,8 @@ func commit_translator_application_to_review_pool(application_id: String, sessio
 	for entry in ledger:
 		if str(entry.get("application_id", "")) != application_id:
 			continue
-		entry["status"] = "Đã chuyển vào bể đánh giá · 72 giờ"
-		entry["detail"] = "100 INK đã chuyển từ cọc ứng tuyển sang quỹ thưởng của phiên đánh giá mù 3 ngày."
+		entry["status"] = "Được chấp nhận · cọc đã dùng, không hoàn lại"
+		entry["detail"] = "%s INK cọc của hồ sơ được chấp nhận đã chuyển sang quỹ thưởng của phiên đánh giá mù 3 ngày và không hoàn lại." % UiKit.token(amount)
 		entry["recruitment_session_id"] = session_id
 		break
 	_save()
@@ -316,7 +403,7 @@ func stake_recruitment_review(session_id: String, reviewer_id: String) -> Dictio
 	review_locked_leaf = snappedf(review_locked_leaf + 1.0, 0.01)
 	recruitment_pool_locked_leaf = snappedf(recruitment_pool_locked_leaf + 1.0, 0.0001)
 	recruitment_review_stakes[stake_key] = 1.0
-	var entry := _entry(WalletTypes.TYPE_REVIEW_STAKE, "Cọc đánh giá bản dịch tuyển dụng", -1.0, "INK", "Đang khóa · phiên 72 giờ", "Cọc 1 INK được thêm vào bể (100 + N) INK; nếu không gửi hoặc đánh giá sơ sài thì sẽ bị mất.")
+	var entry := _entry(WalletTypes.TYPE_REVIEW_STAKE, "Cọc đánh giá bản dịch tuyển dụng", -1.0, "INK", "Đang khóa · phiên 72 giờ", "Cọc 1 INK được hoàn riêng nếu lượt đánh giá hợp lệ và mất nếu không gửi hoặc đánh giá sơ sài. Thưởng đánh giá chia đều từ đúng quỹ 200 INK cọc của ứng viên được tác giả chấp nhận.")
 	entry["recruitment_session_id"] = session_id
 	entry["reviewer_id"] = reviewer_id
 	_append(entry)
@@ -339,9 +426,14 @@ func settle_recruitment_review(session_id: String, reviewer_id: String, valid: b
 		entry["status"] = "Đạt chuẩn · đã chia quỹ" if valid else "Không đạt · mất cọc"
 		entry["detail"] = reason
 		break
-	if valid and reward_leaf > 0.0:
-		available_leaf = snappedf(available_leaf + reward_leaf, 0.0001)
-		var reward_entry := _entry(WalletTypes.TYPE_REVIEW_POOL, "Nhận chia quỹ phiên đánh giá 3 ngày", reward_leaf, "INK", "Đã chốt", "Đánh giá đúng chuẩn · %s. Nhận phần chia đều từ bể (100 + N) INK." % reason)
+	var funded_reward := 0.0
+	if valid:
+		# Hoàn đúng 1 INK cọc của lượt đạt chuẩn, rồi trả thưởng bằng quỹ 200 INK.
+		available_leaf = snappedf(available_leaf + amount, 0.01)
+		funded_reward = consume_recruitment_pool(session_id, reward_leaf)
+		available_leaf = snappedf(available_leaf + funded_reward, 0.0001)
+	if valid and funded_reward > 0.0:
+		var reward_entry := _entry(WalletTypes.TYPE_REVIEW_POOL, "Nhận chia quỹ phiên đánh giá 3 ngày", funded_reward, "INK", "Đã chốt", "Đánh giá đúng chuẩn · %s. Nhận phần chia đều từ quỹ cọc 200 INK của ứng viên được chọn." % reason)
 		reward_entry["recruitment_session_id"] = session_id
 		_append(reward_entry)
 	else:
@@ -353,20 +445,47 @@ func settle_recruitment_review(session_id: String, reviewer_id: String, valid: b
 	return true
 
 
-func settle_recruitment_pool_base(session_id: String, unallocated_leaf: float = 0.0) -> bool:
-	if not recruitment_pool_stakes.has(session_id):
+func release_recruitment_review_stake(session_id: String, reviewer_id: String, status_text: String, detail_text: String) -> bool:
+	var stake_key := "%s|%s" % [session_id, reviewer_id]
+	if not recruitment_review_stakes.has(stake_key):
 		return false
+	var amount := float(recruitment_review_stakes[stake_key])
+	recruitment_review_stakes.erase(stake_key)
+	locked_leaf = maxf(0.0, locked_leaf - amount)
+	review_locked_leaf = maxf(0.0, review_locked_leaf - amount)
+	recruitment_pool_locked_leaf = maxf(0.0, recruitment_pool_locked_leaf - amount)
+	available_leaf = snappedf(available_leaf + amount, 0.01)
+	for entry in ledger:
+		if str(entry.get("recruitment_session_id", "")) != session_id or str(entry.get("reviewer_id", "")) != reviewer_id:
+			continue
+		entry["status"] = status_text
+		entry["detail"] = detail_text
+		break
+	var refund := _entry(WalletTypes.TYPE_REVIEW_POOL, "Hoàn cọc đánh giá bản dịch", amount, "INK", status_text, detail_text)
+	refund["recruitment_session_id"] = session_id
+	refund["reviewer_id"] = reviewer_id
+	_append(refund)
+	_save()
+	changed.emit()
+	return true
+
+
+## Đóng quỹ ứng tuyển sau khi đã trả thưởng. Trả về phần còn lại để
+# bên gọi ghi nhận vào quỹ dự phòng; không làm biến mất INK khỏi hệ thống.
+func settle_recruitment_pool_base(session_id: String) -> float:
+	if not recruitment_pool_stakes.has(session_id):
+		return 0.0
 	var amount := float(recruitment_pool_stakes[session_id])
 	recruitment_pool_stakes.erase(session_id)
 	locked_leaf = maxf(0.0, locked_leaf - amount)
 	recruitment_pool_locked_leaf = maxf(0.0, recruitment_pool_locked_leaf - amount)
-	var entry := _entry(WalletTypes.TYPE_REVIEW_POOL, "Chốt phần gốc bể ứng tuyển", 0.0, "INK", "Đã đối soát", "Phần gốc %s INK đã được phân bổ cho hội đồng; phần chưa thể chia được chuyển vào quỹ dự phòng." % UiKit.token(amount))
+	var entry := _entry(WalletTypes.TYPE_REVIEW_POOL, "Chốt quỹ ứng tuyển còn lại", 0.0, "INK", "Đã đối soát", "Phần còn lại %s INK của cọc 200 INK được chuyển vào quỹ dự phòng đánh giá; không phát sinh INK mới." % UiKit.token(amount))
 	entry["recruitment_session_id"] = session_id
-	entry["unallocated_leaf"] = unallocated_leaf
+	entry["unallocated_leaf"] = amount
 	_append(entry)
 	_save()
 	changed.emit()
-	return true
+	return amount
 
 
 func bind_translation_pool(app_id: String) -> Dictionary:
@@ -429,7 +548,7 @@ func settle_review_stake(session_id: String, on_time: bool, reward_leaf: float =
 		stake_entry["status"] = "Đúng hạn · hoàn cọc"
 		stake_entry["detail"] = "Đánh giá được gửi trong SLA; cọc 1 INK đã hoàn lại. Thưởng phiên: %s INK." % UiKit.token(reward_leaf)
 		if reward_leaf > 0.0:
-			_append(_entry(WalletTypes.TYPE_REVIEW_POOL, "Nhận thưởng phiên đánh giá", reward_leaf, "INK", "Đã chốt", "Thưởng chia từ bể (100 + N) INK sau khi phiên đóng."))
+			_append(_entry(WalletTypes.TYPE_REVIEW_POOL, "Nhận thưởng phiên đánh giá", reward_leaf, "INK", "Đã chốt", "Thưởng chia từ quỹ 200 INK cọc của ứng viên được chọn sau khi phiên đóng."))
 	else:
 		review_bonus_pool_leaf = snappedf(review_bonus_pool_leaf + 1.0, 0.01)
 		stake_entry["status"] = "Quá SLA · chuyển vào bể"
@@ -459,7 +578,7 @@ func stake_review(session_id: String = "") -> Dictionary:
 	available_leaf = snappedf(available_leaf - 1.0, 0.01)
 	locked_leaf = snappedf(locked_leaf + 1.0, 0.01)
 	review_locked_leaf = snappedf(review_locked_leaf + 1.0, 0.01)
-	var entry := _entry(WalletTypes.TYPE_REVIEW_STAKE, "Cọc đánh giá bản dịch", -1.0, "INK", "Chờ chốt phiên", "1 INK chuyển sang số dư đang khóa. Phiên đánh giá ẩn danh chia bể thưởng (100 + N) INK khi được chốt.")
+	var entry := _entry(WalletTypes.TYPE_REVIEW_STAKE, "Cọc đánh giá bản dịch", -1.0, "INK", "Chờ chốt phiên", "1 INK chuyển sang số dư đang khóa và được hoàn riêng nếu hợp lệ. Thưởng đánh giá chia từ quỹ 200 INK cọc của ứng viên được chọn.")
 	entry["session_id"] = session_id
 	_append(entry)
 	_save()
@@ -555,6 +674,8 @@ func _load() -> void:
 
 
 func _save() -> void:
+	if not persist_enabled:
+		return
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file != null:
 		file.store_string(JSON.stringify({
@@ -652,7 +773,8 @@ func unlock_chapter_leaf(chapter: Dictionary, price_leaf: float) -> Dictionary:
 	store.unlocks[chapter_id] = true
 	var story: Dictionary = store.story_by_id(str(chapter.get('story_id', '')))
 	var split := chapter_revenue_split(chapter)
-	_credit_chapter_revenue(story, amount, split)
+	var chapter_label := "Chương %d · %s" % [int(chapter.get('index', 0)), str(chapter.get('title', 'Bản dịch'))]
+	_credit_chapter_revenue(story, amount, split, chapter_label)
 	var entry := _entry('chapter_unlock_leaf', 'Mở khóa chương %d · %s' % [int(chapter.get('index', 0)), str(story.get('title', 'Tác phẩm'))], -amount, 'INK', 'Đã mở khóa', split_detail_text(amount, split))
 	entry['chapter_id'] = chapter_id
 	entry['story_id'] = str(chapter.get('story_id', ''))
@@ -716,14 +838,53 @@ func _normalized_chapter_split(author_pct: float, translator_pct: float, edition
 	}
 
 
-func _credit_chapter_revenue(story: Dictionary, amount: float, split: Dictionary) -> void:
+## Dịch giả đang có hợp đồng ACTIVE với đúng tác phẩm và đang trong 90 ngày
+# khóa doanh thu thì phần của họ phải đi vào khoản khóa, không vào khả dụng.
+# Hồ sơ mô phỏng của người khác không kích hoạt khóa của tài khoản hiện tại.
+func should_lock_translation_revenue(story: Dictionary, translator_name: String) -> bool:
+	if store == null or wallet_vault == null or story.is_empty():
+		return false
+	var wanted_name := translator_name.strip_edges()
+	if wanted_name.is_empty():
+		return false
+	var story_id := str(story.get("id", ""))
+	if story_id.is_empty():
+		return false
+	var now := int(Time.get_unix_time_from_system())
+	for contract in store.translator_contracts():
+		if str(contract.get("status", "")) != "ACCEPTED_ACTIVE_CONTRACT":
+			continue
+		if str(contract.get("story_id", "")) != story_id:
+			continue
+		if str(contract.get("translator", "")).strip_edges() != wanted_name:
+			continue
+		var lock_until := int(contract.get("revenue_lock_until", 0))
+		if lock_until > 0 and now >= lock_until:
+			continue
+		var application_id := str(contract.get("application_id", ""))
+		for application in store.translator_hiring_applications():
+			if str(application.get("id", "")) != application_id:
+				continue
+			if bool(application.get("demo", false)):
+				break
+			return true
+	return false
+
+
+func _credit_chapter_revenue(story: Dictionary, amount: float, split: Dictionary, chapter_label: String = "") -> void:
 	if store == null or story.is_empty() or amount <= 0.0:
 		return
 	var author_ink := snappedf(amount * float(split.get('author_pct', 90.0)) / 100.0, 0.01)
 	var translator_ink := snappedf(amount * float(split.get('translator_pct', 0.0)) / 100.0, 0.01)
 	var platform_ink := snappedf(amount * float(split.get('platform_pct', 10.0)) / 100.0, 0.01)
+	var translator_name := str(split.get('translator', '')).strip_edges()
+	if translator_ink > 0.0 and should_lock_translation_revenue(story, translator_name):
+		if store.has_method('credit_chapter_revenue'):
+			store.call('credit_chapter_revenue', story, author_ink, translator_name, 0.0, platform_ink)
+		wallet_vault.lock_translation_revenue(story, translator_name, translator_ink, chapter_label)
+		return
 	if store.has_method('credit_chapter_revenue'):
-		store.call('credit_chapter_revenue', story, author_ink, str(split.get('translator', '')), translator_ink, platform_ink)
+		store.call('credit_chapter_revenue', story, author_ink, translator_name, translator_ink, platform_ink)
 
 
 func split_detail_text(amount: float, split: Dictionary) -> String:
@@ -1002,16 +1163,26 @@ func refund_story_escrow(story_id: String, label: String, detail: String) -> Dic
 	return {"ok": true, "message": "Đã hoàn %s INK ký quỹ." % UiKit.token(amount), "entry": entry}
 
 
-func forfeit_story_escrow(story_id: String, label: String, detail: String) -> Dictionary:
+func forfeit_story_escrow(story_id: String, label: String, detail: String, case_id: String = "") -> Dictionary:
 	var record := escrow_record(story_id)
 	if record.is_empty():
 		return {"ok": false, "message": "Không tìm thấy ký quỹ của tác phẩm."}
+	if bool(record.get("forfeited", false)) or str(record.get("status", "")) == AuthorPublishTypes.STATUS_FORFEITED:
+		return {"ok": false, "message": "Ký quỹ tác phẩm đã bị tịch thu trước đó."}
 	var amount := snappedf(float(record.get("deposit_ink", 0.0)), 0.01)
 	if amount <= 0.0:
 		return {"ok": false, "message": "Ký quỹ tác phẩm đã được xử lý."}
 	story_escrow_locked_leaf = snappedf(maxf(0.0, story_escrow_locked_leaf - amount), 0.01)
+	record["deposit_ink"] = 0.0
+	record["forfeited"] = true
+	record["forfeited_at"] = int(Time.get_unix_time_from_system())
+	record["status"] = AuthorPublishTypes.STATUS_FORFEITED
+	if not case_id.is_empty():
+		record["report_case_id"] = case_id
 	var entry := _entry("story_escrow_forfeit", label, 0.0, "INK", "Đã tịch thu", detail)
 	entry["story_id"] = story_id
+	if not case_id.is_empty():
+		entry["case_id"] = case_id
 	_append(entry)
 	_save()
 	return {"ok": true, "message": "Đã tịch thu %s INK ký quỹ." % UiKit.token(amount), "entry": entry}

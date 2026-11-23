@@ -20,6 +20,7 @@ var updated_stories_content: HBoxContainer
 var featured_authors_content: HBoxContainer
 var recently_updated_content: VBoxContainer
 var random_stories_content: HBoxContainer
+var most_read_content: VBoxContainer
 var current_user_id := "reader_demo"
 var random_story_ids: Array = []
 var category_filter_buttons: Array[Button] = []
@@ -49,6 +50,7 @@ func build(p_app: Control) -> void:
 	col.add_child(_wallet_quick_bar())
 	col.add_child(_discovery_controls())
 	col.add_child(_stake_spotlight())
+	col.add_child(_most_read_section())
 	col.add_child(_new_stories_section())
 	col.add_child(_recent_chapters_section())
 	col.add_child(_authors())
@@ -84,8 +86,32 @@ func _sim_groups() -> Array:
 			"tag": "PHÂN QUYỀN",
 			"note": "Đổi tài khoản để kiểm tra quyền stake và rào chắn huy hiệu Tác giả / Dịch giả.",
 			"items": role_items
+		},
+		{
+			"title": "Lượt đọc & Đọc nhiều nhất",
+			"tag": "KHÔNG INK",
+			"note": "Tăng lượt đọc mô phỏng rồi xem bảng Đọc nhiều nhất ngay dưới Top Stake cập nhật theo thời gian thực. Lượt đọc không phát sinh INK thưởng; cùng một người đọc lại cùng chương trong 2 phút chỉ tính 1 lượt.",
+			"items": _read_sim_items()
 		}
 	]
+
+
+func _read_sim_items() -> Array:
+	var items: Array = []
+	for entry in app.read_stats.ranking(0):
+		var row: Dictionary = entry
+		var short_title := str(row.get("title", "Truyện"))
+		if short_title.length() > 16:
+			short_title = short_title.substr(0, 15) + "…"
+		items.append({
+			"label": "+1.000 · %s" % short_title,
+			"run": Callable(self, "_simulate_reads").bind(str(row.get("story_id", "")), 1000)
+		})
+	items.append({
+		"label": "Thử chống spam (2 lượt trùng)",
+		"run": Callable(self, "_test_duplicate_read")
+	})
+	return items
 
 
 func _brand_row() -> Control:
@@ -527,6 +553,67 @@ func _refresh_spotlight_cards() -> void:
 		spotlight_content.add_child(_spotlight_card(rankings[index], top_stake))
 	if count == 0:
 		spotlight_content.add_child(_empty_filtered("Chưa có truyện stake khớp bộ lọc."))
+
+func _most_read_section() -> Control:
+	var section := VBoxContainer.new()
+	section.add_theme_constant_override('separation', 8)
+	section.add_child(MobileUi.section('Đọc nhiều nhất', '', Callable(), 17))
+	section.add_child(UI.rule_note('Sắp theo tổng lượt đọc bản gốc + bản dịch, cao xuống thấp · chỉ để xếp hạng, không phát sinh INK thưởng.', 'info'))
+	var card := UiKit.panel(UiKit.SURFACE, 16, UiKit.LINE, 1, Vector4(5, 5, 5, 5))
+	most_read_content = VBoxContainer.new()
+	most_read_content.add_theme_constant_override('separation', 0)
+	card.add_child(most_read_content)
+	section.add_child(card)
+	_refresh_most_read()
+	return section
+
+func _refresh_most_read() -> void:
+	if not is_instance_valid(most_read_content):
+		return
+	for child in most_read_content.get_children():
+		child.queue_free()
+	var entries: Array = app.read_stats.ranking(6)
+	for index in entries.size():
+		if index > 0:
+			most_read_content.add_child(UiKit.vline(1, UiKit.LINE))
+		most_read_content.add_child(ReadStatsComponents.ranking_row(entries[index], Callable(self, "_open_most_read")))
+	if entries.is_empty():
+		most_read_content.add_child(UiKit.wrap('Chưa có dữ liệu lượt đọc.', 9, UiKit.MUTED))
+
+func _open_most_read(story_id: String) -> void:
+	var story: Dictionary = app.store.story_by_id(story_id)
+	if story.is_empty():
+		return
+	app.show_story(str(story.get('slug', '')))
+
+func _simulate_reads(story_id: String, amount: int) -> void:
+	var story: Dictionary = app.store.story_by_id(story_id)
+	if story.is_empty():
+		app.toast('Không tìm thấy truyện để mô phỏng.')
+		return
+	app.read_stats.simulate_reads(story_id, 'vi', amount)
+	app.refresh_read_stats()
+	app.toast('Đã ghi +%s lượt đọc · %s · không phát sinh INK.' % [ReadStatsEngine.format_reads(amount), str(story.get('title', ''))])
+
+func _test_duplicate_read() -> void:
+	var entries: Array = app.read_stats.ranking(1)
+	if entries.is_empty():
+		app.toast('Chưa có truyện để thử chống spam.')
+		return
+	var story_id := str((entries[0] as Dictionary).get('story_id', ''))
+	var first: Dictionary = app.read_stats.record_read(story_id, 'vi', 'spam-test', 'spam_demo')
+	var second: Dictionary = app.read_stats.record_read(story_id, 'vi', 'spam-test', 'spam_demo')
+	app.refresh_read_stats()
+	if bool(second.get('duplicate', false)) and not bool(second.get('counted', true)):
+		app.toast('Chống spam: lần 1 được tính, lần 2 trong 2 phút bị bỏ qua · tổng %s lượt đọc.' % ReadStatsEngine.format_reads(int(second.get('total_reads', 0))))
+	elif bool(first.get('counted', false)):
+		app.toast('Đã ghi 1 lượt đọc · chưa phát hiện lượt trùng.')
+	else:
+		app.toast('Lượt đọc trùng trong 2 phút đã bị bỏ qua.')
+
+func refresh_read_stats() -> void:
+	_refresh_most_read()
+	app.set_sim_groups(self, _sim_groups())
 
 func _new_stories_section() -> Control:
 	var section := VBoxContainer.new()
@@ -1120,6 +1207,7 @@ func _refresh_dynamic_explore() -> void:
 	_sync_filter_toolbar()
 	_refresh_wallet_quick_bar()
 	_refresh_spotlight_cards()
+	_refresh_most_read()
 	_refresh_new_stories()
 	_refresh_recent_chapters()
 	_refresh_featured_authors()

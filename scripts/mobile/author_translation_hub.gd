@@ -154,7 +154,10 @@ func _open_job_form(preferred_story_id: String = "") -> void:
 	var selected_index := 0
 	for story_index in stories.size():
 		var story: Dictionary = stories[story_index]
-		story_select.add_item(str(story.get("title", "Tác phẩm")))
+		var story_label := str(story.get("title", "Tác phẩm"))
+		if store.is_comic(story):
+			story_label = "%s · Truyện tranh" % story_label
+		story_select.add_item(story_label)
 		story_select.set_item_metadata(story_select.item_count - 1, str(story.get("id", "")))
 		if str(story.get("id", "")) == preferred_story_id:
 			selected_index = story_index
@@ -189,7 +192,8 @@ func _open_job_form(preferred_story_id: String = "") -> void:
 	pair["box"].add_child(_field_label("Ngôn ngữ bản địa / dịch sang"))
 	pair["box"].add_child(target_lang)
 	body.add_child(pair["card"])
-	var sample_card := _form_card("Đoạn văn gốc làm bài test", "Yêu cầu 200–500 từ; có thể sửa trích đoạn trước khi đăng.")
+	var ui_ref: Dictionary = {"story_ref": selected_story_ref}
+	var sample_card := _form_card("Đoạn văn gốc làm bài test", "Truyện chữ: 200–500 từ; có thể sửa trích đoạn trước khi đăng.")
 	var sample := _text_area(DATA.excerpt_from_story(store, str(selected_story.get("id", ""))), 126, "Dán đoạn văn gốc 200–500 từ…")
 	var count := UiKit.label("%d từ" % DATA.count_words(sample.text), 8, UiKit.MUTED)
 	sample.text_changed.connect(func() -> void:
@@ -202,6 +206,20 @@ func _open_job_form(preferred_story_id: String = "") -> void:
 	sample_card["box"].add_child(count)
 	sample_card["box"].add_child(excerpt)
 	body.add_child(sample_card["card"])
+	ui_ref["novel_card"] = sample_card["card"]
+	var comic_card := _form_card("Bài test 10 ảnh · truyện tranh", "Truyện tranh không dùng đoạn văn; tác giả chọn chương và đúng 10 ảnh cho bài test.")
+	var comic_note := UiKit.label("", 9, UiKit.MUTED)
+	comic_card["box"].add_child(comic_note)
+	var comic_open := UiKit.ghost_button("Mở Comic Studio · chọn đủ 10 ảnh", 8)
+	comic_open.pressed.connect(func() -> void:
+		var chosen_comic: Dictionary = selected_story_ref["story"]
+		app._close_sheets()
+		app.show_comic_studio("test", str(chosen_comic.get("slug", "")), 1)
+	)
+	comic_card["box"].add_child(comic_open)
+	body.add_child(comic_card["card"])
+	ui_ref["comic_card"] = comic_card["card"]
+	ui_ref["comic_note"] = comic_note
 	var criteria_card := _form_card("Tiêu chí ưu tiên · chọn 2–3")
 	var checks: Array[CheckBox] = []
 	for i in range(TYPES.REVIEW_CRITERIA.size()):
@@ -255,11 +273,19 @@ func _open_job_form(preferred_story_id: String = "") -> void:
 		finish.max_value = chapters
 		finish.value = chapters
 		story_meta.text = _story_meta(chosen_story)
-		sample.text = DATA.excerpt_from_story(store, str(chosen_story.get("id", "")))
+		if not store.is_comic(chosen_story):
+			sample.text = DATA.excerpt_from_story(store, str(chosen_story.get("id", "")))
+		_sync_job_format(ui_ref)
 	)
 	var submit := UiKit.button("Đăng tin tuyển", true, 10)
 	submit.custom_minimum_size = Vector2(0, 40)
+	ui_ref["submit"] = submit
 	submit.pressed.connect(func() -> void:
+		var comic_story: Dictionary = selected_story_ref["story"]
+		if store.is_comic(comic_story):
+			app._close_sheets()
+			app.show_comic_studio("test", str(comic_story.get("slug", "")), 1)
+			return
 		var selected_criteria: Array[String] = []
 		for check in checks:
 			if check.button_pressed:
@@ -285,12 +311,17 @@ func _open_job_form(preferred_story_id: String = "") -> void:
 		app.toast("Tin tuyển đã đăng · %s → %s" % [STATE.language_name(source_code), STATE.language_name(target_code)])
 	)
 	footer.add_child(submit)
+	_sync_job_format(ui_ref)
 	var cancel := UiKit.ghost_button("Huỷ", 9)
 	cancel.pressed.connect(func() -> void: app._close_sheets())
 	footer.add_child(cancel)
 
 func _applications_view(jobs: Array) -> void:
 	host.add_child(UiKit.label("Ứng viên dịch giả", 15, UiKit.INK, true))
+	host.add_child(_rule_card())
+	var quality_cases := RECRUITMENT.author_quality_cases(store, author)
+	if not quality_cases.is_empty():
+		host.add_child(_quality_cases_card(quality_cases))
 	var job_select := OptionButton.new()
 	job_select.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_style_option(job_select)
@@ -321,10 +352,10 @@ func _applications_view(jobs: Array) -> void:
 	var status_row := HFlowContainer.new()
 	status_row.add_theme_constant_override("h_separation", 5)
 	status_row.add_theme_constant_override("v_separation", 5)
-	var allowed_filters := ["all", RECRUITMENT_TYPES.SESSION_REVIEWING, RECRUITMENT_TYPES.SESSION_WAITING_AUTHOR, RECRUITMENT_TYPES.SESSION_ACCEPTED, RECRUITMENT_TYPES.SESSION_REJECTED]
+	var allowed_filters := ["all", RECRUITMENT_TYPES.SESSION_REVIEWING, RECRUITMENT_TYPES.SESSION_WAITING_AUTHOR, RECRUITMENT_TYPES.SESSION_ACCEPTED, RECRUITMENT_TYPES.SESSION_WAITLISTED, RECRUITMENT_TYPES.SESSION_EXPIRED, RECRUITMENT_TYPES.SESSION_REJECTED]
 	if status_filter not in allowed_filters:
 		status_filter = "all"
-	for filter in [["all", "Tất cả"], [RECRUITMENT_TYPES.SESSION_REVIEWING, "Đang đánh giá 3 ngày"], [RECRUITMENT_TYPES.SESSION_WAITING_AUTHOR, "Chờ tác giả duyệt"], [RECRUITMENT_TYPES.SESSION_ACCEPTED, "Đã chấp nhận"], [RECRUITMENT_TYPES.SESSION_REJECTED, "Đã từ chối"]]:
+	for filter in [["all", "Tất cả"], [RECRUITMENT_TYPES.SESSION_REVIEWING, "Đang đánh giá"], [RECRUITMENT_TYPES.SESSION_WAITING_AUTHOR, "Chờ tác giả duyệt"], [RECRUITMENT_TYPES.SESSION_ACCEPTED, "Đã chấp nhận"], [RECRUITMENT_TYPES.SESSION_WAITLISTED, "Hàng chờ 30 ngày"], [RECRUITMENT_TYPES.SESSION_EXPIRED, "Hết hạn"], [RECRUITMENT_TYPES.SESSION_REJECTED, "Đã từ chối"]]:
 		var key := str(filter[0])
 		var chip := UiKit.chip(str(filter[1]), status_filter == key, 8)
 		chip.pressed.connect(func() -> void:
@@ -336,6 +367,80 @@ func _applications_view(jobs: Array) -> void:
 	host.add_child(list)
 	_render_candidate_cards(list)
 	host.add_child(UiKit.wrap("Chỉ hồ sơ đã hoàn tất phiên kiểm duyệt mù 72 giờ mới mở quyền Chấp nhận / Từ chối. N là số lượt hoàn chỉnh; K là số lượt đồng thuận đạt chuẩn. Cọc của lượt bỏ dở hoặc thiếu căn cứ được đưa vào dự phòng.", 8, UiKit.MUTED))
+
+
+## Rào chắn hiển thị thành một thẻ riêng, không lặp lại trong từng hồ sơ.
+func _rule_card() -> Control:
+	var card := UiKit.panel(UiKit.WARN_BG, 12, Color(0.82, 0.66, 0.34, 0.45), 1, Vector4(10, 8, 10, 8))
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 4)
+	card.add_child(box)
+	box.add_child(UiKit.tracked("QUY TẮC KHÓA ĐỘC QUYỀN", 7, UiKit.WARN_INK, 1))
+	box.add_child(UiKit.wrap("Mỗi tác phẩm chỉ nhận đúng 1 dịch giả cho mỗi cặp ngôn ngữ đích. Khi bạn chấp nhận, 200 INK cọc của người được chọn bị khấu trừ vĩnh viễn; toàn bộ ứng viên còn lại của đúng tác phẩm và ngôn ngữ đó chuyển sang hàng chờ 30 ngày và được hoàn đủ 200 INK khi hết hạn.", 8, UiKit.INK_2))
+	return card
+
+
+## Báo cáo chất lượng bản dịch sau khi ký hợp đồng: độc giả gửi, tác giả
+# quyết định giữ hợp đồng kèm cảnh cáo hoặc chấm dứt. Không hoàn tiền mở chương.
+func _quality_cases_card(cases: Array) -> Control:
+	var card := UiKit.panel(UiKit.WARN_BG, 12, Color(0.82, 0.66, 0.34, 0.45), 1, Vector4(10, 8, 10, 8))
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	card.add_child(box)
+	box.add_child(UiKit.tracked("BÁO CÁO CHẤT LƯỢNG CHỜ TÁC GIẢ · %d" % cases.size(), 7, UiKit.WARN_INK, 1))
+	box.add_child(UiKit.wrap("Quy tắc: bản dịch vi phạm KHÔNG hoàn tiền mở chương. Tác giả chọn giữ hợp đồng kèm cảnh cáo hoặc chấm dứt hợp đồng.", 8, UiKit.INK_2))
+	for item in cases:
+		var case: Dictionary = item
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 8)
+		var text := UiKit.label("%s · Chương %d · %s" % [str(case.get("story_title", "Tác phẩm")), int(case.get("chapter_index", 1)), str(case.get("translator", "Dịch giả"))], 9, UiKit.INK, true)
+		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		line.add_child(text)
+		var open := UiKit.button("Xem xét", true, 8)
+		var case_id := str(case.get("id", ""))
+		open.pressed.connect(func() -> void: _open_quality_case(case_id))
+		line.add_child(open)
+		box.add_child(line)
+	return card
+
+
+func _open_quality_case(case_id: String) -> void:
+	var case: Dictionary = {}
+	for item in RECRUITMENT.author_quality_cases(store, author):
+		if str(item.get("id", "")) == case_id:
+			case = item
+			break
+	if case.is_empty():
+		app.toast("Báo cáo này đã được xử lý.")
+		_render()
+		return
+	var sheet: Dictionary = app.open_sheet("Xem xét chất lượng bản dịch", 560.0)
+	var box: VBoxContainer = sheet["box"]
+	var footer: VBoxContainer = sheet["footer"]
+	box.add_child(UiKit.label("%s · Chương %d" % [str(case.get("story_title", "Tác phẩm")), int(case.get("chapter_index", 1))], 13, UiKit.INK, true))
+	box.add_child(UiKit.label("Dịch giả %s · Ngôn ngữ %s · Người báo: %s" % [str(case.get("translator", "")), str(case.get("language_name", case.get("language", ""))), str(case.get("reporter", "Độc giả"))], 8, UiKit.MUTED))
+	var note_card := UiKit.panel(UiKit.PAPER_2, 10, UiKit.LINE, 1, Vector4(9, 7, 9, 7))
+	note_card.add_child(UiKit.wrap(str(case.get("note", "")), 9, UiKit.INK_2))
+	box.add_child(note_card)
+	box.add_child(UiKit.wrap("Không hoàn tiền mở chương trong cả hai lựa chọn. Hợp đồng chấm dứt sẽ gỡ huy hiệu Dịch giả nếu không còn hợp đồng ACTIVE nào khác; doanh thu đang khóa 90 ngày vẫn theo dõi.", 8, UiKit.WARN_INK))
+	var decision_note := _line("")
+	decision_note.placeholder_text = "Ghi chú quyết định cho hồ sơ…"
+	box.add_child(decision_note)
+	var terminate := UiKit.button("Chấm dứt hợp đồng", true, 9)
+	terminate.pressed.connect(func() -> void: _save_quality_decision(case_id, true, decision_note.text))
+	footer.add_child(terminate)
+	var retain := UiKit.ghost_button("Giữ hợp đồng + cảnh cáo", 9)
+	retain.pressed.connect(func() -> void: _save_quality_decision(case_id, false, decision_note.text))
+	footer.add_child(retain)
+
+
+func _save_quality_decision(case_id: String, terminate: bool, note: String) -> void:
+	var result: Dictionary = RECRUITMENT.author_quality_decision(store, author, case_id, terminate, note)
+	app.toast(str(result.get("message", "Không thể cập nhật báo cáo chất lượng.")))
+	if bool(result.get("ok", false)):
+		app._close_sheets()
+		_render()
 
 func _render_candidate_cards(list: VBoxContainer) -> void:
 	for child in list.get_children():
@@ -366,7 +471,7 @@ func _candidate_card(item: Dictionary) -> Control:
 	row.add_child(title)
 	var candidate_status := str(item.get("status", RECRUITMENT_TYPES.SESSION_REVIEWING))
 	var is_live := candidate_status == RECRUITMENT_TYPES.SESSION_REVIEWING
-	row.add_child(UiKit.badge(candidate_status, UiKit.WARN_INK if is_live else UiKit.OK, UiKit.WARN_BG if is_live else UiKit.OK_SOFT))
+	row.add_child(UiKit.badge(_candidate_status_label(item), UiKit.WARN_INK if is_live else UiKit.OK, UiKit.WARN_BG if is_live else UiKit.OK_SOFT))
 	box.add_child(row)
 	box.add_child(UiKit.label("%s → %s · %d từ" % [RECRUITMENT_TYPES.language_name(str(item.get("source_language", "vi"))), RECRUITMENT_TYPES.language_name(str(item.get("target_language", "en"))), int(item.get("word_count", 0))], 8, UiKit.MUTED))
 	box.add_child(UiKit.label("Chia dự kiến: Tác giả %d%% · Dịch giả %d%% · Nền tảng %d%%" % [int(item.get("author_pct", 60)), int(item.get("translator_pct", 30)), int(item.get("platform_pct", 10))], 8, UiKit.INK_2))
@@ -385,6 +490,22 @@ func _candidate_card(item: Dictionary) -> Control:
 	else:
 		box.add_child(open)
 	return card
+
+func _candidate_status_label(item: Dictionary) -> String:
+	match str(item.get("status", "")):
+		RECRUITMENT_TYPES.SESSION_REVIEWING:
+			return "Đang đánh giá"
+		RECRUITMENT_TYPES.SESSION_WAITING_AUTHOR:
+			return "Chờ tác giả duyệt"
+		RECRUITMENT_TYPES.SESSION_ACCEPTED:
+			return "Được nhận · Đã dùng 200 INK"
+		RECRUITMENT_TYPES.SESSION_WAITLISTED:
+			return "Trong hàng chờ · Còn %d ngày" % int(item.get("waitlist_days_left", 30))
+		RECRUITMENT_TYPES.SESSION_EXPIRED:
+			return "Hết 30 ngày · Đã hoàn 200 INK"
+		RECRUITMENT_TYPES.SESSION_REJECTED:
+			return "Bị từ chối · Đã hoàn 200 INK"
+	return "Đang xử lý"
 
 func _open_candidate_detail(application_id: String) -> void:
 	var candidate: Dictionary = {}
@@ -419,7 +540,7 @@ func _open_candidate_detail(application_id: String) -> void:
 			body.add_child(_field_label("Ghi chú quyết định · bắt buộc nếu từ chối"))
 			body.add_child(reason)
 			var accept := UiKit.button("Chấp nhận & khóa tỷ lệ chia", true, 9)
-			accept.pressed.connect(func() -> void: _save_candidate_decision(application_id, true, reason.text))
+			accept.pressed.connect(func() -> void: _confirm_accept_candidate(application_id, reason.text))
 			footer.add_child(accept)
 			var reject := UiKit.ghost_button("Từ chối dịch giả", 9)
 			reject.pressed.connect(func() -> void: _save_candidate_decision(application_id, false, reason.text))
@@ -435,12 +556,41 @@ func _settlement_summary_card(report: Dictionary) -> Control:
 	box.add_child(UiKit.tracked("KẾT QUẢ HỘI ĐỒNG BẢN NGỮ", 7, UiKit.GOLD_BRIGHT, 1))
 	box.add_child(UiKit.label("Kết luận: %s · Median %.2f / 5" % [str(report.get("decision", "Chưa chấm")), float(report.get("median_score", 0.0))], 11, UiKit.CREAM, true))
 	box.add_child(UiKit.label("Sát nghĩa %.2f · Tự nhiên %.2f" % [float(report.get("fidelity_median", 0.0)), float(report.get("naturalness_median", 0.0))], 8, UiKit.CREAM))
+	box.add_child(UiKit.label("Xưng hô / sắc thái %.2f · Không dịch máy %.2f" % [float(report.get("voice_median", 0.0)), float(report.get("no_machine_median", 0.0))], 8, UiKit.CREAM))
 	box.add_child(UiKit.label("N = %d lượt hoàn chỉnh · K = %d đồng thuận · %d mất cọc" % [int(report.get("n_reviews", 0)), int(report.get("k_valid", 0)), int(report.get("forfeited_count", 0))], 8, UiKit.CREAM))
-	box.add_child(UiKit.label("Quỹ (100 + N) = %s INK · mỗi người đạt chuẩn nhận %s INK" % [UiKit.token(float(report.get("pool_leaf", 0.0))), UiKit.token(float(report.get("share_each_leaf", 0.0)))], 8, UiKit.GOLD_BRIGHT))
+	box.add_child(UiKit.label("Quỹ thù lao đúng %s INK từ cọc 200 INK của dịch giả được chọn · mỗi người đạt chuẩn nhận %s INK" % [UiKit.token(float(report.get("pool_leaf", 0.0))), UiKit.token(float(report.get("share_each_leaf", 0.0)))], 8, UiKit.GOLD_BRIGHT))
 	return card
 
+
+## Bước xác nhận bắt buộc trước khi khấu trừ vĩnh viễn 200 INK và đẩy
+# các ứng viên cùng ngôn ngữ vào hàng chờ 30 ngày.
+func _confirm_accept_candidate(application_id: String, note: String) -> void:
+	var preview: Dictionary = RECRUITMENT.accept_preview(store, author, application_id)
+	if not bool(preview.get("ok", false)):
+		app.toast(str(preview.get("message", "Không thể chấp nhận hồ sơ này.")))
+		return
+	var consequences: Dictionary = preview.get("consequences", {})
+	var sheet: Dictionary = app.open_sheet(str(consequences.get("title", "Chấp nhận dịch giả?")), 650.0)
+	var box: VBoxContainer = sheet["box"]
+	var footer: VBoxContainer = sheet["footer"]
+	box.add_child(UiKit.label(str(consequences.get("story", "Tác phẩm")), 12, UiKit.INK, true))
+	box.add_child(UiKit.wrap("Hãy đọc kỹ các hệ quả không thể hoàn tác dưới đây.", 9, UiKit.MUTED))
+	var warning := UiKit.panel(UiKit.WARN_BG, 12, Color(0.82, 0.66, 0.34, 0.45), 1, Vector4(10, 8, 10, 8))
+	var warning_box := VBoxContainer.new()
+	warning_box.add_theme_constant_override("separation", 5)
+	warning.add_child(warning_box)
+	for line in consequences.get("lines", []):
+		warning_box.add_child(UiKit.wrap("• %s" % str(line), 9, UiKit.INK_2))
+	box.add_child(warning)
+	var confirm := UiKit.button("Xác nhận · khấu trừ vĩnh viễn 200 INK", true, 9)
+	confirm.pressed.connect(func() -> void: _save_candidate_decision(application_id, true, note))
+	footer.add_child(confirm)
+	var cancel := UiKit.ghost_button("Quay lại kiểm tra", 9)
+	cancel.pressed.connect(func() -> void: _open_candidate_detail(application_id))
+	footer.add_child(cancel)
+
 func _save_candidate_decision(application_id: String, accept: bool, note: String) -> void:
-	var result: Dictionary = RECRUITMENT.author_decision(store, author, application_id, accept, note)
+	var result: Dictionary = RECRUITMENT.author_decision(store, author, application_id, accept, note, app.wallet_state)
 	if not bool(result.get("ok", false)):
 		app.toast(str(result.get("message", "Không thể cập nhật hồ sơ.")))
 		return
@@ -758,12 +908,12 @@ func _review_funnel_card(funnel: Dictionary) -> Control:
 	funnel_grid.add_theme_constant_override("h_separation", 6)
 	funnel_grid.add_theme_constant_override("v_separation", 6)
 	funnel_grid.add_child(_funnel_step("Tin tuyển đang mở", str(funnel.get("open_jobs", 0)), UiKit.GOLD_BRIGHT))
-	funnel_grid.add_child(_funnel_step("Ứng viên · cọc 100 INK", str(funnel.get("applicants", 0)), UiKit.CREAM))
+	funnel_grid.add_child(_funnel_step("Ứng viên · cọc 200 INK", str(funnel.get("applicants", 0)), UiKit.CREAM))
 	funnel_grid.add_child(_funnel_step("Phiên 3 ngày đã chốt", str(funnel.get("completed", 0)), UiKit.CREAM))
 	funnel_grid.add_child(_funnel_step("Được chấp nhận", str(funnel.get("accepted", 0)), Color("#a8d6bd")))
 	funnel_grid.add_child(_funnel_step("Bị từ chối", str(funnel.get("rejected", 0)), Color("#e4a093")))
 	box.add_child(funnel_grid)
-	box.add_child(UiKit.wrap("Mỗi lượt chấm cọc 1 INK. Trung bình N = %.1f lượt · K = %d lượt đúng nhận chia đều quỹ · %d lượt sơ sài / không hợp tác mất cọc · Tổng quỹ (100 + N) ≈ %s INK." % [float(funnel.get("avg_n", 0)), int(funnel.get("k_total", 0)), int(funnel.get("forfeited_count", 0)), UiKit.token(float(funnel.get("pool_leaf", 0)))], 7, Color(0.96, 0.92, 0.84, 0.74)))
+	box.add_child(UiKit.wrap("Mỗi lượt chấm cọc 1 INK, hoàn riêng nếu hợp lệ và mất nếu sơ sài / không hợp tác. Trung bình N = %.1f lượt · K = %d lượt đúng chia đều quỹ thù lao đúng 200 INK từ cọc ứng viên được chọn · Tổng quỹ ≈ %s INK, không in thêm INK." % [float(funnel.get("avg_n", 0)), int(funnel.get("k_total", 0)), int(funnel.get("forfeited_count", 0)), UiKit.token(float(funnel.get("pool_leaf", 0)))], 7, Color(0.96, 0.92, 0.84, 0.74)))
 	var action := UiKit.button("Xem ứng viên chờ duyệt (%d)" % int(funnel.get("waiting_author", 0)), int(funnel.get("waiting_author", 0)) > 0, 8)
 	action.disabled = int(funnel.get("waiting_author", 0)) <= 0
 	action.pressed.connect(func() -> void:
@@ -1003,7 +1153,32 @@ func _style_check(check: CheckBox) -> void:
 	check.add_theme_color_override("font_color", UiKit.INK_2)
 
 func _story_meta(story: Dictionary) -> String:
-	return "%s · %d chương" % [str(story.get("genre", "")), store.chapters_of(str(story.get("id", ""))).size()]
+	var kind := "Truyện tranh" if store.is_comic(story) else "Truyện chữ"
+	return "%s · %s · %d chương" % [kind, str(story.get("genre", "")), store.chapters_of(str(story.get("id", ""))).size()]
+
+func _sync_job_format(ui: Dictionary) -> void:
+	var story: Dictionary = ui["story_ref"]["story"]
+	var comic := store.is_comic(story)
+	var novel_card: Control = ui["novel_card"]
+	var comic_card: Control = ui["comic_card"]
+	if is_instance_valid(novel_card):
+		novel_card.visible = not comic
+	if is_instance_valid(comic_card):
+		comic_card.visible = comic
+	var submit: Button = ui.get("submit", null)
+	if submit != null and is_instance_valid(submit):
+		submit.text = "Mở Comic Studio · chọn 10 ảnh" if comic else "Đăng tin tuyển"
+	if not comic:
+		return
+	var note: Label = ui["comic_note"]
+	if not is_instance_valid(note):
+		return
+	var selection: Dictionary = app.comic_state.selection_for(str(story.get("id", "")))
+	var ids: Array = selection.get("image_ids", [])
+	if ids.size() == 10:
+		note.text = "Đã có bài test 10/10 ảnh ở chương %d · cọc 200 INK, tối đa 1 dịch giả mỗi ngôn ngữ, hàng chờ 30 ngày." % int(selection.get("chapter_index", 1))
+	else:
+		note.text = "Chưa đủ 10 ảnh cho truyện này. Mở Comic Studio, chọn chương và tích đúng 10 ảnh trước khi đăng tin."
 
 func _chapter_range(job: Dictionary) -> String:
 	var start := int(job.get("chapter_start", 1))

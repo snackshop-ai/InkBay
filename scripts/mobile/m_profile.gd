@@ -1,4 +1,4 @@
-﻿class_name MProfileView
+class_name MProfileView
 extends Control
 
 const REFERRAL_CODE := "HAVU-INK"
@@ -903,7 +903,7 @@ func _native_verification_card() -> Control:
 			box.add_child(UiKit.badge("Đang chờ hội đồng bản ngữ", UiKit.WARN_INK, UiKit.WARN_BG))
 			box.add_child(UiKit.wrap("Bài làm đã được phân ngẫu nhiên. Khi hội đồng đánh giá xong, quyền chấm phiên 3 ngày sẽ được mở nếu đạt.", 8, UiKit.INK_2))
 		else:
-			box.add_child(UiKit.wrap("Xác thực để đủ điều kiện đặt cọc 1 INK/lượt đánh giá bản dịch. Lượt đạt chuẩn được chia quỹ (100 + N) INK; đánh giá sơ sài hoặc không hợp tác sẽ mất cọc.", 8, UiKit.INK_2))
+			box.add_child(UiKit.wrap("Xác thực để đủ điều kiện đặt cọc 1 INK/lượt đánh giá bản dịch. Lượt đạt chuẩn được chia quỹ thù lao đúng 200 INK từ cọc ứng viên được chọn; đánh giá sơ sài hoặc không hợp tác sẽ mất cọc 1 INK.", 8, UiKit.INK_2))
 			var start := UiKit.button("Xác thực ngôn ngữ ngay", true, 9)
 			start.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 			start.pressed.connect(func() -> void: _open_native_quiz(selected_language))
@@ -916,7 +916,7 @@ func _open_native_verification(code: String) -> void:
 	var sheet: Dictionary = app.open_sheet("Xác thực · %s" % str(PROFILE_NATIVE_LANGUAGES.get(code, code)), 440.0)
 	var box: VBoxContainer = sheet["box"]
 	box.add_child(UiKit.wrap("Trạng thái: %s · Trust Score %d" % ["Đã xác thực" if code in status.get("verified", []) else str(assessment.get("status", "Chưa xác thực")), int(status.get("trust_score", 0))], 9, UiKit.INK_2))
-	box.add_child(UiKit.wrap("Mỗi lượt đánh giá trong phiên mù 3 ngày cần cọc 1 INK. Lượt hợp lệ được chia đều quỹ (100 + N) INK; danh tính các bên được giữ kín.", 8, UiKit.MUTED))
+	box.add_child(UiKit.wrap("Mỗi lượt đánh giá trong phiên mù 3 ngày cần cọc 1 INK. Lượt hợp lệ được chia đều quỹ thù lao đúng 200 INK từ cọc ứng viên được chọn; danh tính các bên được giữ kín.", 8, UiKit.MUTED))
 	if code not in status.get("verified", []) and str(assessment.get("status", "")) != "pending":
 		var take_test := UiKit.button("Làm bài kiểm tra mẫu", true, 10)
 		take_test.pressed.connect(func() -> void:
@@ -929,7 +929,7 @@ func _open_native_info() -> void:
 	var sheet: Dictionary = app.open_sheet("Quyền đánh giá bản ngữ", 420.0)
 	var box: VBoxContainer = sheet["box"]
 	box.add_child(UiKit.label("Phiên đánh giá mù 3 ngày", 15, UiKit.INK, true))
-	box.add_child(UiKit.wrap("Người dùng đã xác thực ngôn ngữ có thể nhận lượt đánh giá, cọc 1 INK mỗi lượt và được chia đều quỹ (100 + N) INK khi nhận xét đạt chuẩn. Cọc bị mất nếu bỏ lượt, đánh giá sơ sài hoặc không hợp tác.", 9, UiKit.INK_2))
+	box.add_child(UiKit.wrap("Người dùng đã xác thực ngôn ngữ có thể nhận lượt đánh giá, cọc 1 INK mỗi lượt và được chia đều quỹ thù lao đúng 200 INK từ cọc ứng viên được chọn khi nhận xét đạt chuẩn. Cọc 1 INK bị mất nếu bỏ lượt, đánh giá sơ sài hoặc không hợp tác.", 9, UiKit.INK_2))
 	box.add_child(UiKit.wrap("Bài kiểm tra trong bản demo được gửi đến nhóm đánh giá chéo mô phỏng. Danh tính ứng viên và người góp ý luôn được ẩn trong phiên mù.", 8, UiKit.MUTED))
 
 func _open_native_quiz(code: String) -> void:
@@ -994,7 +994,7 @@ func _role_entry_cards() -> Control:
 	section.add_child(_role_entry_card("Author Studio", "Quản lý tác phẩm, ứng viên và phiên đánh giá 3 ngày.", author_sub, "Mở khu vực Tác giả", app.open_author_center, UiKit.PINE, "author"))
 	var projects: Array = app.store.translator_projects()
 	var translator_status_text: String = "Chưa đăng ký" if app.store.translator_tier() == "none" else app.store.translator_tier_name()
-	var translator_sub := "%s · %d bản dịch đang chạy · cọc ứng tuyển 100 INK" % [translator_status_text, projects.size()]
+	var translator_sub := "%s · %d bản dịch đang chạy · cọc ứng tuyển 200 INK" % [translator_status_text, projects.size()]
 	section.add_child(_role_entry_card("Trung tâm Dịch giả", "Theo dõi hồ sơ, tiến độ dịch và khoản cọc.", translator_sub, "Mở Trung tâm Dịch giả", func() -> void: app.open_translator_center("overview"), UiKit.ACCENT, "translator"))
 	section.add_child(_translator_cert_card())
 	return section
@@ -1198,7 +1198,7 @@ func _activity_shortcuts() -> Control:
 	var rows := [
 		["Truyện đang đọc & đã lưu", "%d đang đọc · %d đã lưu" % [app.store.reading_stories().size(), app.store.saved_stories().size()], "library"],
 		["Chương đã mở khóa bằng INK", "%d chương trong tủ sách" % app.store.unlocked_chapters().size(), "unlocked"],
-		["Lịch sử đánh giá 3 ngày & cộng đồng", "Cọc 1 INK/lượt · chia quỹ (100 + N) INK", "reviews"]
+		["Lịch sử đánh giá 3 ngày & cộng đồng", "Cọc 1 INK/lượt · chia quỹ thù lao 200 INK", "reviews"]
 	]
 	for row_index in rows.size():
 		var row_data: Array = rows[row_index]

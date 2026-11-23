@@ -94,6 +94,11 @@ func _is_context_translator(story_id: String, story: Dictionary, current_user_id
 
 func _is_current_account_translator(story_id: String, story: Dictionary) -> bool:
 	if typeof(store.translator) == TYPE_DICTIONARY:
+		for contract in store.translator.get("translator_contracts", []):
+			if str(contract.get("status", "")) != "ACCEPTED_ACTIVE_CONTRACT":
+				continue
+			if str(contract.get("story_id", "")) == story_id:
+				return true
 		for project in store.translator.get("projects", []):
 			if str(project.get("story_id", "")) == story_id:
 				return true

@@ -639,6 +639,9 @@ func _reportable_stories() -> Array:
 
 
 func _submit_blocked_reason(story: Dictionary, reason: String) -> String:
+	var origin := StoryOriginEngine.origin_of_story(story)
+	if not StoryOriginEngine.reason_allowed(origin, reason):
+		return StoryOriginEngine.blocked_reason_text(origin, reason)
 	var case_data: Dictionary = state.case_for(str(story.get("id", "")), reason)
 	if case_data.is_empty():
 		return ""
@@ -666,7 +669,10 @@ func _refresh_submit_form() -> void:
 	var index := clampi(int(submit_form.get("story_index", 0)), 0, stories.size() - 1)
 	submit_form["story_index"] = index
 	var story: Dictionary = stories[index]
-	var reason := str(submit_form.get("reason", ReportCenterTypes.REASONS[0]))
+	var reason := str(submit_form.get("reason", ""))
+	if not StoryOriginEngine.reason_allowed(StoryOriginEngine.origin_of_story(story), reason):
+		reason = str(StoryOriginEngine.reasons_for_story(story)[0])
+	submit_form["reason"] = reason
 	var scope := str(submit_form.get("scope", "story"))
 	submit_form["blocked"] = _submit_blocked_reason(story, reason)
 	var hint := UiKit.wrap("", 7, UiKit.MUTED)
@@ -696,12 +702,14 @@ func _refresh_submit_form() -> void:
 		row.add_child(chip)
 	box.add_child(strip)
 	box.add_child(UiKit.label("Tác giả: %s" % str(story.get("author", "Tác giả")), 7, UiKit.MUTED))
+	box.add_child(StoryOriginComponents.source_card(story, true))
 
-	box.add_child(_field_label("Nhóm lỗi"))
-	box.add_child(_choice_chips(ReportCenterTypes.REASONS, ReportCenterTypes.REASONS, reason, func(key: String) -> void:
-		submit_form["reason"] = key
+	box.add_child(_field_label("Nhóm lỗi bản gốc"))
+	var picker := StoryOriginComponents.origin_reason_picker(StoryOriginEngine.origin_of_story(story), reason, func(code: String) -> void:
+		submit_form["reason"] = code
 		_refresh_submit_form()
-	))
+	)
+	box.add_child(picker["root"])
 
 	box.add_child(_field_label("Phạm vi"))
 	box.add_child(_choice_chips(["Cả bộ truyện", "Chương cụ thể"], ["story", "chapter"], scope, func(key: String) -> void:
@@ -754,8 +762,9 @@ func _refresh_submit_form() -> void:
 
 func _update_submit_state(hint: Label, button: Button) -> void:
 	var problem := str(submit_form.get("blocked", ""))
-	if problem.is_empty() and str(submit_form.get("evidence", "")).strip_edges().length() < 12:
-		problem = "Bằng chứng cần ít nhất 12 ký tự."
+	var min_chars := 30 if StoryOriginEngine.normalize_reason(str(submit_form.get("reason", ""))) == StoryOriginEngine.REASON_FAKE_SOURCE else 12
+	if problem.is_empty() and str(submit_form.get("evidence", "")).strip_edges().length() < min_chars:
+		problem = "Bằng chứng cần ít nhất %d ký tự." % min_chars
 	if problem.is_empty() and str(submit_form.get("scope", "story")) == "chapter" and str(submit_form.get("chapters", "")).strip_edges().is_empty():
 		problem = "Nhập chương cụ thể cần tố cáo."
 	if problem.is_empty() and state.wallet_available() < ReportCenterTypes.REPORT_DEPOSIT_INK - 0.000001:

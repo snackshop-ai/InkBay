@@ -1,6 +1,7 @@
 extends Control
 
 const RecruitmentFlow = preload("res://scripts/recruitment_flow_state.gd")
+const MarketplaceEngine = preload("res://scripts/translator_marketplace_engine.gd")
 
 const DESIGN := Vector2(390.0, 844.0)
 const BEZEL := 12.0
@@ -23,6 +24,7 @@ const TAB_NUMBERS := {"explore": "01", "library": "02", "studio": "03", "wallet"
 const DEMO_ACCOUNTS := [["Độc giả thường · Cấp 1", "reader_demo"], ["Độc giả Cấp 2 · Bảo Trân", "reader_tier2"], ["Độc giả Cấp 3 · Quốc Huy", "reader_tier3"], ["Tác giả · Hạ Vũ", "author_havu"], ["Dịch giả · Minh Anh", "translator_minhanh"]]
 
 var store := NetStore.new()
+var read_stats := ReadStatsState.new()
 var wallet_state := WalletState.new()
 var wallet_vault := WalletVaultState.new()
 var story_staking := StoryStakingEngine.new()
@@ -32,6 +34,7 @@ var language_assessment := AssessmentState.new()
 var translator_cert := TranslatorCertState.new()
 var moderator_cert := ModeratorCertState.new()
 var author_publish: AuthorPublishState
+var comic_state: ComicState
 
 var phone: Control
 var screen: Control
@@ -63,7 +66,9 @@ var current_user_id := "reader_demo"
 func _ready() -> void:
 	wallet_state.initialize(store)
 	wallet_vault.initialize(wallet_state, store)
+	wallet_state.wallet_vault = wallet_vault
 	story_staking.initialize(store, wallet_state)
+	read_stats.initialize(store)
 	report_center.initialize(store, wallet_state, current_user_id)
 	moderator_rank.initialize(current_user_id)
 	report_center.set_rank_state(moderator_rank)
@@ -74,11 +79,15 @@ func _ready() -> void:
 	if language_assessment.current_user_id != current_user_id:
 		language_assessment.set_current_user(current_user_id)
 	translator_cert.initialize(current_user_id)
+	store.bind_translator_cert(translator_cert)
 	moderator_cert.initialize(current_user_id)
 	report_center.set_moderator_cert(moderator_cert)
 	author_publish = AuthorPublishState.new(wallet_state, store, report_center)
 	author_publish.ensure_demo()
 	author_publish.process_refunds()
+	comic_state = ComicState.new()
+	comic_state.initialize(store, wallet_state, author_publish)
+	comic_state.set_demo_cert("en-vi")
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_build_backdrop()
 	_build_phone()
@@ -110,6 +119,8 @@ func _on_review_runtime_clock() -> void:
 	if report_center.process_due() > 0:
 		changed = true
 	if not author_publish.process_refunds().is_empty():
+		changed = true
+	if comic_state != null and not comic_state.sweep_waitlist().is_empty():
 		changed = true
 	var vault_changed := false
 	if not wallet_vault.release_due_translations().is_empty():
@@ -629,6 +640,20 @@ func show_studio() -> void:
 	_swap(view, "tab", "studio")
 
 
+func show_publish_story() -> void:
+	var view := MPublishStoryView.new()
+	view.build(self)
+	_swap(view, "detail")
+
+
+func show_comic_studio(section: String = "upload", slug: String = "", chapter: int = 1) -> void:
+	if comic_state == null:
+		return
+	var view := MComicView.new()
+	view.build(self, section, slug, chapter)
+	_swap(view, "detail")
+
+
 func show_translator_center(p_section: String = "overview", project_id: String = "") -> void:
 	var view := MTranslatorView.new()
 	view.build(self, p_section, project_id)
@@ -638,6 +663,8 @@ func show_translator_center(p_section: String = "overview", project_id: String =
 func process_review_runtime() -> bool:
 	var changed := false
 	if not RecruitmentFlow.process_due_sessions(store, wallet_state).is_empty():
+		changed = true
+	if not RecruitmentFlow.process_waitlist(store, wallet_state).is_empty():
 		changed = true
 	for expired in store.translator_expire_review_assignments():
 		wallet_state.settle_review_stake(str(expired.get("app_id", "")), false)
@@ -804,12 +831,21 @@ func show_discover() -> void:
 
 
 func show_story(slug: String, edition_code: String = "vi") -> void:
+	var comic_story: Dictionary = store.comic_by_slug(slug)
+	if not comic_story.is_empty():
+		show_comic_studio("reader", slug, 1)
+		return
 	var view := MStoryDetailView.new()
 	view.build(self, slug, edition_code)
 	_swap(view, "detail")
 
 
 func show_reader(slug: String, chapter_index: Variant, settings_open: bool = false, edition_code: String = "vi") -> void:
+	var comic_story: Dictionary = store.comic_by_slug(slug)
+	if not comic_story.is_empty():
+		_record_chapter_read(comic_story, int(chapter_index), "vi")
+		show_comic_studio("reader", slug, int(chapter_index))
+		return
 	var view := ReaderView.new()
 	var language_code := edition_code
 	var story: Dictionary = store.story_by_slug(slug)
@@ -821,8 +857,28 @@ func show_reader(slug: String, chapter_index: Variant, settings_open: bool = fal
 			language_available = true
 	if not language_available:
 		language_code = "vi"
+	_record_chapter_read(story, int(chapter_index), language_code)
 	view.build(self, slug, int(chapter_index), settings_open, language_code)
 	_swap(view, "detail")
+
+
+func _record_chapter_read(story: Dictionary, chapter_index: int, edition_code: String) -> void:
+	if story.is_empty():
+		return
+	var story_id := str(story.get("id", ""))
+	var chapter: Dictionary = store.get_chapter(story_id, chapter_index)
+	if chapter.is_empty():
+		return
+	if not bool(store.can_read(chapter).get("ok", false)):
+		return
+	read_stats.record_read(story_id, edition_code, str(chapter.get("id", "")), current_user_id)
+
+
+func refresh_read_stats() -> void:
+	if current_view != null and current_view.has_method("refresh_read_stats"):
+		current_view.call("refresh_read_stats")
+	if sim_drawer != null:
+		sim_drawer.refresh()
 
 
 func buy_pass_for(_p_slug: String) -> String:
@@ -848,6 +904,7 @@ func back_to_tab() -> void:
 
 func reset_demo() -> void:
 	store.reset_all()
+	read_stats.reset()
 	library_segment = "reading"
 	studio_section = "dashboard"
 	show_explore()
@@ -1099,3 +1156,462 @@ class CornerMask:
 			var a := lerpf(from_angle, to_angle, float(i) / float(steps))
 			pts.append(center + Vector2(cos(a), sin(a)) * radius)
 		return pts
+
+
+## Dọn trạng thái của các lần kiểm thử trước để bài smoke chạy lại được:
+# hoàn cọc còn treo, trả các hồ sơ mẫu EN về "Chờ tác giả", gỡ hợp đồng,
+# dự án và bản dịch phát sinh từ chính bài kiểm thử.
+func _debug_recruitment_reset() -> void:
+	var targets: Dictionary = {}
+	for application in store.translator_hiring_applications():
+		var app_id := str(application.get("id", ""))
+		var is_demo_en: bool = app_id in ["hire_demo_en_01", "hire_demo_en_02"]
+		var is_test := str(application.get("pen_name", "")).begins_with("Kiểm thử")
+		if not is_demo_en and not is_test:
+			continue
+		targets[app_id] = true
+		if wallet_state.translator_application_stakes.has(app_id):
+			wallet_state.refund_translator_application(app_id, "withdraw")
+	var kept: Array = []
+	for application in store.translator_hiring_applications():
+		var app_id := str(application.get("id", ""))
+		if not targets.has(app_id):
+			kept.append(application)
+			continue
+		if not bool(application.get("demo", false)):
+			var removed_post_id := str(application.get("post_id", ""))
+			for post in store.translator.get("hiring_posts", []):
+				if str(post.get("id", "")) == removed_post_id:
+					post["applicants"] = maxi(0, int(post.get("applicants", 0)) - 1)
+					break
+			continue
+		application["status"] = "Chờ tác giả xem hồ sơ"
+		application["stake_locked"] = true
+		for key in ["decision_note", "waitlist_until", "waitlist_reason", "expired_at", "refund_ink", "deposit_refunded"]:
+			application.erase(key)
+		kept.append(application)
+	store.translator["hiring_applications"] = kept
+	var flow_state: Dictionary = store.translator.get("recruitment_flow", {})
+	var sessions: Dictionary = flow_state.get("sessions", {})
+	for app_id in targets.keys():
+		if not sessions.has(app_id):
+			continue
+		if not str(app_id).begins_with("hire_demo_en_"):
+			sessions.erase(app_id)
+			continue
+		var session: Dictionary = sessions[app_id]
+		session["status"] = RecruitmentFlow.TYPES.SESSION_WAITING_AUTHOR
+		for key in ["contract_id", "contract_status", "revenue_lock_until", "waitlist_until", "waitlisted_at", "waitlist_reason", "waitlist_deposit_ink", "expired_at", "expired_refunded", "refund_ink", "decision_note", "decided_at", "payout_pending"]:
+			session.erase(key)
+	flow_state["sessions"] = sessions
+	var quality_cases: Dictionary = flow_state.get("quality_cases", {})
+	for case_id in quality_cases.keys():
+		var case_row: Dictionary = quality_cases[case_id]
+		if targets.has(str(case_row.get("application_id", ""))):
+			quality_cases.erase(case_id)
+	flow_state["quality_cases"] = quality_cases
+	var kept_quality_results: Array = []
+	for result in flow_state.get("quality_results", []):
+		var contract_key := str(result.get("contract_id", "")).trim_prefix("contract_")
+		if targets.has(contract_key):
+			continue
+		kept_quality_results.append(result)
+	flow_state["quality_results"] = kept_quality_results
+	store.translator["recruitment_flow"] = flow_state
+	var contracts: Array = []
+	for contract in store.translator.get("translator_contracts", []):
+		if targets.has(str(contract.get("application_id", ""))):
+			continue
+		contracts.append(contract)
+	store.translator["translator_contracts"] = contracts
+	var profile: Dictionary = store.translator.get("profile", {})
+	profile["has_translator_badge"] = not contracts.is_empty()
+	store.translator["profile"] = profile
+	var projects: Array = []
+	for project in store.translator.get("projects", []):
+		if targets.has(str(project.get("application_id", ""))):
+			continue
+		projects.append(project)
+	store.translator["projects"] = projects
+	var store_translations: Array = []
+	for translation in store.translator.get("author_translations", []):
+		if targets.has(str(translation.get("application_id", ""))):
+			continue
+		store_translations.append(translation)
+	store.translator["author_translations"] = store_translations
+	var hubs: Dictionary = store.translator.get("author_translation_hubs", {})
+	for author_key in hubs.keys():
+		var hub: Dictionary = hubs[author_key]
+		var translations: Array = []
+		for translation in hub.get("translations", []):
+			var linked := str(translation.get("application_id", ""))
+			if linked.begins_with("store_") and targets.has(linked.trim_prefix("store_")):
+				continue
+			translations.append(translation)
+		hub["translations"] = translations
+		hubs[author_key] = hub
+	store.translator["author_translation_hubs"] = hubs
+	store._save()
+
+
+func _debug_submit_test_application(post: Dictionary, pen_name: String) -> Dictionary:
+	var draft: Dictionary = TranslatorApplicationState.new_draft(post)
+	draft["pen_name"] = pen_name
+	draft["step"] = 2
+	draft["sample_translation"] = "Ngọn hải đăng đứng im lìm trên mỏm đá, ánh sáng vàng quét qua mặt biển đen như một lưỡi dao chậm rãi. Gió thổi từ phía đông mang theo mùi muối, mùi rêu và cả tiếng sóng vỡ vào chân đá. Người gác đèn ngồi bên cửa sổ, tay ôm chiếc cốc sứ đã sứt miệng, mắt nhìn về phía đường chân trời không một bóng thuyền. Ông nhớ lại đêm ba mươi năm trước, khi con tàu cuối cùng rời bến mà không ai kịp báo cho ông biết. Từ đó, ông ở lại đây, giữ ngọn đèn như giữ một lời hứa chưa thành. Mỗi tối, ông lau kính, thay dầu, rồi ngồi đợi. Không ai biết ông đợi điều gì, kể cả chính ông. Biển vẫn thế, vẫn rì rào như một người bạn già không bao giờ mỏi miệng. Và ngọn đèn vẫn sáng, kiên nhẫn như chính ông. Ông kể rằng mỗi con tàu đi ngang đều mang theo một câu chuyện chưa kể, và ông là người duy nhất còn nhớ tên của những con tàu ấy. Đêm xuống, ngọn đèn lại quay, chậm rãi và đều đặn, như một nhịp thở không bao giờ ngừng."
+	draft["acknowledgements"] = [true, true, true]
+	return store.translator_submit_hiring_application(str(post.get("id", "")), str(draft.get("experience", "")), str(draft.get("weekly_chapters", "")), "Hồ sơ kiểm thử tự động.", draft)
+
+
+## Tạo hồ sơ đã chốt phiên đánh giá cho bài smoke. Dùng cho hồ sơ thuộc tác
+# phẩm của chính tài khoản, nơi cổng chống tự dịch chặn nộp bài thật.
+func _debug_seed_marketplace_application(post: Dictionary, pen_name: String) -> Dictionary:
+	var now := int(Time.get_unix_time_from_system())
+	var application_id := "hire_smoke_%d_%d" % [now, randi() % 1000]
+	var sample_translation := "Người gác đèn ngồi bên cửa sổ, tay ôm chiếc cốc sứ đã sứt miệng và nhìn ra đường chân trời không một bóng thuyền. Ông nhớ đêm ba mươi năm trước, khi con tàu cuối cùng rời bến mà không ai kịp báo. Từ đó ông ở lại, giữ ngọn đèn như giữ một lời hứa chưa thành, mỗi tối lau kính, thay dầu rồi ngồi đợi. Biển vẫn rì rào như một người bạn già không bao giờ mỏi miệng, và ngọn đèn vẫn sáng, kiên nhẫn như chính ông."
+	var application := {
+		"id": application_id,
+		"post_id": str(post.get("id", "")),
+		"story_id": str(post.get("story_id", "")),
+		"story_title": str(post.get("story_title", "")),
+		"author": str(post.get("author", "")),
+		"author_id": str(post.get("author_id", "")),
+		"lang": str(post.get("code", "en")),
+		"lang_name": str(post.get("name", "")),
+		"source_language": MarketplaceEngine.job_source(post),
+		"target_language": MarketplaceEngine.job_target(post),
+		"pair_key": MarketplaceEngine.job_pair_key(post),
+		"deposit_ink": MarketplaceEngine.STAKE_INK,
+		"deposit_refunded": false,
+		"pen_name": pen_name,
+		"status": RecruitmentFlow.TYPES.SESSION_WAITING_AUTHOR,
+		"stake_locked": true,
+		"submitted_at": now - 6 * 86400,
+		"application_profile": {"pen_name": pen_name, "translator_percent": 30.0, "sample_translation": sample_translation},
+		"demo": false
+	}
+	var applications: Array = store.translator_hiring_applications()
+	applications.push_front(application)
+	store.translator["hiring_applications"] = applications
+	var state: Dictionary = store.translator.get("recruitment_flow", {})
+	var sessions: Dictionary = state.get("sessions", {})
+	var votes: Array = []
+	var reviewer_ids: Array = []
+	for index in range(4):
+		var reviewer_id := "smoke_native_%02d_%d" % [index, now]
+		reviewer_ids.append(reviewer_id)
+		votes.append({
+			"reviewer_id": reviewer_id, "fidelity": 5.0, "naturalness": 4.0,
+			"voice": 4.0, "no_machine": 5.0, "decision": "Đạt",
+			"comment": "Bản dịch đối chiếu sát nghĩa, giữ đúng giọng kể và cách xưng hô; nhận xét ẩn danh tổng hợp cho tác giả.",
+			"cooperated": true, "authenticated": true, "trust_score": 90,
+			"careless_flags": 0, "submitted_at": now - 5 * 86400
+		})
+	var report: Dictionary = ReviewSettlementEngine.settle(votes, reviewer_ids, MarketplaceEngine.STAKE_INK)
+	var language := MarketplaceEngine.job_target(post)
+	sessions[application_id] = {
+		"id": "recruit_smoke_%d" % now,
+		"application_id": application_id,
+		"job_id": str(post.get("id", "")),
+		"target_language": language,
+		"language_name": RecruitmentFlowTypes.language_name(language),
+		"genre": str(post.get("genre", "Văn học")),
+		"sample_source": str(post.get("sample_source", "")),
+		"sample_translation": sample_translation,
+		"started_at": now - 6 * 86400,
+		"expires_at": now - 3 * 86400,
+		"status": RecruitmentFlow.TYPES.SESSION_WAITING_AUTHOR,
+		"base_pool_leaf": MarketplaceEngine.STAKE_INK,
+		"review_assignments": [],
+		"invite_cohort_size": reviewer_ids.size(),
+		"staked_reviewer_ids": reviewer_ids,
+		"votes": votes,
+		"report": report,
+		"settled_at": int(report.get("settled_at", now)),
+		"demo": false
+	}
+	state["sessions"] = sessions
+	store.translator["recruitment_flow"] = state
+	store._save()
+	return application
+
+
+func debug_recruitment_smoke() -> Dictionary:
+	var report := {"checks": {}}
+	var checks: Dictionary = report["checks"]
+	_debug_recruitment_reset()
+	AuthorTranslationState.ensure(store, str(store.creator_author))
+	var cert_en_before := translator_cert.status("en-vi")
+	var cert_ko_before := translator_cert.status("ko-vi")
+	var test_wallet := wallet_state.clone_for_test()
+	store.set_account_role("reader")
+	checks["demo_author_badge_active"] = store.has_author_badge_flag()
+	checks["demo_author_moderation_locked"] = not str(store.reviewer_conflict_reason()).is_empty()
+	var own_post: Dictionary = {}
+	var ko_post: Dictionary = {}
+	for item in store.translator_hiring_posts():
+		if str(item.get("id", "")) == "authorjob_s1_en":
+			own_post = item
+		elif str(item.get("id", "")) == "authorjob_s1_ko":
+			ko_post = item
+	var post: Dictionary = {}
+	var other_post: Dictionary = {}
+	for item in store.translator_hiring_posts():
+		if str(item.get("status", "")) != "Đang mở" or store.translator_is_own_story(item):
+			continue
+		var target := MarketplaceEngine.job_target(item)
+		if post.is_empty() and target == "en":
+			post = item
+		elif other_post.is_empty() and target not in ["en", "ko"]:
+			other_post = item
+	if ko_post.is_empty():
+		for item in store.translator_hiring_posts():
+			if str(item.get("status", "")) == "Đang mở" and MarketplaceEngine.job_target(item) == "ko":
+				ko_post = item
+				break
+	checks["post_found"] = not post.is_empty()
+	checks["ko_post_found"] = not ko_post.is_empty()
+	checks["own_post_found"] = not own_post.is_empty()
+	report["post_id"] = str(post.get("id", ""))
+	report["ko_post_id"] = str(ko_post.get("id", ""))
+	if post.is_empty() or ko_post.is_empty() or own_post.is_empty():
+		report["error"] = "post_missing"
+		_debug_restore_cert_statuses(cert_en_before, cert_ko_before)
+		_merge_smoke_checks(report, checks)
+		print("SMOKE_REPORT " + JSON.stringify(report))
+		return report
+
+	translator_cert.set_status("en-vi", TranslatorCertTypes.STATUS_ACTIVE, "Kiểm thử tự động")
+	translator_cert.set_status("ko-vi", TranslatorCertTypes.STATUS_ACTIVE, "Kiểm thử tự động")
+	store.bind_translator_cert(translator_cert)
+	var active_pairs: Array = translator_cert.active_pairs()
+	checks["cert_filter_matches"] = MarketplaceEngine.job_matches_cert(post, active_pairs)
+	checks["cert_filter_blocks_other"] = not other_post.is_empty() and not MarketplaceEngine.job_matches_cert(other_post, active_pairs)
+	checks["job_pair_is_bilingual"] = MarketplaceEngine.job_pair_key(post) == MarketplaceEngine.pair_key("vi", "en")
+	checks["job_author_is_other"] = not store.translator_is_own_story(post)
+	checks["own_story_detected"] = store.translator_is_own_story(own_post)
+	store.set_account_role("author")
+	checks["author_role_blocks_review"] = not str(store.reviewer_conflict_reason()).is_empty()
+	store.set_demo_author_badge(false)
+	checks["reader_role_can_review"] = str(store.reviewer_conflict_reason()).is_empty()
+	store.set_demo_author_badge(true)
+	var reviewer_state: Dictionary = store.translator.get("reviewer", {})
+	var had_demo_en: bool = "en" in reviewer_state.get("demo_verified_languages", [])
+	if not had_demo_en:
+		RecruitmentFlow.set_demo_verification(store, "en", true)
+	checks["native_review_cert_matches"] = store.translator_can_review_lang("en")
+	checks["native_review_cert_blocks_other"] = not store.translator_can_review_lang("ja")
+	if not had_demo_en:
+		RecruitmentFlow.set_demo_verification(store, "en", false)
+	var guarded: Dictionary = store.translator_submit_hiring_application(str(other_post.get("id", "")), "1–3 năm", "2 chương/tuần", "Hồ sơ kiểm thử tự động.", {})
+	checks["cert_guard_blocks_submit"] = not bool(guarded.get("ok", true)) and str(guarded.get("code", "")) == "cert_mismatch"
+	checks["deposit_rule_ok"] = bool(MarketplaceEngine.validate_deposit(post, active_pairs, test_wallet.available_leaf, false, store.translator_viewer_identity()).get("ok", false))
+	var self_gate: Dictionary = MarketplaceEngine.validate_deposit(own_post, active_pairs, test_wallet.available_leaf, false, store.translator_viewer_identity())
+	checks["self_translation_blocked"] = not bool(self_gate.get("ok", true)) and str(self_gate.get("code", "")) == "self_translation"
+	var wallet_before_self: float = test_wallet.available_leaf
+	var stakes_before_self: int = test_wallet.translator_application_stakes.size()
+	var self_submit: Dictionary = _debug_submit_test_application(own_post, "Kiểm thử tự dịch")
+	checks["self_translation_store_blocked"] = not bool(self_submit.get("ok", true)) and str(self_submit.get("code", "")) == "self_translation"
+	checks["self_translation_message_exact"] = str(self_submit.get("message", "")) == MarketplaceEngine.SELF_TRANSLATION_MESSAGE
+	checks["self_translation_no_wallet_change"] = is_equal_approx(test_wallet.available_leaf, wallet_before_self) and test_wallet.translator_application_stakes.size() == stakes_before_self
+	checks["self_translation_no_application"] = not store.translator_hiring_applications().any(func(row: Dictionary) -> bool: return str(row.get("post_id", "")) == str(own_post.get("id", "")) and str(row.get("pen_name", "")) == "Kiểm thử tự dịch")
+
+	var before := test_wallet.available_leaf
+	var submitted: Dictionary = _debug_submit_test_application(post, "Kiểm thử tự động A")
+	checks["submit_ok"] = bool(submitted.get("ok", false))
+	report["submit_message"] = str(submitted.get("message", ""))
+	if not bool(submitted.get("ok", false)):
+		_debug_restore_cert_statuses(cert_en_before, cert_ko_before)
+		_merge_smoke_checks(report, checks)
+		print("SMOKE_REPORT " + JSON.stringify(report))
+		return report
+	var application: Dictionary = submitted.get("application", {})
+	var application_id := str(application.get("id", ""))
+	var story_title := str(post.get("story_title", ""))
+	checks["cross_author_application_ok"] = str(application.get("author", "")) != str(store.creator_author) and str(application.get("post_id", "")) == str(post.get("id", ""))
+	checks["stake_ok"] = bool(test_wallet.stake_translator_application(application_id, story_title).get("ok", false))
+	store.translator_mark_hiring_application_staked(application_id)
+	checks["escrow_200"] = is_equal_approx(float(test_wallet.translator_application_stakes.get(application_id, -1.0)), 200.0)
+	checks["available_minus_200"] = is_equal_approx(test_wallet.available_leaf, before - 200.0)
+	var started: Dictionary = RecruitmentFlow.start_session(store, test_wallet, application_id)
+	checks["session_ok"] = bool(started.get("ok", false))
+	var session: Dictionary = started.get("session", {})
+	var session_id := str(session.get("id", ""))
+	checks["reviewing_status_exact"] = MarketplaceEngine.status_headline(str(RecruitmentFlow.session_for_application(store, application_id).get("status", ""))) == "Đang đánh giá"
+
+	var closed: Dictionary = RecruitmentFlow.simulate_end(store, test_wallet, session_id)
+	checks["review_closed"] = bool(closed.get("ok", false))
+	var closed_report: Dictionary = RecruitmentFlow.session_for_application(store, application_id).get("report", {})
+	checks["four_criteria_report"] = closed_report.has("fidelity_median") and closed_report.has("naturalness_median") and closed_report.has("voice_median") and closed_report.has("no_machine_median")
+	checks["escrow_kept_until_decision"] = is_equal_approx(float(test_wallet.translator_application_stakes.get(application_id, -1.0)), 200.0)
+
+	var waitlist_peer_id := "hire_demo_en_02"
+	var peer_before := test_wallet.available_leaf
+	var peer_stake: Dictionary = test_wallet.stake_translator_application(waitlist_peer_id, str(own_post.get("story_title", "Người Giữ Đèn Biển")))
+	checks["peer_stake_ok"] = bool(peer_stake.get("ok", false))
+	var preview: Dictionary = RecruitmentFlow.accept_preview(store, str(store.creator_author), "hire_demo_en_01")
+	var preview_lines: Array = preview.get("consequences", {}).get("lines", [])
+	var preview_text := " ".join(PackedStringArray(preview_lines))
+	checks["accept_preview_warns"] = bool(preview.get("ok", false)) and preview_lines.size() >= 5
+	checks["accept_preview_mentions_rules"] = preview_text.contains("200 INK") and preview_text.contains("30 ngày") and preview_text.contains("90 ngày")
+	var accepted: Dictionary = RecruitmentFlow.author_decision(store, str(store.creator_author), "hire_demo_en_01", true, "Kiểm thử: chấp nhận 1 dịch giả cho ngôn ngữ EN.", test_wallet)
+	checks["accept_single_translator_ok"] = bool(accepted.get("ok", false))
+	report["accept_message"] = str(accepted.get("message", ""))
+	var waitlisted_status := str(RecruitmentFlow.session_for_application(store, waitlist_peer_id).get("status", ""))
+	checks["waitlisted"] = waitlisted_status == RecruitmentFlow.TYPES.SESSION_WAITLISTED
+	var waitlist_session: Dictionary = RecruitmentFlow.session_for_application(store, waitlist_peer_id)
+	checks["waitlist_label_exact"] = MarketplaceEngine.status_headline(waitlisted_status, RecruitmentFlow.waitlist_days_left(waitlist_session)) == "Trong hàng chờ · còn 30 ngày"
+	checks["waitlist_escrow_200"] = is_equal_approx(float(test_wallet.translator_application_stakes.get(waitlist_peer_id, -1.0)), 200.0)
+	checks["contract_badge_active"] = store.has_translator_contract()
+	checks["translator_conflict_lock"] = not str(store.reviewer_conflict_reason()).is_empty()
+	var active_contract: Dictionary = {}
+	for contract in store.translator_contracts():
+		if str(contract.get("application_id", "")) == "hire_demo_en_01":
+			active_contract = contract
+			break
+	checks["contract_revenue_lock_90d"] = int(active_contract.get("revenue_lock_days", 0)) == 90 and int(active_contract.get("revenue_lock_until", 0)) > int(Time.get_unix_time_from_system())
+	checks["contract_locks_rights"] = active_contract.get("locked_rights", []).has("moderation_vote") and active_contract.get("locked_rights", []).has("self_stake")
+	checks["self_stake_blocked"] = not bool(story_staking.can_stake_story("s1").get("ok", true))
+	checks["vault_self_stake_blocked"] = not bool(wallet_vault.stake(10.0, "Người Giữ Đèn Biển").get("ok", true))
+	var duplicate: Dictionary = RecruitmentFlow.author_decision(store, str(store.creator_author), waitlist_peer_id, true, "Kiểm thử: chấp nhận trùng ngôn ngữ.", test_wallet)
+	checks["second_accept_blocked"] = not bool(duplicate.get("ok", true))
+	report["second_accept_message"] = str(duplicate.get("message", ""))
+
+	RecruitmentFlow.expire_waitlists_now(store)
+	RecruitmentFlow.process_waitlist(store, test_wallet)
+	var expired_status := str(RecruitmentFlow.session_for_application(store, waitlist_peer_id).get("status", ""))
+	checks["expired"] = expired_status == RecruitmentFlow.TYPES.SESSION_EXPIRED
+	checks["expired_label_exact"] = MarketplaceEngine.status_headline(expired_status, 0, true) == "Hết 30 ngày · đã hoàn 200 INK"
+	checks["refunded_exactly"] = is_equal_approx(test_wallet.available_leaf, peer_before)
+	var waitlist_refund_visible := false
+	for entry in test_wallet.ledger:
+		if str(entry.get("application_id", "")) == waitlist_peer_id and str(entry.get("status", "")).contains("Hết 30 ngày") and str(entry.get("status", "")).contains("hoàn"):
+			waitlist_refund_visible = true
+	checks["waitlist_refund_ledger_visible"] = waitlist_refund_visible
+	report["wallet_net_delta"] = snappedf(test_wallet.available_leaf - before, 0.01)
+
+	if not ko_post.is_empty():
+		var before_selected := test_wallet.available_leaf
+		var supply_before_accept := 0.0
+		var supply_after_accept := 0.0
+		var ko_author := str(ko_post.get("author", store.creator_author))
+		var seeded_b: Dictionary = _debug_seed_marketplace_application(ko_post, "Kiểm thử tự động B")
+		var app_b := str(seeded_b.get("id", ""))
+		var selected_ok := not app_b.is_empty()
+		if selected_ok:
+			selected_ok = bool(test_wallet.stake_translator_application(app_b, str(ko_post.get("story_title", ""))).get("ok", false))
+			store.translator_mark_hiring_application_staked(app_b)
+			supply_before_accept = _smoke_supply(test_wallet, store)
+			var accept_b: Dictionary = RecruitmentFlow.author_decision(store, ko_author, app_b, true, "Kiểm thử: chấp nhận hồ sơ thật.", test_wallet)
+			selected_ok = selected_ok and bool(accept_b.get("ok", false))
+			supply_after_accept = _smoke_supply(test_wallet, store)
+		checks["selected_deposit_forfeited"] = selected_ok and is_equal_approx(test_wallet.available_leaf, before_selected - 200.0)
+		checks["selected_no_escrow_left"] = selected_ok and not test_wallet.translator_application_stakes.has(app_b)
+		checks["economy_conserved_on_accept"] = selected_ok and is_equal_approx(supply_after_accept, supply_before_accept)
+		checks["no_recruitment_pool_left"] = selected_ok and is_equal_approx(test_wallet.recruitment_pool_locked_leaf, 0.0)
+		var consumed := false
+		for entry in test_wallet.ledger:
+			if str(entry.get("application_id", "")) == app_b and str(entry.get("status", "")).contains("không hoàn lại"):
+				consumed = true
+		checks["ledger_marks_forfeit"] = consumed
+
+		if selected_ok:
+			var quality_story_id := str(ko_post.get("story_id", ""))
+			var quality_story: Dictionary = store.story_by_id(quality_story_id)
+			var translator_name := "Kiểm thử tự động B"
+			var test_vault := wallet_vault.clone_for_test()
+			test_vault.wallet = test_wallet
+			test_vault.now_override = 0
+			test_wallet.wallet_vault = test_vault
+			var translation_count_before: int = test_vault.translation.size()
+			var available_before_lock := test_wallet.available_leaf
+			var earnings_before := int(store.translator.get("earnings", {}).get("available", 0))
+			checks["revenue_contract_detected"] = test_wallet.should_lock_translation_revenue(quality_story, translator_name)
+			var split := {"author_pct": 60.0, "translator_pct": 30.0, "platform_pct": 10.0, "translator": translator_name}
+			test_wallet._credit_chapter_revenue(quality_story, 100.0, split, "Chương 3 · Bản dịch kiểm thử")
+			var locked_entry: Dictionary = {}
+			for entry in test_vault.translation:
+				if str(entry.get("status", "")) == WalletVaultTypes.TX_LOCKED and str(entry.get("translator", "")) == translator_name:
+					locked_entry = entry
+					break
+			checks["translation_revenue_locked"] = not locked_entry.is_empty() and is_equal_approx(float(locked_entry.get("amount_ink", 0.0)), 30.0)
+			checks["translation_earnings_not_credited"] = int(store.translator.get("earnings", {}).get("available", 0)) == earnings_before
+			checks["translation_available_unchanged"] = is_equal_approx(test_wallet.available_leaf, available_before_lock)
+			var tip_result := test_wallet.tip_content(quality_story, "translator", translator_name, 5.0)
+			checks["direct_tip_immediate"] = bool(tip_result.get("ok", false)) and test_vault.translation.size() == translation_count_before + 1
+			var early_release := test_vault.release_translation(str(locked_entry.get("id", "")))
+			checks["revenue_lock_blocks_early_release"] = not bool(early_release.get("ok", true))
+			var available_before_release := test_wallet.available_leaf
+			test_vault.now_override = int(test_vault.now()) + 91 * 86400
+			checks["translation_remaining_zero_after_90d"] = int(test_vault.translation_remaining(locked_entry)) == 0
+			var released := test_vault.release_translation(str(locked_entry.get("id", "")))
+			checks["translation_released_after_90d"] = bool(released.get("ok", false)) and is_equal_approx(test_wallet.available_leaf, available_before_release + 30.0)
+			checks["translation_release_ledger"] = test_vault.ledger.any(func(row: Dictionary) -> bool: return str(row.get("type", "")) == WalletVaultTypes.TYPE_TRANSLATION_RELEASE and is_equal_approx(float(row.get("change", 0.0)), 30.0))
+			test_wallet.wallet_vault = wallet_vault
+
+			var wallet_before_quality := test_wallet.available_leaf
+			var q1: Dictionary = RecruitmentFlow.report_translation_quality(store, quality_story_id, "ko", 3, "Bản dịch sai xưng hô và sắc thái ở đoạn đối thoại chính.", "Kiểm thử độc giả")
+			checks["quality_report_ok"] = bool(q1.get("ok", false)) and is_equal_approx(float(q1.get("case", {}).get("chapter_refund_ink", -1.0)), 0.0)
+			var case1 := str(q1.get("case", {}).get("id", ""))
+			checks["quality_case_visible_to_author"] = RecruitmentFlow.author_quality_cases(store, ko_author).any(func(row: Dictionary) -> bool: return str(row.get("id", "")) == case1)
+			var retained: Dictionary = RecruitmentFlow.author_quality_decision(store, ko_author, case1, false, "Giữ hợp đồng nhưng cảnh cáo lỗi xưng hô.")
+			checks["quality_retain_ok"] = bool(retained.get("ok", false)) and int(retained.get("contract", {}).get("warning_count", 0)) == 1
+			checks["quality_retain_no_refund"] = is_equal_approx(float(retained.get("case", {}).get("chapter_refund_ink", -1.0)), 0.0) and is_equal_approx(test_wallet.available_leaf, wallet_before_quality)
+			var q2: Dictionary = RecruitmentFlow.report_translation_quality(store, quality_story_id, "ko", 4, "Bản dịch dịch máy thô, sai nghĩa nhiều câu quan trọng.", "Kiểm thử độc giả")
+			var case2 := str(q2.get("case", {}).get("id", ""))
+			var terminated: Dictionary = RecruitmentFlow.author_quality_decision(store, ko_author, case2, true, "Chấm dứt hợp đồng do vi phạm chất lượng bản dịch.")
+			checks["quality_terminate_ok"] = bool(terminated.get("ok", false)) and str(terminated.get("contract", {}).get("status", "")) == "TERMINATED_QUALITY_BREACH"
+			checks["quality_terminate_no_refund"] = is_equal_approx(float(terminated.get("case", {}).get("chapter_refund_ink", -1.0)), 0.0) and is_equal_approx(test_wallet.available_leaf, wallet_before_quality)
+			checks["quality_result_recorded"] = RecruitmentFlow.quality_results_for_translator(store).any(func(row: Dictionary) -> bool: return str(row.get("case_id", "")) == case2 and bool(row.get("terminated", false)) and is_equal_approx(float(row.get("chapter_refund_ink", -1.0)), 0.0))
+
+		var unit_wallet := test_wallet.clone_for_test()
+		unit_wallet.available_leaf = 1000.0
+		unit_wallet.locked_leaf = 0.0
+		unit_wallet.review_locked_leaf = 0.0
+		unit_wallet.translator_application_locked_leaf = 0.0
+		unit_wallet.recruitment_pool_locked_leaf = 0.0
+		unit_wallet.translator_application_stakes = {}
+		unit_wallet.recruitment_pool_stakes = {}
+		unit_wallet.recruitment_review_stakes = {}
+		unit_wallet.ledger = []
+		unit_wallet.stake_recruitment_review("unit_session", "native_current")
+		unit_wallet.stake_translator_application("unit_app", "Kiểm thử bảo toàn")
+		unit_wallet.commit_translator_application_to_review_pool("unit_app", "unit_session")
+		var unit_before_reward := unit_wallet.available_leaf + unit_wallet.locked_leaf
+		unit_wallet.settle_recruitment_review("unit_session", "native_current", true, 40.0, "Đạt chuẩn")
+		var unit_after_reward := unit_wallet.available_leaf + unit_wallet.locked_leaf
+		checks["review_reward_funded_by_pool"] = is_equal_approx(unit_after_reward, unit_before_reward) and is_equal_approx(unit_wallet.recruitment_pool_remaining("unit_session"), 160.0)
+		var unit_remainder := unit_wallet.settle_recruitment_pool_base("unit_session")
+		checks["pool_remainder_only_returned"] = is_equal_approx(unit_remainder, 160.0) and is_equal_approx(unit_wallet.available_leaf + unit_wallet.locked_leaf, unit_after_reward - 160.0)
+
+	_debug_recruitment_reset()
+	_debug_restore_cert_statuses(cert_en_before, cert_ko_before)
+	_merge_smoke_checks(report, checks)
+	print("SMOKE_REPORT " + JSON.stringify(report))
+	return report
+
+
+func _debug_restore_cert_statuses(cert_en_before: String, cert_ko_before: String) -> void:
+	if translator_cert.status("en-vi") != cert_en_before:
+		translator_cert.set_status("en-vi", cert_en_before, "Hoàn tác kiểm thử tự động")
+	if translator_cert.status("ko-vi") != cert_ko_before:
+		translator_cert.set_status("ko-vi", cert_ko_before, "Hoàn tác kiểm thử tự động")
+
+
+## Đưa từng kết quả kiểm tra lên khóa cấp cao nhất để bộ chạy kiểm thử
+# đọc được assertion theo tên, đồng thời giữ nhóm "checks" đầy đủ.
+func _merge_smoke_checks(report: Dictionary, checks: Dictionary) -> void:
+	for key in checks.keys():
+		report[str(key)] = bool(checks[key])
+	report["passed"] = checks.values().all(func(value) -> bool: return bool(value))
+	report["failed"] = checks.keys().filter(func(key) -> bool: return not bool(checks[key]))
+
+
+## Tổng INK của hệ thống trong bài kiểm thử: ví + số dư người chấm bên ngoài + quỹ dự phòng.
+# Dùng để chứng minh một lần chấp nhận không làm tăng tổng cung.
+func _smoke_supply(wallet: WalletState, source_store: NetStore) -> float:
+	var flow := RecruitmentFlow.ensure(source_store)
+	var external := 0.0
+	for value in flow.get("reviewer_balances", {}).values():
+		external += float(value)
+	return snappedf(wallet.available_leaf + wallet.locked_leaf + external + float(flow.get("treasury_leaf", 0.0)), 0.01)

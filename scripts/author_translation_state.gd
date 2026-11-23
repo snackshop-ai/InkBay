@@ -63,6 +63,7 @@ static func _sync_jobs_to_translator(store: NetStore, hub: Dictionary) -> void:
 				post["unlock_price_leaf"] = float(job.get("unlock_price_leaf", 10.0))
 				post["genre"] = str(job.get("genre", "Văn học"))
 				post["author"] = str(job.get("author", ""))
+				post["author_id"] = store.author_account_id(str(job.get("author", "")))
 				break
 		if exists:
 			continue
@@ -75,6 +76,7 @@ static func _sync_jobs_to_translator(store: NetStore, hub: Dictionary) -> void:
 			"platform_pct": float(job.get("platform_pct", TYPES.PLATFORM_PERCENT)),
 			"unlock_price_leaf": float(job.get("unlock_price_leaf", 10.0)),
 			"genre": str(job.get("genre", "Văn học")), "author": str(job.get("author", "")),
+			"author_id": store.author_account_id(str(job.get("author", ""))),
 			"name": language_name(str(job.get("target_language", "en"))),
 			"share": int(job.get("translator_pct", 30)), "pace": str(job.get("weekly_pace", "")),
 			"note": "Tuyển dịch %s → %s · %s" % [language_name(str(job.get("source_language", "vi"))), language_name(str(job.get("target_language", "en"))), str(job.get("genre", ""))],
@@ -120,7 +122,8 @@ static func create_job(store: NetStore, author: String, payload: Dictionary) -> 
 	var job_id := "authorjob_%d_%d" % [int(Time.get_unix_time_from_system()), jobs.size()]
 	var created_at_epoch := int(Time.get_unix_time_from_system())
 	var job := {
-		"id": job_id, "author": author, "story_id": story_id, "story_title": str(story.get("title", "")),
+		"id": job_id, "author": author, "author_id": store.author_account_id(author),
+		"story_id": story_id, "story_title": str(story.get("title", "")),
 		"genre": str(story.get("genre", "")), "chapter_count": chapter_count,
 		"chapter_start": chapter_start, "chapter_end": chapter_end, "source_language": source_language,
 		"target_language": target_language, "sample_source": sample, "criteria": criteria.duplicate(),
@@ -141,6 +144,7 @@ static func create_job(store: NetStore, author: String, payload: Dictionary) -> 
 		"sample_source": sample, "source_language": source_language, "target_language": target_language,
 		"author_pct": author_pct, "translator_pct": translator_pct, "platform_pct": platform_pct,
 		"unlock_price_leaf": float(job.get("unlock_price_leaf", 10.0)), "genre": str(story.get("genre", "Văn học")), "author": author,
+		"author_id": store.author_account_id(author),
 		"pace": str(job.get("weekly_pace", "")), "note": "%s → %s · %s" % [language_name(source_language), language_name(target_language), str(story.get("genre", ""))],
 		"status": "Đang mở", "applicants": 0, "created": str(job.get("created_at", ""))
 	})

@@ -15,6 +15,21 @@ var last_result: Dictionary = {}
 var seed_version := 0
 var accepting_shifts := true
 var ledger: Array = []
+var persist_enabled := true
+
+
+## Trạng thái sạch dùng riêng cho bài kiểm thử: không đọc/ghi user://report_center.json
+# và không đụng tới hồ sơ tố cáo đang mở của người dùng.
+func new_for_test(p_store: Variant, p_wallet: Variant, p_user_id: String = "reader_demo") -> void:
+	store = p_store
+	wallet = p_wallet
+	current_user_id = p_user_id
+	cases = []
+	last_result = {}
+	ledger = []
+	accepting_shifts = true
+	seed_version = -1
+	persist_enabled = false
 
 
 func initialize(p_store: Variant, p_wallet: Variant, p_user_id: String = "reader_demo") -> void:
@@ -620,16 +635,23 @@ func my_report_cases() -> Array:
 func submit_report(story: Dictionary, reason: String, evidence: String, chapters: String, scope: String, user_name: String = "Độc giả", source: String = "") -> Dictionary:
 	if store == null or wallet == null or story.is_empty():
 		return {"ok": false, "message": "Không tìm thấy truyện để gửi tố cáo."}
-	if not ReportCenterTypes.REASONS.has(reason):
+	var reason_code := StoryOriginEngine.normalize_reason(reason)
+	if reason_code.is_empty():
 		return {"ok": false, "message": "Chọn nhóm lỗi hợp lệ."}
+	var story_origin := StoryOriginEngine.origin_of_story(story)
+	if not StoryOriginEngine.reason_allowed(story_origin, reason_code):
+		return {"ok": false, "message": StoryOriginEngine.blocked_reason_text(story_origin, reason_code)}
+	var reason_label := StoryOriginEngine.reason_filter_label(reason_code)
 	var clean_evidence := evidence.strip_edges()
 	if clean_evidence.length() < 12:
 		return {"ok": false, "message": "Bằng chứng cần ít nhất 12 ký tự để hội đồng đối chiếu."}
+	if reason_code == StoryOriginEngine.REASON_FAKE_SOURCE and clean_evidence.length() < 30:
+		return {"ok": false, "message": "Tố cáo khai man nguồn cần bằng chứng cụ thể (ít nhất 30 ký tự) để đối chiếu chủ sở hữu Web2."}
 	var clean_chapters := chapters.strip_edges()
 	if scope == "chapter" and clean_chapters.is_empty():
 		return {"ok": false, "message": "Chọn chương cụ thể cần tố cáo."}
 	var story_id := str(story.get("id", ""))
-	var case_data := _find_case(story_id, reason)
+	var case_data := _find_case(story_id, reason_code)
 	if not case_data.is_empty() and ReportCenterTypes.is_resolved(case_data):
 		return {"ok": false, "message": "Vụ việc này đã có kết luận cuối cùng; không thể gửi thêm tố cáo cùng nhóm lỗi."}
 	if not case_data.is_empty() and _has_reporter(case_data, current_user_id):
@@ -645,7 +667,7 @@ func submit_report(story: Dictionary, reason: String, evidence: String, chapters
 	if wallet_available() < deposit - 0.000001:
 		return {"ok": false, "message": "Cần %s INK để đặt cọc tố cáo; số dư khả dụng không đủ. Hãy nạp thêm INK vào ví." % UiKit.token(deposit)}
 	if case_data.is_empty():
-		case_data = _new_case(story, reason, clean_evidence, clean_chapters, scope, source)
+		case_data = _new_case(story, reason_code, clean_evidence, clean_chapters, scope, source)
 		cases.push_front(case_data)
 	var case_id := str(case_data.get("id", ""))
 	var lock: Dictionary = wallet.lock_report_deposit(deposit, "Cọc tố cáo · %s" % str(story.get("title", "Tác phẩm")), "Cọc 20 INK · cửa sổ gom 30 ngày, ngưỡng 5 độc giả.", case_id)
@@ -663,7 +685,7 @@ func submit_report(story: Dictionary, reason: String, evidence: String, chapters
 		"refunded": false,
 		"at": _now()
 	})
-	store.report(story_id, reason, {
+	store.report(story_id, reason_label, {
 		"deposit_leaf": deposit,
 		"evidence": clean_evidence,
 		"chapter_numbers": clean_chapters,
@@ -671,6 +693,8 @@ func submit_report(story: Dictionary, reason: String, evidence: String, chapters
 		"reporter": user_name,
 		"reporter_user_id": current_user_id,
 		"report_center_case_id": case_id,
+		"reason_code": reason_code,
+		"reason_label": StoryOriginEngine.reason_label(reason_code),
 		"status": "Đang gom tố cáo 30 ngày"
 	})
 	_append_ledger("report_deposit", "Khóa cọc tố cáo · %s" % str(story.get("title", "")), 0.0, case_id, "Đã khóa %s INK." % UiKit.token(deposit))
@@ -850,6 +874,83 @@ func resolve_case(case_id: String, verdict: String = "") -> Dictionary:
 	return _finalize(case_data, final_verdict, _now())
 
 
+## Chủ sở hữu duy nhất của khoản tịch thu: Trung tâm Tố cáo chốt VI PHẠM bản gốc.
+# 1) Tịch thu đúng một lần 1.000 INK ký quỹ truyện còn trong ví.
+# 2) Áp dụng Phương án A cho doanh thu bản dịch đang khóa 90 ngày của truyện.
+# 3) Ghi biên lai ngược vào hồ sơ ký quỹ để Studio không tất toán lần hai.
+func _settle_story_violation(case_data: Dictionary, plan: Dictionary, now: int) -> Dictionary:
+	var story_id := str(case_data.get("story_id", ""))
+	var title := str(case_data.get("story_title", "Tác phẩm"))
+	var result := {
+		"story_forfeit_ink": 0.0,
+		"story_forfeit_ok": false,
+		"story_forfeit_skipped": false,
+		"option_a_entries": 0,
+		"option_a_refund_ink": 0.0,
+		"option_a_plan": {}
+	}
+	if bool(case_data.get("story_forfeited", false)):
+		result["story_forfeit_skipped"] = true
+		result["story_forfeit_ok"] = bool(case_data.get("story_forfeit_ok", false))
+		result["story_forfeit_ink"] = float(case_data.get("story_forfeit_ink", 0.0))
+		result["option_a_entries"] = int(case_data.get("option_a_entries", 0))
+		result["option_a_refund_ink"] = float(case_data.get("option_a_refund_ink", 0.0))
+		return result
+	var forfeited_ink := 0.0
+	var forfeit_ok := false
+	if wallet != null and wallet.has_method("forfeit_story_escrow"):
+		var forfeit: Dictionary = wallet.forfeit_story_escrow(
+			story_id,
+			"Tịch thu ký quỹ · %s" % title,
+			"Trung tâm Tố cáo chốt VI PHẠM bản gốc: tịch thu 1.000 INK và chia 20% / 80%.",
+			str(case_data.get("id", ""))
+		)
+		forfeit_ok = bool(forfeit.get("ok", false))
+		if forfeit_ok:
+			forfeited_ink = ReportCenterTypes.STORY_DEPOSIT_INK
+			_append_ledger("story_escrow_forfeit", "Tịch thu ký quỹ truyện · %s" % title, 0.0, str(case_data.get("id", "")), "Tịch thu 1.000 INK cọc 90 ngày; khoản này tài trợ quỹ 20% / 80%.")
+	for escrow in (wallet.story_escrows if wallet != null else []):
+		if str(escrow.get("story_id", "")) != story_id:
+			continue
+		escrow["status"] = AuthorPublishTypes.STATUS_FORFEITED
+		escrow["settlement"] = plan.duplicate(true)
+		escrow["resolution"] = {
+			"verdict": ReportCenterTypes.VERDICT_VIOLATION,
+			"at": now,
+			"message": "Trung tâm Tố cáo chốt VI PHẠM: tịch thu ký quỹ 90 ngày và chia quỹ 20% / 80%."
+		}
+		escrow["resolved_at"] = now
+	var option_a_entries := 0
+	var option_a_refund := 0.0
+	var vault: Variant = wallet.wallet_vault if wallet != null else null
+	if vault != null and vault.has_method("violate_translation"):
+		for entry in vault.translation.duplicate():
+			if typeof(entry) != TYPE_DICTIONARY:
+				continue
+			if str(entry.get("story_id", "")) != story_id:
+				continue
+			if str(entry.get("status", "")) != WalletVaultTypes.TX_LOCKED:
+				continue
+			var applied: Dictionary = vault.violate_translation(str(entry.get("id", "")))
+			if bool(applied.get("ok", false)):
+				option_a_entries += 1
+				option_a_refund += float(applied.get("plan", {}).get("refund_total_ink", 0.0))
+				result["option_a_plan"] = applied.get("plan", {})
+	result["story_forfeit_ok"] = forfeit_ok
+	result["story_forfeit_ink"] = forfeited_ink
+	result["option_a_entries"] = option_a_entries
+	result["option_a_refund_ink"] = snappedf(option_a_refund, 0.01)
+	case_data["story_forfeited"] = true
+	case_data["story_forfeit_ok"] = forfeit_ok
+	case_data["story_forfeit_ink"] = forfeited_ink
+	case_data["option_a_entries"] = option_a_entries
+	case_data["option_a_refund_ink"] = snappedf(option_a_refund, 0.01)
+	if option_a_entries > 0:
+		_append_ledger("option_a_refund", "Hoàn INK mở khóa (Phương án A) · %s" % title, 0.0, str(case_data.get("id", "")), "%d khoản doanh thu bản dịch bị hủy; hoàn %s INK cho độc giả đã mở khóa." % [option_a_entries, UiKit.token(option_a_refund)])
+	_save()
+	return result
+
+
 func _finalize(case_data: Dictionary, verdict: String, now: int) -> Dictionary:
 	var case_id := str(case_data.get("id", ""))
 	var case_title := str(case_data.get("story_title", "Tác phẩm"))
@@ -858,6 +959,9 @@ func _finalize(case_data: Dictionary, verdict: String, now: int) -> Dictionary:
 	var lines: Array = []
 	var payout := 0.0
 	var with_appeal := bool(plan.get("with_appeal", false))
+	var violation_settlement: Dictionary = {}
+	if verdict == ReportCenterTypes.VERDICT_VIOLATION:
+		violation_settlement = _settle_story_violation(case_data, plan, now)
 	for reporter in case_data.get("reporters", []):
 		if typeof(reporter) != TYPE_DICTIONARY or bool(reporter.get("settled", false)):
 			continue
@@ -974,6 +1078,7 @@ func _finalize(case_data: Dictionary, verdict: String, now: int) -> Dictionary:
 		"at": now,
 		"with_appeal": with_appeal,
 		"plan": plan,
+		"story_settlement": violation_settlement,
 		"agreement_permille": int(resolution.get("agreement_permille", 0)),
 		"user_payout_ink": snappedf(payout, 0.01),
 		"user_lines": lines
@@ -990,17 +1095,30 @@ func _finalize(case_data: Dictionary, verdict: String, now: int) -> Dictionary:
 		"at": now,
 		"user_payout_ink": snappedf(payout, 0.01),
 		"rank_updates": rank_updates,
+		"story_settlement": violation_settlement,
 		"message": "Vụ %s · %s · phiên này %s." % [case_title, ReportCenterTypes.verdict_label(verdict), payout_text]
 	}
 	_save()
 	return {
 		"ok": true,
-		"message": "Đã chốt vụ %s: %s. Quỹ %s INK chia 20%% / 80%%. Phiên này %s." % [case_title, ReportCenterTypes.verdict_label(verdict), UiKit.token(float(plan.get("total_ink", 0.0))) if verdict == ReportCenterTypes.VERDICT_VIOLATION else "0", payout_text],
+		"message": _final_message(case_title, verdict, plan, payout_text, violation_settlement),
 		"case": case_data,
 		"plan": plan,
+		"story_settlement": violation_settlement,
 		"payout_ink": snappedf(payout, 0.01),
 		"lines": lines
 	}
+
+
+func _final_message(case_title: String, verdict: String, plan: Dictionary, payout_text: String, story_settlement: Dictionary) -> String:
+	if verdict != ReportCenterTypes.VERDICT_VIOLATION:
+		return "Đã chốt vụ %s: %s. Giữ nguyên ký quỹ 90 ngày; phiên này %s." % [case_title, ReportCenterTypes.verdict_label(verdict), payout_text]
+	var text := "Đã chốt vụ %s: VI PHẠM. Quỹ %s INK chia 20%% / 80%%. Phiên này %s." % [case_title, UiKit.token(float(plan.get("total_ink", 0.0))), payout_text]
+	if bool(story_settlement.get("story_forfeit_ok", false)):
+		text += " Đã tịch thu 1.000 INK ký quỹ."
+	if int(story_settlement.get("option_a_entries", 0)) > 0:
+		text += " Phương án A hoàn %s INK mở khóa cho độc giả." % UiKit.token(float(story_settlement.get("option_a_refund_ink", 0.0)))
+	return text
 
 
 func current_last_result() -> Dictionary:
@@ -1151,6 +1269,7 @@ func _close_l1(case_data: Dictionary, result_verdict: String, now: int) -> void:
 		var appeal := appeal_of(case_data)
 		if str(appeal.get("state", ReportCenterTypes.APPEAL_NONE)) == ReportCenterTypes.APPEAL_NONE:
 			appeal["state"] = ReportCenterTypes.APPEAL_OPEN
+			appeal["deposit_ink"] = ReportCenterTypes.APPEAL_DEPOSIT_INK
 			appeal["requested_at"] = now
 			appeal["deadline"] = now + ReportCenterTypes.APPEAL_WINDOW_HOURS * 3600
 			case_data["appeal"] = appeal
@@ -1581,6 +1700,7 @@ func _load() -> void:
 	var saved_cases: Variant = parsed.get("cases", [])
 	if typeof(saved_cases) == TYPE_ARRAY:
 		cases = saved_cases
+		_migrate_case_origins()
 	var saved_result: Variant = parsed.get("last_result", {})
 	if typeof(saved_result) == TYPE_DICTIONARY:
 		last_result = saved_result
@@ -1592,6 +1712,8 @@ func _load() -> void:
 
 
 func _save() -> void:
+	if not persist_enabled:
+		return
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file == null:
 		return
@@ -1622,6 +1744,22 @@ func _reseed() -> void:
 	cases = ReportCenterData.seed_cases(store) + kept
 
 
+func _migrate_case_origins() -> void:
+	for case_data in cases:
+		if typeof(case_data) != TYPE_DICTIONARY:
+			continue
+		var code := StoryOriginEngine.normalize_reason(case_data.get("reason_code", case_data.get("reason", "")))
+		if not code.is_empty():
+			case_data["reason_code"] = code
+			if not case_data.has("reason_label"):
+				case_data["reason_label"] = StoryOriginEngine.reason_label(code)
+		if not case_data.has("origin") and store != null and store.has_method("story_by_id"):
+			var story: Dictionary = store.story_by_id(str(case_data.get("story_id", "")))
+			if not story.is_empty():
+				case_data["origin"] = StoryOriginEngine.origin_of_story(story)
+				case_data["web2_source"] = StoryOriginEngine.source_of_story(story)
+
+
 func _migrate_store_reports() -> void:
 	if store == null:
 		return
@@ -1630,8 +1768,8 @@ func _migrate_store_reports() -> void:
 	for report in reports:
 		if str(report.get("report_center_case_id", "")) != "":
 			continue
-		var reason := str(report.get("reason", ""))
-		if not ReportCenterTypes.REASONS.has(reason):
+		var reason := StoryOriginEngine.normalize_reason(report.get("reason", ""))
+		if reason.is_empty():
 			continue
 		var story: Dictionary = store.story_by_id(str(report.get("story_id", "")))
 		if story.is_empty():
@@ -1659,7 +1797,10 @@ func _migrate_store_reports() -> void:
 
 func _new_case(story: Dictionary, reason: String, evidence: String, chapters: String, scope: String, source: String) -> Dictionary:
 	var now := _now()
-	var case_id := "case_%s_%d_%d" % [str(story.get("id", "story")).replace("story_", ""), absi(reason.hash()) % 997, now]
+	var reason_code := StoryOriginEngine.normalize_reason(reason)
+	var story_origin := StoryOriginEngine.origin_of_story(story)
+	var story_source := StoryOriginEngine.source_of_story(story)
+	var case_id := "case_%s_%d_%d" % [str(story.get("id", "story")).replace("story_", ""), absi(reason_code.hash()) % 997, now]
 	return {
 		"id": case_id,
 		"story_id": str(story.get("id", "")),
@@ -1667,7 +1808,11 @@ func _new_case(story: Dictionary, reason: String, evidence: String, chapters: St
 		"story_title": str(story.get("title", "Tác phẩm")),
 		"author": str(story.get("author", "Tác giả")),
 		"author_user_id": ReportCenterData.author_user_id_for(str(story.get("author", ""))),
-		"reason": reason,
+		"reason": StoryOriginEngine.reason_filter_label(reason_code),
+		"reason_code": reason_code,
+		"reason_label": StoryOriginEngine.reason_label(reason_code),
+		"origin": story_origin,
+		"web2_source": story_source,
 		"scope": scope,
 		"chapters": chapters if scope == "chapter" else "Cả bộ truyện",
 		"evidence": evidence,
@@ -1690,10 +1835,14 @@ func _new_case(story: Dictionary, reason: String, evidence: String, chapters: St
 
 
 func _find_case(story_id: String, reason: String) -> Dictionary:
+	var wanted := StoryOriginEngine.normalize_reason(reason)
 	for case_data in cases:
 		if typeof(case_data) != TYPE_DICTIONARY:
 			continue
-		if str(case_data.get("story_id", "")) == story_id and str(case_data.get("reason", "")) == reason:
+		if str(case_data.get("story_id", "")) != story_id:
+			continue
+		var existing := StoryOriginEngine.normalize_reason(case_data.get("reason_code", case_data.get("reason", "")))
+		if existing == wanted:
 			return case_data
 	return {}
 

@@ -45,6 +45,11 @@ static func validate_publish(draft: Dictionary, available_ink: float, already_fu
 		return "Hãy chọn thể loại chính."
 	if not bool(draft.get("rights_confirmed", false)):
 		return "Cần xác nhận quyền tác giả và quy tắc xuất bản."
+	var origin := AuthorPublishTypes.normalize_origin(draft.get("origin", AuthorPublishTypes.ORIGINAL_CREATION))
+	if origin == AuthorPublishTypes.WEB2_SOURCE:
+		var source_error := validate_publish_source(origin, draft.get("web2_source", {}), str(draft.get("web2_code", "")))
+		if not source_error.is_empty():
+			return source_error
 	var chapter_title := str(draft.get("chapter_title", "")).strip_edges()
 	var chapter_body := str(draft.get("chapter_body", "")).strip_edges()
 	if not chapter_title.is_empty() and chapter_body.length() < AuthorPublishTypes.MIN_CHAPTER_CHARS:
@@ -54,28 +59,67 @@ static func validate_publish(draft: Dictionary, available_ink: float, already_fu
 		return "Cần đủ 1.000 INK ký quỹ. Thiếu %s INK." % UiKit.token(shortfall)
 	return ""
 
+## Kiểm tra Khối Minh Bạch Nguồn Gốc Web2. Trả về "" khi hợp lệ.
+static func validate_publish_source(origin: String, source: Variant, code: String = "") -> String:
+	if AuthorPublishTypes.normalize_origin(origin) != AuthorPublishTypes.WEB2_SOURCE:
+		return ""
+	var source_error := StoryOriginEngine.validate_source(source)
+	if not source_error.is_empty():
+		return source_error
+	var cleaned_code := code.strip_edges().to_upper().replace(" ", "")
+	if not cleaned_code.is_empty() and (cleaned_code.length() < 6 or cleaned_code.length() > 24 or not _is_code(cleaned_code)):
+		return "Mã xác minh (tùy chọn) gồm 6–24 chữ cái hoặc chữ số, đặt ở phần mô tả tài khoản Web2."
+	return ""
+
+
 static func validate_proof(origin: String, web2_title: String, web2_url: String, code: String) -> Dictionary:
-	if origin == AuthorPublishTypes.ORIGIN_FIRST:
+	var normalized := AuthorPublishTypes.normalize_origin(origin)
+	if normalized == AuthorPublishTypes.ORIGINAL_CREATION:
 		return {
 			"ok": true,
 			"verified": true,
-			"label": "Đã xác thực tác giả gốc",
-			"reason": "Tác phẩm được khai báo viết lần đầu trên InkDAO; không có bản Web2 trùng nội dung."
+			"label": "Tự sáng tác",
+			"reason": "Tác phẩm do bạn khai báo sáng tác mới; có thể bị tố cáo bản quyền lẫn quy chuẩn nội dung."
 		}
-	var title := web2_title.strip_edges()
-	var url := web2_url.strip_edges()
-	var cleaned_code := code.strip_edges().to_upper().replace(" ", "")
-	if title.length() < 3:
-		return {"ok": false, "verified": false, "label": "Chưa xác thực chính chủ", "reason": "Nhập tên tác phẩm trên Web2 (ít nhất 3 ký tự)."}
-	if not (url.begins_with("https://") and url.contains(".")) or url.length() < 12:
-		return {"ok": false, "verified": false, "label": "Chưa xác thực chính chủ", "reason": "Liên kết Web2 phải là URL HTTPS hợp lệ."}
-	if cleaned_code.length() < 6 or cleaned_code.length() > 24 or not _is_code(cleaned_code):
-		return {"ok": false, "verified": false, "label": "Chưa xác thực chính chủ", "reason": "Mã xác minh gồm 6–24 chữ cái hoặc chữ số, đặt ở phần mô tả tài khoản Web2."}
+	var source := {
+		"platform": str(web2_title).strip_edges(),
+		"url": str(web2_url).strip_edges(),
+		"original_author": str(web2_title).strip_edges(),
+		"rights_status": AuthorPublishTypes.WEB2_RIGHTS_STATUSES[1],
+		"transparency_note": ""
+	}
+	var source_error := validate_publish_source(normalized, source, code)
+	if not source_error.is_empty():
+		return {"ok": false, "verified": false, "label": "Chưa đủ Khối Minh Bạch Nguồn", "reason": source_error}
 	return {
 		"ok": true,
 		"verified": true,
-		"label": "Đã xác thực tác giả gốc",
-		"reason": "Mã %s sẽ được đối chiếu ở phần mô tả tài khoản Web2 trước khi gắn nhãn." % cleaned_code
+		"label": "Nguồn Web2 minh bạch",
+		"reason": "Đã khai báo nền tảng, liên kết, tác giả gốc và tình trạng quyền đăng."
+	}
+
+
+static func validate_origin_declaration(origin: String, source: Dictionary, code: String = "") -> Dictionary:
+	var normalized := AuthorPublishTypes.normalize_origin(origin)
+	if normalized == AuthorPublishTypes.ORIGINAL_CREATION:
+		return {
+			"ok": true,
+			"verified": true,
+			"label": "Tự sáng tác",
+			"reason": "Cam kết tác phẩm do bạn sáng tác mới, chưa lấy từ nguồn Web2 khác."
+		}
+	var source_error := validate_publish_source(normalized, source, code)
+	if not source_error.is_empty():
+		return {"ok": false, "verified": false, "label": "Chưa đủ Khối Minh Bạch Nguồn", "reason": source_error}
+	return {
+		"ok": true,
+		"verified": true,
+		"label": "Nguồn Web2 minh bạch",
+		"reason": "Đã khai báo %s · %s · quyền đăng: %s." % [
+			str(source.get("platform", "")).strip_edges(),
+			str(source.get("original_author", "")).strip_edges(),
+			str(source.get("rights_status", "")).strip_edges()
+		]
 	}
 
 static func _is_code(value: String) -> bool:
@@ -89,14 +133,31 @@ static func _is_code(value: String) -> bool:
 	return true
 
 static func proof_payload(origin: String, web2_title: String, web2_url: String, code: String) -> Dictionary:
-	var check := validate_proof(origin, web2_title, web2_url, code)
+	var normalized := AuthorPublishTypes.normalize_origin(origin)
+	if normalized == AuthorPublishTypes.ORIGINAL_CREATION:
+		return proof_payload_from_source(normalized, {}, code)
+	var source := {
+		"platform": str(web2_title).strip_edges(),
+		"url": str(web2_url).strip_edges(),
+		"original_author": str(web2_title).strip_edges(),
+		"rights_status": AuthorPublishTypes.WEB2_RIGHTS_STATUSES[1],
+		"transparency_note": ""
+	}
+	return proof_payload_from_source(normalized, source, code)
+
+
+static func proof_payload_from_source(origin: String, source: Dictionary, code: String = "") -> Dictionary:
+	var normalized := AuthorPublishTypes.normalize_origin(origin)
+	var clean_source := StoryOriginEngine.source_payload(source, code)
+	var check := validate_origin_declaration(normalized, clean_source, code)
 	return {
-		"origin": origin,
+		"origin": normalized,
 		"verified": bool(check.get("verified", false)),
-		"label": str(check.get("label", "Chưa xác thực chính chủ")),
+		"label": str(check.get("label", "Chưa đủ Khối Minh Bạch Nguồn")),
 		"reason": str(check.get("reason", "")),
-		"web2_title": web2_title.strip_edges(),
-		"web2_url": web2_url.strip_edges(),
+		"web2_title": str(clean_source.get("platform", "")),
+		"web2_url": str(clean_source.get("url", "")),
+		"web2_source": clean_source,
 		"code": code.strip_edges().to_upper()
 	}
 
@@ -111,6 +172,8 @@ static func new_escrow(story_id: String, title: String, author: String, author_u
 		"started_at": now,
 		"refund_due_at": refund_due_at(now),
 		"status": AuthorPublishTypes.STATUS_SAFE,
+		"origin": str(proof.get("origin", AuthorPublishTypes.ORIGINAL_CREATION)),
+		"web2_source": proof.get("web2_source", {}).duplicate(true) if typeof(proof.get("web2_source", {})) == TYPE_DICTIONARY else {},
 		"proof": proof.duplicate(true),
 		"notice": {},
 		"appeal": {},

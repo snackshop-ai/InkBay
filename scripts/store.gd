@@ -1,8 +1,17 @@
-﻿class_name NetStore
+class_name NetStore
 extends RefCounted
 
 const SAVE_PATH := "user://netchu_save.json"
 const CONTENT_PATH := "res://content/library.json"
+const COMIC_PATH := "res://content/comics.json"
+const MARKET = preload("res://scripts/translator_marketplace_engine.gd")
+
+const AUTHOR_ACCOUNT_IDS := {
+	"Hạ Vũ": "author_havu",
+	"Trần Mộc": "author_tranmoc",
+	"Linh San": "author_linhsan",
+	"Đỗ Nam": "author_donam"
+}
 
 const AUTHOR_PROFILES := {
 	"Hạ Vũ": {"handle": "@havu", "followers": 12400, "verified": true, "color": "#3f5a52", "bio": "Trinh thám ở những nơi có muối trong gió."},
@@ -72,6 +81,7 @@ var xp_cycle_cap := 5000.0
 var saved: Dictionary = {}
 var offline: Dictionary = {}
 var read_log: Dictionary = {}
+var read_stats_data: Dictionary = {}
 var earn_today: Dictionary = {}
 var follows: Dictionary = {}
 var reports: Array = []
@@ -80,21 +90,25 @@ var extra_chapters: Array = []
 var creator: Dictionary = {}
 var creator_author := "Hạ Vũ"
 var platform_revenue_ink := 0.0
+var translator_cert_state: Variant = null
 var custom_stories: Array = []
 var author_program: Dictionary = {}
 var translator: Dictionary = {}
 var translator_demo: Dictionary = {}
 var current_role := "reader"
+var comic_meta: Dictionary = {}
 
 
 func _init() -> void:
 	_load_content()
+	_load_comics()
 	_seed_defaults()
 	_load_save()
 	_ensure_native_reviewer_state()
 	_ensure_native_validation_reviewers()
 	_apply_edits()
 	_apply_extra_chapters()
+	_migrate_translator_marketplace()
 	if comments.is_empty():
 		_seed_comments()
 
@@ -324,6 +338,160 @@ func _sample_ledger() -> Array:
 	]
 
 
+func _load_comics() -> void:
+	var text := FileAccess.get_file_as_string(COMIC_PATH)
+	if text.is_empty():
+		return
+	var parsed: Variant = JSON.parse_string(text)
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return
+	var data: Dictionary = parsed
+	comic_meta = data.duplicate(true)
+	for raw in data.get("comics", []):
+		if typeof(raw) != TYPE_DICTIONARY:
+			continue
+		var comic: Dictionary = raw
+		var comic_id := str(comic.get("id", ""))
+		if comic_id.is_empty():
+			continue
+		comic["format"] = "COMIC"
+		comic["is_comic"] = true
+		if story_by_id(comic_id).is_empty():
+			stories.append(comic)
+		for raw_chapter in comic.get("chapters", []):
+			if typeof(raw_chapter) != TYPE_DICTIONARY:
+				continue
+			var chapter: Dictionary = raw_chapter
+			var index := int(chapter.get("index", 1))
+			var chapter_id := "%s-%d" % [comic_id, index]
+			if not chapter_by_id(chapter_id).is_empty():
+				continue
+			var price := maxi(0, int(chapter.get("price", 0)))
+			var images: Array = chapter.get("images", [])
+			chapters.append({
+				"id": chapter_id,
+				"story_id": comic_id,
+				"index": index,
+				"title": str(chapter.get("title", "Chương %d" % index)),
+				"price": price,
+				"body": ["Trang %d · %s" % [index, str(chapter.get("title", "Chương"))]],
+				"format": "COMIC",
+				"images": images.duplicate(true)
+			})
+
+
+func register_comic(comic: Dictionary) -> bool:
+	if comic.is_empty():
+		return false
+	var comic_id := str(comic.get("id", "")).strip_edges()
+	if comic_id.is_empty():
+		return false
+	var row: Dictionary = comic.duplicate(true)
+	row["format"] = "COMIC"
+	row["is_comic"] = true
+	if not row.has("tags"):
+		row["tags"] = ["Truyện tranh", str(row.get("genre", "Đời thường"))]
+	if not row.has("featured"):
+		row["featured"] = false
+	if not row.has("updated"):
+		row["updated"] = "Hôm nay"
+	if not row.has("glyph"):
+		row["glyph"] = 34
+	var replaced := false
+	for i in range(stories.size()):
+		if typeof(stories[i]) == TYPE_DICTIONARY and str((stories[i] as Dictionary).get("id", "")) == comic_id:
+			stories[i] = row
+			replaced = true
+			break
+	if not replaced:
+		stories.push_front(row)
+	for raw_chapter in row.get("chapters", []):
+		if typeof(raw_chapter) != TYPE_DICTIONARY:
+			continue
+		var chapter: Dictionary = raw_chapter
+		var index := int(chapter.get("index", 1))
+		var chapter_id := "%s-%d" % [comic_id, index]
+		var price := maxi(0, int(chapter.get("price", 0)))
+		var payload := {
+			"id": chapter_id,
+			"story_id": comic_id,
+			"index": index,
+			"title": str(chapter.get("title", "Chương %d" % index)),
+			"price": price,
+			"body": ["Trang %d · %s" % [index, str(chapter.get("title", "Chương"))]],
+			"format": "COMIC",
+			"images": (chapter.get("images", []) as Array).duplicate(true)
+		}
+		var existing := -1
+		for j in range(chapters.size()):
+			if typeof(chapters[j]) == TYPE_DICTIONARY and str((chapters[j] as Dictionary).get("id", "")) == chapter_id:
+				existing = j
+				break
+		if existing >= 0:
+			chapters[existing] = payload
+		else:
+			chapters.append(payload)
+	if not comic_meta.has("comics"):
+		comic_meta["comics"] = []
+	var listed: Array = comic_meta.get("comics", [])
+	var seen := false
+	for item in listed:
+		if typeof(item) == TYPE_DICTIONARY and str((item as Dictionary).get("id", "")) == comic_id:
+			seen = true
+			break
+	if not seen:
+		listed.append(row)
+	return true
+
+func comics() -> Array:
+	var out: Array = []
+	for story in stories:
+		if typeof(story) == TYPE_DICTIONARY and str(story.get("format", "")) == "COMIC":
+			out.append(story)
+	return out
+
+
+func comic_by_id(id: String) -> Dictionary:
+	for story in stories:
+		if str(story.get("format", "")) != "COMIC":
+			continue
+		if str(story.get("id", "")) == id:
+			return story
+	return {}
+
+
+func comic_by_slug(slug: String) -> Dictionary:
+	for story in stories:
+		if str(story.get("format", "")) != "COMIC":
+			continue
+		if str(story.get("slug", "")) == slug:
+			return story
+	return {}
+
+
+func is_comic(story: Dictionary) -> bool:
+	return str(story.get("format", "")) == "COMIC"
+
+
+func comic_chapter_images(story_id: String, chapter_index: int) -> Array:
+	var chapter := get_chapter(story_id, chapter_index)
+	return chapter.get("images", [])
+
+
+func comic_upload_demo() -> Array:
+	var rows: Array = comic_meta.get("upload_demo", [])
+	return rows.duplicate(true)
+
+
+func comic_image_spec() -> Dictionary:
+	var spec: Variant = comic_meta.get("image_spec", {})
+	if typeof(spec) != TYPE_DICTIONARY:
+		return ComicTypes.SPEC.duplicate(true)
+	var merged := ComicTypes.SPEC.duplicate(true)
+	for key in (spec as Dictionary).keys():
+		merged[key] = spec[key]
+	return merged
+
 func story_by_slug(slug: String) -> Dictionary:
 	for story in stories:
 		if story.get("slug", "") == slug:
@@ -443,6 +611,7 @@ func _save() -> void:
 		"saved": saved.keys(),
 		"offline": offline.keys(),
 		"read_log": read_log.keys(),
+		"read_stats": read_stats_data,
 		"earn_today": earn_today,
 		"follows": follows.keys(),
 		"reports": reports,
@@ -452,7 +621,7 @@ func _save() -> void:
 		"creator_author": creator_author,
 		"platform_revenue_ink": platform_revenue_ink,
 		"custom_stories": custom_stories,
-		"author_program": {"status": str(author_program.get("status", "inactive"))},
+		"author_program": author_program.duplicate(true),
 		"translator": translator,
 		"account_role": current_role
 	}
@@ -493,6 +662,9 @@ func _load_save() -> void:
 		offline[str(id)] = true
 	for id in parsed.get("read_log", []):
 		read_log[str(id)] = true
+	var saved_read_stats: Variant = parsed.get("read_stats", {})
+	if typeof(saved_read_stats) == TYPE_DICTIONARY:
+		read_stats_data = (saved_read_stats as Dictionary).duplicate(true)
 	var saved_earn: Dictionary = parsed.get("earn_today", {})
 	for key in saved_earn.keys():
 		earn_today[str(key)] = saved_earn[key]
@@ -509,7 +681,9 @@ func _load_save() -> void:
 	creator_author = str(parsed.get("creator_author", creator_author))
 	platform_revenue_ink = float(parsed.get("platform_revenue_ink", platform_revenue_ink))
 	var saved_program: Dictionary = parsed.get("author_program", {})
-	author_program = {"status": str(saved_program.get("status", "inactive"))}
+	author_program = saved_program.duplicate(true)
+	author_program["status"] = str(author_program.get("status", "inactive"))
+	author_program["badge"] = bool(author_program.get("badge", false))
 	var saved_translator: Dictionary = parsed.get("translator", {})
 	for key in saved_translator.keys():
 		translator[str(key)] = saved_translator[key]
@@ -543,7 +717,7 @@ func _apply_edits() -> void:
 		if story.is_empty():
 			continue
 		var data: Dictionary = edits[story_id]
-		for key in ["title", "synopsis", "status", "genre", "primary_genre", "tags", "secondary_genres", "source_language", "author_pen_name", "cover_url", "cover_preset_id", "default_chapter_price_leaf", "free_chapters_count", "open_for_translation", "translation_target_language", "author_pct", "translator_pct", "platform_pct", "rights_confirmed"]:
+		for key in ["title", "synopsis", "status", "genre", "primary_genre", "tags", "secondary_genres", "source_language", "author_pen_name", "cover_url", "cover_preset_id", "default_chapter_price_leaf", "free_chapters_count", "open_for_translation", "translation_target_language", "author_pct", "translator_pct", "platform_pct", "rights_confirmed", "origin", "web2_source", "web2_code"]:
 			if data.has(key):
 				story[key] = data[key]
 		if data.has("free_chapters_count"):
@@ -862,7 +1036,73 @@ func author_status() -> String:
 
 
 func author_badge_active() -> bool:
-	return current_role == "author"
+	return current_role == "author" or bool(author_program.get("badge", false))
+
+
+## Huy hiệu đã kiếm được: giữ nguyên kể cả khi vai trò hiển thị đổi sang độc giả/dịch giả.
+func has_author_badge_flag() -> bool:
+	return current_role == "author" or bool(author_program.get("badge", false))
+
+
+func has_translator_badge_flag() -> bool:
+	if current_role == "translator":
+		return true
+	if has_translator_contract():
+		return true
+	return bool(translator.get("profile", {}).get("has_translator_badge", false))
+
+
+## Mã tài khoản của một tác giả. Dữ liệu mẫu dùng tên hiển thị, nên quy đổi
+# ổn định sang mã để luật chống tự dịch không phụ thuộc dấu tiếng Việt.
+func author_account_id(author_name: String) -> String:
+	var clean := author_name.strip_edges()
+	if clean.is_empty():
+		return ""
+	if AUTHOR_ACCOUNT_IDS.has(clean):
+		return str(AUTHOR_ACCOUNT_IDS[clean])
+	return "author_%d" % absi(clean.hash())
+
+
+func current_author_account_id() -> String:
+	return author_account_id(creator_author)
+
+
+## Danh tính dùng cho mọi kiểm tra "truyện của chính mình" ở Trung tâm Dịch giả.
+func translator_viewer_identity() -> Dictionary:
+	return {"author": creator_author, "author_id": current_author_account_id()}
+
+
+func translator_is_own_story(post: Dictionary) -> bool:
+	return MARKET.is_self_translation(post, translator_viewer_identity())
+
+
+func has_active_translator_cert() -> bool:
+	return not active_cert_pairs().is_empty()
+
+
+## Tác giả vẫn vào được Trung tâm Dịch giả khi có chứng chỉ ACTIVE; huy hiệu
+# Tác giả không còn khóa khu vực này, chỉ khóa kiểm duyệt/thẩm định chéo.
+func translator_center_allowed() -> bool:
+	return current_role == "translator" or has_active_translator_cert()
+
+
+func review_center_allowed() -> bool:
+	return current_role == "reader" and reviewer_conflict_reason().is_empty()
+
+
+func story_origin(story: Dictionary) -> String:
+	return AuthorPublishTypes.normalize_origin(story.get("origin", AuthorPublishTypes.ORIGINAL_CREATION))
+
+
+func story_is_web2_source(story: Dictionary) -> bool:
+	return story_origin(story) == AuthorPublishTypes.WEB2_SOURCE
+
+
+func story_source(story: Dictionary) -> Dictionary:
+	var raw: Variant = story.get("web2_source", {})
+	if typeof(raw) != TYPE_DICTIONARY:
+		return {}
+	return (raw as Dictionary).duplicate(true)
 
 
 func account_role() -> String:
@@ -893,9 +1133,9 @@ func role_unlocks(role: String = "") -> Array:
 	var key := role if not role.is_empty() else current_role
 	match key:
 		"author":
-			return ["Creator Studio, đăng truyện & đặt giá", "Doanh thu 90% mỗi chương", "Huy hiệu Tác giả trên hồ sơ"]
+			return ["Creator Studio, đăng truyện & đặt giá", "Doanh thu 90% mỗi chương", "Huy hiệu Tác giả trên hồ sơ", "Dịch truyện của tác giả khác khi có Chứng chỉ Dịch giả ACTIVE"]
 		"translator":
-			return ["Nhận dự án dịch & nộp bản dịch", "Rút doanh thu bản dịch", "Huy hiệu Dịch giả trên hồ sơ"]
+			return ["Nhận dự án dịch & nộp bản dịch", "Rút doanh thu bản dịch", "Huy hiệu Dịch giả trên hồ sơ", "Không bao giờ nhận dịch chính tác phẩm của mình"]
 		_:
 			return ["Đọc, lưu và bình luận truyện", "Kiểm duyệt & xét cấp uy tín", "Thẩm định ngôn ngữ bản địa"]
 
@@ -904,19 +1144,21 @@ func role_locks(role: String = "") -> Array:
 	var key := role if not role.is_empty() else current_role
 	match key:
 		"author":
-			return ["Trung tâm Dịch giả", "Kiểm duyệt & thẩm định chéo"]
+			return ["Tự dịch truyện của chính mình", "Kiểm duyệt & thẩm định chéo"]
 		"translator":
-			return ["Creator Studio", "Kiểm duyệt & thẩm định chéo"]
+			return ["Tự dịch truyện của chính mình", "Kiểm duyệt & thẩm định chéo"]
 		_:
-			return ["Creator Studio", "Trung tâm Dịch giả"]
+			return ["Creator Studio", "Trung tâm Dịch giả (cần chứng chỉ ACTIVE)"]
 
 
 func role_allows(feature: String) -> bool:
 	match feature:
 		"moderate", "assess":
-			return current_role == "reader"
+			# Rào chắn !hasAuthorBadge && !hasTranslatorBadge: huy hiệu đã kiếm
+			# được vẫn khóa kiểm duyệt/thẩm định dù vai hiển thị là Độc giả.
+			return current_role == "reader" and reviewer_conflict_reason().is_empty()
 		"translate":
-			return current_role == "translator"
+			return current_role == "translator" or has_active_translator_cert()
 		"create", "publish":
 			return current_role == "author"
 		_:
@@ -926,7 +1168,7 @@ func role_allows(feature: String) -> bool:
 func role_feature_line() -> String:
 	match current_role:
 		"author":
-			return "Huy hiệu Tác giả: mở Creator Studio, đăng truyện và ký quỹ 1.000 INK trong 90 ngày; khóa kiểm duyệt và thẩm định chéo."
+			return "Huy hiệu Tác giả: mở Creator Studio, đăng truyện và ký quỹ 1.000 INK trong 90 ngày; vẫn được dịch truyện của tác giả khác khi có chứng chỉ ACTIVE, nhưng không bao giờ tự dịch truyện của mình và bị khóa kiểm duyệt/thẩm định chéo."
 		"translator":
 			return "Huy hiệu Dịch giả: mở Trung tâm Dịch giả, nhận dự án và doanh thu khóa 90 ngày; khóa kiểm duyệt và thẩm định chéo."
 		_:
@@ -962,11 +1204,27 @@ func set_account_role(role: String) -> Dictionary:
 
 func activate_story_author_badge() -> Dictionary:
 	if author_badge_active():
+		author_program["badge"] = true
+		if str(author_program.get("status", "inactive")) != "active":
+			author_program["status"] = "active"
+		if current_role == "author":
+			_save()
 		return {"ok": true, "already_active": true, "status": author_status()}
 	current_role = "author"
-	author_program = {"status": "active"}
+	author_program = {"status": "active", "badge": true}
 	_save()
 	return {"ok": true, "already_active": false, "status": author_status()}
+
+
+## Bật/tắt huy hiệu Tác giả cho mô phỏng Trung tâm Dịch giả. Huy hiệu không
+# cấp quyền kiểm duyệt; khi bật, tài khoản bị khóa kiểm duyệt/thẩm định chéo.
+func set_demo_author_badge(enabled: bool) -> void:
+	author_program["badge"] = enabled
+	if enabled:
+		author_program["status"] = "active"
+	elif current_role == "author":
+		current_role = "reader"
+	_save()
 
 
 func author_can_publish() -> bool:
@@ -1100,6 +1358,139 @@ func translator_hiring_applications() -> Array:
 	return translator.get("hiring_applications", [])
 
 
+## Bổ sung tin tuyển mẫu của tác giả khác để Trung tâm Dịch giả luôn có đủ ba
+# trường hợp: đơn của tác giả khác, đơn thuộc chính mình, và đơn sai ngôn ngữ.
+func _ensure_translator_marketplace_demo() -> bool:
+	var posts: Array = translator.get("hiring_posts", [])
+	for post in posts:
+		if str(post.get("id", "")) == "hp5":
+			return false
+	var story: Dictionary = story_by_id("s2")
+	if story.is_empty():
+		return false
+	posts.push_back({
+		"id": "hp5", "story_id": "s2", "story_title": str(story.get("title", "Mùa Hạ Không Có Mưa")),
+		"author": str(story.get("author", "Trần Mộc")), "author_id": author_account_id(str(story.get("author", "Trần Mộc"))),
+		"code": "en", "name": "English", "share": 20,
+		"source_language": "vi", "target_language": "en",
+		"sample_source": _translator_demo_excerpt("s2"),
+		"pace": "2 chương/tuần",
+		"note": "Giữ giọng thanh xuân, câu ngắn và khoảng lặng; đối chiếu bản gốc tiếng Việt trước khi nộp.",
+		"status": "Đang mở", "applicants": 4, "created": "20/11",
+		"author_pct": 70, "translator_pct": 20, "platform_pct": 10,
+		"unlock_price_leaf": 10, "genre": str(story.get("genre", "Lãng mạn"))
+	})
+	translator["hiring_posts"] = posts
+	return true
+
+
+func _translator_demo_excerpt(story_id: String) -> String:
+	var story: Dictionary = story_by_id(story_id)
+	var text := ""
+	for paragraph in story.get("body", []):
+		if not text.is_empty():
+			text += "\n\n"
+		text += str(paragraph)
+		if text.length() >= 800:
+			break
+	return text
+
+
+func _normalize_hiring_post_identity(post: Dictionary) -> bool:
+	var changed := false
+	var name := str(post.get("author", "")).strip_edges()
+	if name.is_empty():
+		var story: Dictionary = story_by_id(str(post.get("story_id", "")))
+		name = str(story.get("author", "")).strip_edges()
+		if not name.is_empty():
+			post["author"] = name
+			changed = true
+	var account_id := str(post.get("author_id", post.get("author_account_id", ""))).strip_edges()
+	if account_id.is_empty():
+		account_id = author_account_id(name)
+		if not account_id.is_empty():
+			post["author_id"] = account_id
+			changed = true
+	elif str(post.get("author_id", "")) != account_id:
+		post["author_id"] = account_id
+		changed = true
+	return changed
+
+
+func _migrate_translator_marketplace() -> void:
+	var changed := _ensure_translator_marketplace_demo()
+	if _seed_author_badge_from_stories():
+		changed = true
+	for post in translator.get("hiring_posts", []):
+		if _normalize_hiring_post_identity(post):
+			changed = true
+	if changed:
+		_save()
+
+
+## Dữ liệu mẫu của Trung tâm Dịch giả: tài khoản đã sở hữu tác phẩm phải mang
+# sẵn huy hiệu Tác giả ngay lần nạp đầu. Cờ đánh dấu giữ nguyên lựa chọn bật/
+# tắt của người dùng ở các lần chạy sau (mô phỏng vẫn đổi được huy hiệu).
+func _seed_author_badge_from_stories() -> bool:
+	if bool(author_program.get("badge_seeded_from_stories", false)):
+		return false
+	author_program["badge_seeded_from_stories"] = true
+	if stories_by_author(creator_author).is_empty():
+		return true
+	author_program["badge"] = true
+	author_program["status"] = "active"
+	return true
+
+
+## Chứng chỉ ACTIVE do tầng ứng dụng đồng bộ vào hồ sơ tài khoản. Bản lưu
+# giữ lại để tầng lưu trữ kiểm tra độc lập với giao diện.
+func sync_active_cert_pairs(pairs: Array) -> void:
+	var clean: Array = []
+	for pair in pairs:
+		var key := MARKET.pair_key_from_label(str(pair))
+		if key.is_empty():
+			continue
+		clean.append(key)
+	translator["active_cert_pairs"] = clean
+	_save()
+
+
+## Gắn trực tiếp kho chứng chỉ của phiên để tầng lưu trữ luôn đọc đúng
+# danh sách ACTIVE hiện tại, không phụ thuộc bản sao đã lưu.
+func bind_translator_cert(cert_state: Variant) -> void:
+	translator_cert_state = cert_state
+	if cert_state != null and cert_state.has_method("active_pairs"):
+		sync_active_cert_pairs(cert_state.active_pairs())
+
+
+func active_cert_pairs() -> Array:
+	if translator_cert_state != null and translator_cert_state.has_method("active_pairs"):
+		return translator_cert_state.active_pairs()
+	var stored: Array = translator.get("active_cert_pairs", [])
+	if not stored.is_empty():
+		return stored.duplicate()
+	return translator.get("profile", {}).get("active_cert_pairs", []).duplicate()
+
+
+func has_translator_contract() -> bool:
+	for contract in translator.get("translator_contracts", []):
+		if str(contract.get("status", "")) == "ACCEPTED_ACTIVE_CONTRACT":
+			return true
+	return bool(translator.get("profile", {}).get("has_translator_badge", false))
+
+
+func translator_contracts() -> Array:
+	return translator.get("translator_contracts", []).duplicate(true)
+
+
+func reviewer_conflict_reason() -> String:
+	if has_author_badge_flag():
+		return "Huy hiệu Tác giả: tác giả không thể bỏ phiếu kiểm duyệt hoặc thẩm định ngôn ngữ để tránh xung đột lợi ích."
+	if has_translator_badge_flag():
+		return "Huy hiệu Dịch giả: dịch giả đang có hợp đồng không thể bỏ phiếu kiểm duyệt hoặc thẩm định ngôn ngữ của chính tác phẩm/bản dịch."
+	return ""
+
+
 func translator_submit_hiring_application(post_id: String, experience: String, pace: String, introduction: String, application_data: Dictionary = {}) -> Dictionary:
 	var posts: Array = translator.get("hiring_posts", [])
 	var post: Dictionary = {}
@@ -1107,9 +1498,20 @@ func translator_submit_hiring_application(post_id: String, experience: String, p
 		if str(candidate.get("id", "")) == post_id:
 			post = candidate
 			break
+	if not post.is_empty():
+		_normalize_hiring_post_identity(post)
+	if not post.is_empty() and translator_is_own_story(post):
+		return {"ok": false, "code": "self_translation", "message": MARKET.SELF_TRANSLATION_MESSAGE}
 	if post.is_empty() or str(post.get("status", "")) != "Đang mở":
 		return {"ok": false, "message": "Tin tuyển dụng này không còn mở."}
+	if not MARKET.job_matches_cert(post, active_cert_pairs()):
+		return {
+			"ok": false, "code": "cert_mismatch",
+			"message": "Đơn %s không khớp chứng chỉ Dịch giả ACTIVE của tài khoản. Không thể nộp bài hoặc khóa cọc." % MARKET.job_pair_display(post)
+		}
 	for existing in translator_hiring_applications():
+		if bool(existing.get("demo", false)):
+			continue
 		if str(existing.get("post_id", "")) == post_id and str(existing.get("status", "")) != "Đã rút đơn":
 			return {"ok": false, "message": "Bạn đã gửi hồ sơ cho vị trí này rồi."}
 	for step in range(3):
@@ -1128,8 +1530,16 @@ func translator_submit_hiring_application(post_id: String, experience: String, p
 		"story_id": str(post.get("story_id", "")),
 		"story_title": str(post.get("story_title", "")),
 		"author": str(post.get("author", story.get("author", "Tác giả InkDAO"))),
+		"author_id": str(post.get("author_id", author_account_id(str(post.get("author", story.get("author", "")))))),
 		"lang": str(post.get("code", "")),
 		"lang_name": str(post.get("name", "")),
+		"source_language": MARKET.job_source(post),
+		"target_language": MARKET.job_target(post),
+		"pair_key": MARKET.job_pair_key(post),
+		"cert_pair_snapshot": active_cert_pairs(),
+		"cert_verified": true,
+		"deposit_ink": MARKET.STAKE_INK,
+		"deposit_refunded": false,
 		"revenue_share": int(post.get("share", 0)),
 		"experience": experience,
 		"pace": pace,
@@ -1995,11 +2405,25 @@ func update_story(story_id: String, data: Dictionary) -> void:
 		story["free_count"] = int(data["free_chapters_count"])
 	if data.has("price"):
 		story["price"] = int(data["price"])
+	if data.has("origin"):
+		var next_origin := AuthorPublishTypes.normalize_origin(data["origin"])
+		story["origin"] = next_origin
+		if next_origin == AuthorPublishTypes.WEB2_SOURCE:
+			if data.has("web2_source") and typeof(data["web2_source"]) == TYPE_DICTIONARY:
+				story["web2_source"] = StoryOriginEngine.source_payload(data["web2_source"], str(data.get("web2_code", story.get("web2_code", ""))))
+			story["web2_code"] = str(data.get("web2_code", story.get("web2_code", ""))).strip_edges().to_upper()
+		else:
+			story["web2_source"] = {}
+			story["web2_code"] = ""
 	edits[story_id] = {}
 	for key in ["title", "synopsis", "status", "genre", "primary_genre", "tags", "secondary_genres", "source_language", "author_pen_name", "cover_url", "cover_preset_id", "default_chapter_price_leaf", "free_chapters_count", "open_for_translation", "translation_target_language", "author_pct", "translator_pct", "platform_pct", "rights_confirmed"]:
 		if story.has(key):
 			edits[story_id][key] = story[key]
 	edits[story_id]["price"] = int(story.get("price", 0))
+	for key in ["origin", "web2_source", "web2_code"]:
+		if story.has(key):
+			var value: Variant = story[key]
+			edits[story_id][key] = value.duplicate(true) if typeof(value) == TYPE_DICTIONARY else value
 	_sync_chapter_prices(story)
 	_save()
 
@@ -2061,6 +2485,11 @@ func create_author_story(author: String, payload: Dictionary, publish_now: bool)
 		story_id = "c%d" % number
 	var preset_id := str(payload.get("cover_preset_id", "harbor"))
 	var preset := AuthorStoriesData.cover_preset(preset_id)
+	var origin := AuthorPublishTypes.normalize_origin(payload.get("origin", AuthorPublishTypes.ORIGINAL_CREATION))
+	var source_raw: Variant = payload.get("web2_source", {})
+	var web2_source: Dictionary = {}
+	if origin == AuthorPublishTypes.WEB2_SOURCE and typeof(source_raw) == TYPE_DICTIONARY:
+		web2_source = StoryOriginEngine.source_payload(source_raw, str(payload.get("web2_code", "")))
 	var story := {
 		"id": story_id,
 		"slug": "truyen-moi-%d" % number,
@@ -2074,6 +2503,8 @@ func create_author_story(author: String, payload: Dictionary, publish_now: bool)
 		"tags": payload.get("tags", []).duplicate(),
 		"status": "Đang ra" if publish_now else "Bản nháp",
 		"featured": false,
+		"format": str(payload.get("format", "NOVEL")),
+		"is_comic": bool(payload.get("is_comic", false)),
 		"synopsis": str(payload.get("synopsis", "")),
 		"c1": str(preset.get("top", "#637d78")),
 		"c2": str(preset.get("bottom", "#1a2b2a")),
@@ -2084,7 +2515,7 @@ func create_author_story(author: String, payload: Dictionary, publish_now: bool)
 		"rating": 0.0,
 		"free_count": int(payload.get("free_chapters_count", 3)),
 		"free_chapters_count": int(payload.get("free_chapters_count", 3)),
-		"price": 0,
+		"price": int(payload.get("price", 0)),
 		"default_chapter_price_leaf": float(payload.get("default_chapter_price_leaf", 8.0)),
 		"open_for_translation": bool(payload.get("open_for_translation", false)),
 		"translation_target_language": str(payload.get("translation_target_language", "en")),
@@ -2092,6 +2523,9 @@ func create_author_story(author: String, payload: Dictionary, publish_now: bool)
 		"translator_pct": float(payload.get("translator_pct", 30.0)),
 		"platform_pct": float(payload.get("platform_pct", 10.0)),
 		"rights_confirmed": bool(payload.get("rights_confirmed", false)),
+		"origin": origin,
+		"web2_source": web2_source,
+		"web2_code": str(payload.get("web2_code", "")).strip_edges().to_upper(),
 		"read_earn": {"rate": 8, "cap": 40},
 		"updated": "vừa xong",
 		"hero": "Nhân vật",
@@ -2186,6 +2620,7 @@ func reset_all() -> void:
 	saved.clear()
 	offline.clear()
 	read_log.clear()
+	read_stats_data.clear()
 	earn_today.clear()
 	follows.clear()
 	reports.clear()
@@ -2197,6 +2632,11 @@ func reset_all() -> void:
 	chapters.clear()
 	stories.clear()
 	_load_content()
+	_load_comics()
 	_seed_defaults()
 	_seed_comments()
+	_save()
+
+
+func save_read_stats() -> void:
 	_save()

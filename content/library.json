@@ -99,6 +99,16 @@
       "c1": "#8a7a4a",
       "c2": "#3d3622",
       "glyph": "Q",
+      "origin": "WEB2_SOURCE",
+      "web2_source": {
+        "platform": "Wattpad",
+        "url": "https://www.wattpad.com/story/482103-quan-tra-cua-ba-ngoai",
+        "original_author": "Đỗ Nam (@donam_writes)",
+        "rights_status": "Tác giả tự đăng lại từ kênh Web2 của mình",
+        "transparency_note": "Toàn bộ chương đăng lại từ kênh Wattpad của tác giả; chương mới cập nhật song song hai nơi.",
+        "verification_code": "WEB2-S4-2026"
+      },
+      "web2_code": "WEB2-S4-2026",
       "reads": 51200,
       "rating": 4.9,
       "free_count": 5,

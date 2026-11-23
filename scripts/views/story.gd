@@ -290,7 +290,7 @@ func _build_translations(story: Dictionary) -> Control:
 		apply.custom_minimum_size = Vector2(0, 36)
 		apply.pressed.connect(open_application_flow)
 		box.add_child(apply)
-	box.add_child(UiKit.wrap("Bản dịch thử 500–800 từ · hội đồng bản ngữ chấm ẩn danh 3 tiêu chí · tác giả phê duyệt cuối cùng.", 8, UiKit.MUTED))
+	box.add_child(UiKit.wrap("Bản dịch thử 500–800 từ · hội đồng bản ngữ chấm ẩn danh đủ 4 tiêu chí · tác giả phê duyệt cuối cùng.", 8, UiKit.MUTED))
 	return box
 
 
@@ -636,27 +636,20 @@ func _open_report(story: Dictionary) -> void:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 10)
 	card.add_child(col)
-	col.add_child(UiKit.label("Báo cáo vi phạm", 17, UiKit.INK, true))
-	col.add_child(UiKit.wrap("Chọn lý do phù hợp. Truyện đang bị báo cáo sẽ tạm giữ thanh toán cho tới khi quản trị viên xử lý.", 10, UiKit.MUTED))
-
-	var reasons := ["Bản quyền / sao chép", "Nội dung không phù hợp", "Thông tin sai lệch", "Spam / quảng cáo"]
-	var selected := {"value": reasons[0]}
-	var buttons: Array = []
-	var row := HFlowContainer.new()
-	row.add_theme_constant_override("h_separation", 6)
-	row.add_theme_constant_override("v_separation", 6)
-	for reason in reasons:
-		var text: String = reason
-		var chip := UiKit.chip(text, text == selected["value"], 10)
-		var reference := chip
-		chip.pressed.connect(func() -> void:
-			selected["value"] = text
-			for entry in buttons:
-				UiKit.set_chip_state(entry[0], str(entry[1]) == text)
-		)
-		buttons.append([reference, text])
-		row.add_child(chip)
-	col.add_child(row)
+	col.add_child(UiKit.label("Tố cáo bản gốc · cọc 20 INK", 17, UiKit.INK, true))
+	col.add_child(StoryOriginComponents.source_card(story, true))
+	col.add_child(UiKit.label("Nhóm lỗi bản gốc", 9, UiKit.MUTED))
+	var picker := StoryOriginComponents.origin_reason_picker(StoryOriginEngine.origin_of_story(story), str(StoryOriginEngine.reasons_for_story(story)[0]), func(_code: String) -> void: pass)
+	col.add_child(picker["root"])
+	var evidence := TextEdit.new()
+	evidence.custom_minimum_size = Vector2(0, 88)
+	evidence.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	evidence.placeholder_text = "Dán link nguồn, mô tả đoạn trùng lặp, thời điểm đăng…"
+	evidence.add_theme_font_override("font", UiKit.ui_font())
+	evidence.add_theme_font_size_override("font_size", 10)
+	evidence.add_theme_stylebox_override("normal", UiKit.box(UiKit.SURFACE, 9, UiKit.LINE, 1, Vector4(10, 8, 10, 8)))
+	col.add_child(evidence)
+	col.add_child(UiKit.wrap("Đủ 5 độc giả trong 30 ngày mới mở phễu 48h. Tố cáo đúng hoàn 20 INK và chia 20% từ 1.100 INK; tố cáo sai mất cọc.", 9, UiKit.MUTED))
 
 	var actions := HBoxContainer.new()
 	actions.add_theme_constant_override("separation", 8)
@@ -666,11 +659,13 @@ func _open_report(story: Dictionary) -> void:
 	actions.add_child(cancel)
 	var send := UiKit.button("Gửi báo cáo", true, 12)
 	send.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var story_id := str(story.get("id", ""))
 	send.pressed.connect(func() -> void:
-		app.store.report(story_id, str(selected["value"]))
+		var result: Dictionary = app.report_center.submit_report(story, str(picker["state"].get("reason", "")), evidence.text, "Cả bộ truyện", "story", str(app.current_user_label()))
+		if not bool(result.get("ok", false)):
+			app.toast(str(result.get("message", "Chưa gửi được tố cáo.")))
+			return
 		overlay.queue_free()
-		app.toast("Đã gửi báo cáo · nội dung đang được xem xét")
+		app.toast(str(result.get("message", "Đã gửi tố cáo.")))
 		app.show_story(slug)
 	)
 	actions.add_child(send)

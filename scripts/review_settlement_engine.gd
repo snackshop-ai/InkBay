@@ -3,7 +3,7 @@ extends RefCounted
 
 const TYPES = preload("res://scripts/recruitment_flow_types.gd")
 
-static func median(values: Array[float]) -> float:
+static func median(values: Array) -> float:
 	if values.is_empty():
 		return 0.0
 	var ordered := values.duplicate()
@@ -13,8 +13,33 @@ static func median(values: Array[float]) -> float:
 		return ordered[middle]
 	return (ordered[middle - 1] + ordered[middle]) / 2.0
 
+## Điểm từng tiêu chí, có giá trị nền cho phiếu cũ đã lưu trước khi bổ sung
+# hai tiêu chí Xưng hô/sắc thái và Không dịch máy.
+static func criterion_score(vote: Dictionary, key: String) -> float:
+	var fallback_key := TYPES.CRITERION_FIDELITY
+	if key == TYPES.CRITERION_NO_MACHINE:
+		fallback_key = TYPES.CRITERION_NATURALNESS
+	if vote.has(key):
+		return float(vote.get(key, 0.0))
+	return float(vote.get(fallback_key, 0.0))
+
+
+static func criteria_scores(vote: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for criterion in TYPES.REVIEW_CRITERIA:
+		var key := str(criterion.get("key", ""))
+		out[key] = criterion_score(vote, key)
+	return out
+
+
 static func composite_score(vote: Dictionary) -> float:
-	return (float(vote.get("fidelity", 0.0)) + float(vote.get("naturalness", 0.0))) / 2.0
+	var scores := criteria_scores(vote)
+	if scores.is_empty():
+		return 0.0
+	var total := 0.0
+	for value in scores.values():
+		total += float(value)
+	return total / float(scores.size())
 
 static func expected_decision(score: float) -> String:
 	if score >= 4.0:
@@ -23,7 +48,7 @@ static func expected_decision(score: float) -> String:
 		return "Cần sửa"
 	return "Không đạt"
 
-static func settle(votes: Array, staked_reviewer_ids: Array, base_pool_leaf: float = 100.0) -> Dictionary:
+static func settle(votes: Array, staked_reviewer_ids: Array, base_pool_leaf: float = TYPES.CANDIDATE_STAKE_INK) -> Dictionary:
 	var vote_by_reviewer := {}
 	for vote in votes:
 		var reviewer_id := str(vote.get("reviewer_id", ""))
@@ -69,14 +94,19 @@ static func settle(votes: Array, staked_reviewer_ids: Array, base_pool_leaf: flo
 	n = eligible_votes.size()
 	var k := valid_votes.size()
 	var excluded_stakes := maxi(0, staked_reviewer_ids.size() - n)
-	var pool := base_pool_leaf + float(n)
+	# Toàn bộ thù lao đánh giá lấy từ đúng 200 INK cọc của ứng viên được chọn.
+	# Cọc 1 INK của người đánh giá là khoản hoàn/mất riêng, không cộng vào quỹ.
+	var pool := base_pool_leaf
 	var share_each := pool / float(k) if k > 0 else 0.0
-	var criterion_fidelity: Array[float] = []
-	var criterion_naturalness: Array[float] = []
+	var criterion_values := {}
+	for criterion in TYPES.REVIEW_CRITERIA:
+		criterion_values[str(criterion.get("key", ""))] = []
 	var accepted_scores: Array[float] = []
 	for vote in valid_votes:
-		criterion_fidelity.append(float(vote.get("fidelity", 0.0)))
-		criterion_naturalness.append(float(vote.get("naturalness", 0.0)))
+		for criterion in TYPES.REVIEW_CRITERIA:
+			var key := str(criterion.get("key", ""))
+			var bucket: Array = criterion_values[key]
+			bucket.append(criterion_score(vote, key))
 		accepted_scores.append(composite_score(vote))
 	var final_median := median(accepted_scores) if not accepted_scores.is_empty() else initial_median
 	var allocated := share_each * float(k)
@@ -88,14 +118,17 @@ static func settle(votes: Array, staked_reviewer_ids: Array, base_pool_leaf: flo
 		"k_valid": k,
 		"forfeited_count": forfeited,
 		"forfeited_leaf": float(forfeited) * TYPES.REVIEWER_STAKE_INK,
-		"reserve_leaf": float(excluded_stakes) * TYPES.REVIEWER_STAKE_INK,
+		"reserve_leaf": 0.0,
+		"excluded_stake_leaf": float(excluded_stakes) * TYPES.REVIEWER_STAKE_INK,
 		"pool_leaf": pool,
 		"share_each_leaf": share_each,
 		"unallocated_leaf": unallocated,
 		"median_score": final_median,
 		"consensus_median": initial_median,
-		"fidelity_median": median(criterion_fidelity),
-		"naturalness_median": median(criterion_naturalness),
+		"fidelity_median": median(criterion_values.get(TYPES.CRITERION_FIDELITY, [])),
+		"naturalness_median": median(criterion_values.get(TYPES.CRITERION_NATURALNESS, [])),
+		"voice_median": median(criterion_values.get(TYPES.CRITERION_VOICE, [])),
+		"no_machine_median": median(criterion_values.get(TYPES.CRITERION_NO_MACHINE, [])),
 		"decision": expected_decision(final_median),
 		"comments": comments,
 		"outcomes": outcomes,
@@ -107,10 +140,11 @@ static func _base_review_error(vote: Dictionary) -> String:
 		return "Đánh dấu không hợp tác trong phiên."
 	if not bool(vote.get("authenticated", true)) or int(vote.get("trust_score", 100)) < 70 or int(vote.get("careless_flags", 0)) > 0:
 		return "Tư cách bản ngữ hoặc Trust Score không còn đạt chuẩn."
-	var fidelity := float(vote.get("fidelity", 0.0))
-	var naturalness := float(vote.get("naturalness", 0.0))
-	if fidelity < 1.0 or fidelity > 5.0 or naturalness < 1.0 or naturalness > 5.0:
-		return "Điểm số nằm ngoài thang 1–5."
+	for criterion in TYPES.REVIEW_CRITERIA:
+		var key := str(criterion.get("key", ""))
+		var value := criterion_score(vote, key)
+		if value < 1.0 or value > 5.0:
+			return "Điểm %s nằm ngoài thang 1–5." % str(criterion.get("label", key)).to_lower()
 	if str(vote.get("decision", "")) not in TYPES.REVIEW_DECISIONS:
 		return "Không có kết luận đánh giá hợp lệ."
 	if str(vote.get("comment", "")).strip_edges().length() < TYPES.MIN_COMMENT_LENGTH:

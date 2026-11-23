@@ -1,6 +1,8 @@
 class_name ReaderView
 extends Control
 
+const RecruitmentFlow = preload("res://scripts/recruitment_flow_state.gd")
+
 const THEMES := {
 	"light": {"bg": "#f7f2e8", "ink": "#241f19", "muted": "#7d7062", "line": "#e3d7c5", "surface": "#fffdf8"},
 	"sepia": {"bg": "#efe2c9", "ink": "#35281a", "muted": "#7d6a51", "line": "#dcc9a6", "surface": "#f8efdc"},
@@ -228,6 +230,22 @@ func _build_scroll() -> void:
 	var meta := UiKit.label("%s · %s chữ · khoảng %d phút đọc" % [credit, str(words), maxi(1, int(round(float(words) / 220.0)))], 11, Color.from_string(str(palette["muted"]), UiKit.MUTED))
 	meta.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(meta)
+
+	if StoryOriginEngine.is_web2_story(story):
+		var reader_theme := {
+			"bg": Color.from_string(str(palette["surface"]), UiKit.SURFACE),
+			"surface": Color.from_string(str(palette["bg"]), UiKit.PAPER_2),
+			"border": Color.from_string(str(palette["line"]), UiKit.LINE),
+			"line": Color.from_string(str(palette["line"]), UiKit.LINE),
+			"ink": Color.from_string(str(palette["ink"]), UiKit.INK),
+			"ink2": Color.from_string(str(palette["muted"]), UiKit.INK_2),
+			"muted": Color.from_string(str(palette["muted"]), UiKit.MUTED),
+			"accent": Color.from_string(str(palette["ink"]), UiKit.ACCENT),
+			"warn": Color.from_string(str(palette["muted"]), UiKit.WARN_INK)
+		}
+		var source_note := StoryOriginComponents.source_card(story, true, reader_theme)
+		source_note.custom_minimum_size = Vector2(0, 0)
+		col.add_child(source_note)
 
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(0, 22)
@@ -1221,24 +1239,42 @@ func _open_report_sheet() -> void:
 		footer.add_child(close)
 		return
 
-	var state := {"reason": "Vi phạm bản quyền", "scope": "story", "chapter": index}
-	box.add_child(UiKit.label("Nhóm lỗi", 8, UiKit.MUTED))
-	var reason_row := HFlowContainer.new()
-	reason_row.add_theme_constant_override("h_separation", 6)
-	reason_row.add_theme_constant_override("v_separation", 6)
-	for reason in ["Nội dung cấm", "Đạo nhái", "Vi phạm bản quyền"]:
-		var reason_key := str(reason)
-		var chip := UiKit.chip(reason_key, str(state["reason"]) == reason_key, 9)
-		chip.pressed.connect(func() -> void:
-			state["reason"] = reason_key
-			for other in reason_row.get_children():
-				if other is Button:
-					UiKit.set_chip_state(other, other.text == reason_key)
-		)
-		reason_row.add_child(chip)
-	box.add_child(reason_row)
+	var origin_panel := VBoxContainer.new()
+	origin_panel.add_theme_constant_override("separation", 8)
+	var translation_panel := VBoxContainer.new()
+	translation_panel.add_theme_constant_override("separation", 8)
+	translation_panel.visible = false
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 7)
+	var origin_tab := UiKit.chip("Tố cáo Bản gốc", true, 9)
+	origin_tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var translation_tab := UiKit.chip("Tố cáo Bản dịch", false, 9)
+	translation_tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tabs.add_child(origin_tab)
+	tabs.add_child(translation_tab)
+	box.add_child(tabs)
+	box.add_child(origin_panel)
+	box.add_child(translation_panel)
+	origin_tab.pressed.connect(func() -> void:
+		UiKit.set_chip_state(origin_tab, true)
+		UiKit.set_chip_state(translation_tab, false)
+		origin_panel.visible = true
+		translation_panel.visible = false
+	)
+	translation_tab.pressed.connect(func() -> void:
+		UiKit.set_chip_state(origin_tab, false)
+		UiKit.set_chip_state(translation_tab, true)
+		origin_panel.visible = false
+		translation_panel.visible = true
+	)
 
-	box.add_child(UiKit.label("Phạm vi tố cáo", 8, UiKit.MUTED))
+	origin_panel.add_child(StoryOriginComponents.source_card(story, true))
+	origin_panel.add_child(UiKit.label("Nhóm lỗi bản gốc", 8, UiKit.MUTED))
+	var state := {"reason": str(StoryOriginEngine.reasons_for_story(story)[0]), "scope": "story", "chapter": index}
+	var picker := StoryOriginComponents.origin_reason_picker(StoryOriginEngine.origin_of_story(story), str(state["reason"]), func(code: String) -> void: state["reason"] = code)
+	origin_panel.add_child(picker["root"])
+
+	origin_panel.add_child(UiKit.label("Phạm vi tố cáo", 8, UiKit.MUTED))
 	var scope_row := HBoxContainer.new()
 	scope_row.add_theme_constant_override("separation", 7)
 	var scope_chips: Array = []
@@ -1249,7 +1285,7 @@ func _open_report_sheet() -> void:
 		scope_chip.set_meta("scope", scope_key)
 		scope_row.add_child(scope_chip)
 		scope_chips.append(scope_chip)
-	box.add_child(scope_row)
+	origin_panel.add_child(scope_row)
 
 	var chapter_panel := VBoxContainer.new()
 	chapter_panel.add_theme_constant_override("separation", 5)
@@ -1268,11 +1304,11 @@ func _open_report_sheet() -> void:
 		chapter_row.add_child(chapter_chip)
 		chapter_chips.append(chapter_chip)
 	chapter_panel.add_child(chapter_row)
-	box.add_child(chapter_panel)
+	origin_panel.add_child(chapter_panel)
 
-	box.add_child(UiKit.label("Số chương / vị trí vi phạm", 8, UiKit.MUTED))
+	origin_panel.add_child(UiKit.label("Số chương / vị trí vi phạm", 8, UiKit.MUTED))
 	var chapters_input := _sheet_line_edit("Cả bộ truyện")
-	box.add_child(chapters_input)
+	origin_panel.add_child(chapters_input)
 
 	var refresh_scope := func() -> void:
 		var whole_story := str(state["scope"]) == "story"
@@ -1295,7 +1331,7 @@ func _open_report_sheet() -> void:
 			refresh_scope.call()
 		)
 	refresh_scope.call()
-	box.add_child(UiKit.label("Bằng chứng", 8, UiKit.MUTED))
+	origin_panel.add_child(UiKit.label("Bằng chứng", 8, UiKit.MUTED))
 	var evidence := TextEdit.new()
 	evidence.custom_minimum_size = Vector2(0, 96)
 	evidence.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
@@ -1306,8 +1342,9 @@ func _open_report_sheet() -> void:
 	evidence.add_theme_color_override("font_placeholder_color", UiKit.MUTED)
 	evidence.add_theme_stylebox_override("normal", UiKit.box(UiKit.SURFACE, 9, UiKit.LINE, 1, Vector4(10, 8, 10, 8)))
 	evidence.add_theme_stylebox_override("focus", UiKit.box(UiKit.SURFACE, 9, UiKit.ACCENT, 1, Vector4(10, 8, 10, 8)))
-	box.add_child(evidence)
-	box.add_child(UiKit.label("Cần ít nhất 12 ký tự mô tả hoặc link bằng chứng.", 8, UiKit.MUTED))
+	origin_panel.add_child(evidence)
+	var evidence_min := 30 if StoryOriginEngine.is_web2_story(story) else 12
+	origin_panel.add_child(UiKit.label("Cần ít nhất %d ký tự mô tả hoặc link bằng chứng." % evidence_min, 8, UiKit.MUTED))
 
 	var deposit_panel := UiKit.panel(UiKit.WARN_BG, 11, UiKit.WARN_LINE, 1, Vector4(10, 9, 10, 9))
 	var deposit_box := VBoxContainer.new()
@@ -1316,7 +1353,7 @@ func _open_report_sheet() -> void:
 	deposit_box.add_child(UiKit.label("Cọc %s INK" % UiKit.token(deposit), 12, UiKit.ACCENT, true))
 	deposit_box.add_child(UiKit.wrap("Tố cáo đúng: hoàn 20 INK và chia 20% (200 INK) từ cọc 1.000 INK của tác phẩm vi phạm. Tố cáo sai: mất cọc 20 INK.", 8, UiKit.INK_2))
 	deposit_box.add_child(UiKit.label("Khả dụng %s INK" % UiKit.token(app.wallet_state.available_leaf), 8, UiKit.MUTED))
-	box.add_child(deposit_panel)
+	origin_panel.add_child(deposit_panel)
 
 	var confirm := UiKit.button("Gửi tố cáo · cọc %s INK" % UiKit.token(deposit), true, 11)
 	confirm.disabled = app.wallet_state.available_leaf < deposit
@@ -1331,7 +1368,7 @@ func _open_report_sheet() -> void:
 			app._close_sheets()
 			app.go_tab("wallet")
 		)
-		box.add_child(deposit_button)
+		origin_panel.add_child(deposit_button)
 
 	confirm.pressed.connect(func() -> void:
 		var result: Dictionary = app.report_center.submit_report(story, str(state["reason"]), evidence.text, chapters_input.text, str(state["scope"]), str(app.current_user_label()))
@@ -1343,10 +1380,68 @@ func _open_report_sheet() -> void:
 		app.show_reader(slug, index, false, edition_code)
 		app.toast(str(result.get("message", "Đã gửi tố cáo.")))
 	)
-	footer.add_child(confirm)
+	origin_panel.add_child(confirm)
+	_build_reader_translation_report_tab(translation_panel)
 	var cancel := UiKit.ghost_button("Huỷ", 10)
 	cancel.pressed.connect(func() -> void: app._close_sheets())
 	footer.add_child(cancel)
+
+
+func _active_translation_contracts_reader() -> Array:
+	var out: Array = []
+	var story_id := str(story.get("id", ""))
+	for contract in app.store.translator_contracts():
+		if str(contract.get("status", "")) != "ACCEPTED_ACTIVE_CONTRACT":
+			continue
+		if str(contract.get("story_id", "")) != story_id:
+			continue
+		out.append(contract)
+	return out
+
+
+func _build_reader_translation_report_tab(panel: VBoxContainer) -> void:
+	var contracts := _active_translation_contracts_reader()
+	panel.add_child(UiKit.wrap("Luồng bản dịch độc lập với bản gốc: bản dịch dịch máy / sơ sài / lệch nghĩa không hoàn tiền mở chương; kết quả gửi về tác giả để giữ lại kèm cảnh cáo hoặc chấm dứt hợp đồng.", 9, UiKit.INK_2))
+	if contracts.is_empty():
+		panel.add_child(UiKit.wrap("Tác phẩm chưa có hợp đồng dịch đang hiệu lực để báo lỗi chất lượng. Các bản dịch đang chờ duyệt chưa nhận báo cáo chất lượng.", 9, UiKit.MUTED))
+		return
+	var language_pick := OptionButton.new()
+	language_pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for contract in contracts:
+		language_pick.add_item("%s · %s" % [str(contract.get("language_name", contract.get("language", ""))), str(contract.get("translator", "Dịch giả"))])
+	panel.add_child(language_pick)
+	var chapter_pick := SpinBox.new()
+	chapter_pick.min_value = 1
+	chapter_pick.max_value = maxi(1, app.store.chapters_of(str(story.get("id", ""))).size())
+	chapter_pick.step = 1
+	chapter_pick.value = index
+	chapter_pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.add_child(chapter_pick)
+	panel.add_child(UiKit.label("Lý do: dịch máy / sơ sài / lệch nghĩa / sai xưng hô", 8, UiKit.MUTED))
+	var note := TextEdit.new()
+	note.custom_minimum_size = Vector2(0, 88)
+	note.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	note.placeholder_text = "Nêu câu gốc, câu dịch và vì sao chưa đạt…"
+	note.add_theme_font_override("font", UiKit.ui_font())
+	note.add_theme_font_size_override("font_size", 10)
+	note.add_theme_stylebox_override("normal", UiKit.box(UiKit.SURFACE, 9, UiKit.LINE, 1, Vector4(10, 8, 10, 8)))
+	panel.add_child(note)
+	panel.add_child(UiKit.label("Tối thiểu 12 ký tự. Tiền mở chương các chương trước được giữ nguyên.", 8, UiKit.MUTED))
+	var send := UiKit.button("Gửi tố cáo bản dịch tới tác giả", true, 10)
+	panel.add_child(send)
+	send.pressed.connect(func() -> void:
+		var picked := language_pick.selected
+		if picked < 0 or picked >= contracts.size():
+			return
+		var contract: Dictionary = contracts[picked]
+		var result: Dictionary = RecruitmentFlow.report_translation_quality(
+			app.store, str(contract.get("story_id", "")), str(contract.get("language", "")),
+			int(chapter_pick.value), note.text, str(app.current_user_label())
+		)
+		app.toast(str(result.get("message", "Không thể gửi tố cáo bản dịch.")))
+		if bool(result.get("ok", false)):
+			app._close_sheets()
+	)
 
 
 func _sheet_line_edit(value: String) -> LineEdit:

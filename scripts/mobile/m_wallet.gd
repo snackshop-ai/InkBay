@@ -672,14 +672,14 @@ func _open_ledger_detail(entry: Dictionary) -> void:
 		box.add_child(UiKit.vline(1, UiKit.LINE))
 		if entry.has("application_id"):
 			box.add_child(UiKit.label("Cọc ứng tuyển dịch giả", 11, UiKit.INK, true))
-			box.add_child(UiKit.wrap("100 INK được khóa sau khi gửi hồ sơ và chờ tác giả phản hồi. Rút đơn khi còn chờ sẽ hoàn lại cọc.", 9, UiKit.MUTED))
+			box.add_child(UiKit.wrap("200 INK được khóa sau khi gửi hồ sơ và chờ tác giả phản hồi. Rút đơn khi còn chờ sẽ hoàn lại cọc.", 9, UiKit.MUTED))
 		else:
 			box.add_child(UiKit.label("Bể kiểm duyệt bản dịch", 11, UiKit.INK, true))
 			box.add_child(UiKit.wrap("100 INK được khóa khi gửi bản thử và gắn với mã phiên. Hệ thống chỉ gửi lời mời riêng cho người đánh giá bản ngữ đủ điều kiện.", 9, UiKit.MUTED))
 	elif type == WalletTypes.TYPE_REVIEW_STAKE or type == WalletTypes.TYPE_REVIEW_POOL:
 		box.add_child(UiKit.vline(1, UiKit.LINE))
 		box.add_child(UiKit.label("Cơ chế phiên đánh giá", 11, UiKit.INK, true))
-		box.add_child(UiKit.wrap("Bể thưởng cơ sở 100 INK + N INK đóng góp thêm. Cọc 1 INK được tách biệt khỏi số dư khả dụng và chỉ được giải phóng khi phiên chốt.", 9, UiKit.MUTED))
+		box.add_child(UiKit.wrap("Bể thưởng cơ sở 200 INK + N INK đóng góp thêm. Cọc 1 INK được tách biệt khỏi số dư khả dụng và chỉ được giải phóng khi phiên chốt.", 9, UiKit.MUTED))
 	elif type == WalletTypes.TYPE_PI_WITHDRAWAL:
 		box.add_child(UiKit.vline(1, UiKit.LINE))
 		box.add_child(UiKit.label("Ví nhận liên kết", 11, UiKit.INK, true))

@@ -2,7 +2,7 @@ class_name TranslatorApplicationState
 extends RefCounted
 
 const MIN_SAMPLE_WORDS := 120
-const PREPAID_INK := 100.0
+const PREPAID_INK := 200.0
 const PLATFORM_PERCENT := 10.0
 
 static func new_draft(post: Dictionary) -> Dictionary:

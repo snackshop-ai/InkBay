@@ -24,6 +24,7 @@ var role_author := false
 var role_translator := false
 var last_event := ""
 var _seq := 0
+var persist_enabled := true
 
 
 func initialize(p_wallet: WalletState, p_store: Variant) -> void:
@@ -200,6 +201,28 @@ func _add_ledger(type: String, label: String, change: float, status: String, det
 	return row
 
 
+## Bản sao chỉ dùng cho kiểm thử: không ghi user://wallet_vault.json và dùng
+# chung ví thử của bài smoke.
+func clone_for_test() -> WalletVaultState:
+	var copy := WalletVaultState.new()
+	copy.wallet = wallet
+	copy.store = store
+	copy.persist_enabled = false
+	copy.translation = translation.duplicate(true)
+	copy.reports = reports.duplicate(true)
+	copy.appeal = appeal.duplicate(true)
+	copy.stakes = stakes.duplicate(true)
+	copy.ledger = ledger.duplicate(true)
+	copy.member_name = member_name
+	copy.now_override = now_override
+	copy.wallet_delta = wallet_delta
+	copy.role_author = role_author
+	copy.role_translator = role_translator
+	copy.last_event = last_event
+	copy._seq = _seq
+	return copy
+
+
 func _credit(amount: float) -> void:
 	wallet.available_leaf = snappedf(wallet.available_leaf + amount, 0.01)
 	wallet_delta = snappedf(wallet_delta + amount, 0.01)
@@ -217,7 +240,56 @@ func _is_own_story(title: String) -> bool:
 	return false
 
 
+func _is_translated_story(title: String) -> bool:
+	if store == null:
+		return false
+	for contract in store.translator.get("translator_contracts", []):
+		if str(contract.get("status", "")) != "ACCEPTED_ACTIVE_CONTRACT":
+			continue
+		if str(contract.get("story_title", "")) == title:
+			return true
+	return false
+
+
 # ---------------------------------------------------------------- doanh thu bản dịch
+
+## Ghi doanh thu bản dịch của dịch giả đang có hợp đồng vào khóa 90 ngày.
+# Khoản này chưa từng vào số dư khả dụng nên không trừ thêm lần hai; chỉ tạo
+# một khoản đang khóa để theo dõi và mở khóa sau 90 ngày sạch vi phạm.
+func lock_translation_revenue(story: Dictionary, translator_name: String, amount_ink: float, chapter_label: String) -> Dictionary:
+	var amount := snappedf(amount_ink, 0.01)
+	if story.is_empty() or translator_name.strip_edges().is_empty() or amount <= 0.0:
+		return {"ok": false, "message": "Không có khoản doanh thu bản dịch hợp lệ để khóa."}
+	var entry_id := "tx_%d_%d" % [now(), translation.size() + 1]
+	var suffix := 1
+	while not _find(translation, entry_id).is_empty():
+		suffix += 1
+		entry_id = "tx_%d_%d" % [now(), translation.size() + suffix]
+	var entry := {
+		"id": entry_id,
+		"story_id": str(story.get("id", "")),
+		"story_title": str(story.get("title", "Tác phẩm")),
+		"chapter_label": chapter_label,
+		"translator": translator_name,
+		"amount_ink": amount,
+		"earned_at": now(),
+		"status": WalletVaultTypes.TX_LOCKED,
+		"readers": [],
+		"note": "Doanh thu bản dịch khóa 90 ngày để rà soát chất lượng. Tip trực tiếp không bị khóa."
+	}
+	translation.push_front(entry)
+	_add_ledger(
+		WalletVaultTypes.TYPE_TRANSLATION_LOCK,
+		"Doanh thu bản dịch vào khóa 90 ngày",
+		-amount,
+		"Đang khóa",
+		"%s INK từ %s được giữ trong khóa 90 ngày của dịch giả %s; chưa vào số dư khả dụng. Hết 90 ngày sạch vi phạm sẽ mở khóa đủ." % [WalletVaultEngine.ink_pi_label(amount), chapter_label, translator_name],
+		{"story": str(story.get("title", "")), "bucket": WalletVaultTypes.BUCKET_TRANSLATION, "translator": translator_name}
+	)
+	last_event = "Đã khóa %s doanh thu bản dịch “%s” trong 90 ngày." % [WalletVaultEngine.ink_pi_label(amount), str(story.get("title", ""))]
+	_save()
+	changed.emit()
+	return {"ok": true, "entry": entry, "message": last_event}
 
 func release_translation(id: String) -> Dictionary:
 	var entry := _find(translation, id)
@@ -492,6 +564,8 @@ func stake(amount_ink: float, story_title: String, days: int = 1) -> Dictionary:
 		return {"ok": false, "message": "Số INK stake phải lớn hơn 0."}
 	if _is_own_story(story_title):
 		return {"ok": false, "message": "Không thể tự stake cho tác phẩm do chính bạn làm tác giả."}
+	if _is_translated_story(story_title):
+		return {"ok": false, "message": "Dịch giả đang giữ hợp đồng không thể tự stake vào tác phẩm mình dịch."}
 	if amount > wallet.available_leaf + 0.000001:
 		return {"ok": false, "message": "Số dư khả dụng không đủ để stake %s." % WalletVaultEngine.ink_pi_label(amount)}
 	_debit(amount)
@@ -693,6 +767,8 @@ func reset_demo() -> Dictionary:
 # ---------------------------------------------------------------- lưu trữ
 
 func _save() -> void:
+	if not persist_enabled:
+		return
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file == null:
 		return

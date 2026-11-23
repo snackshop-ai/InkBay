@@ -33,6 +33,30 @@ const TIER_SHORT := {1: "Cấp 1", 2: "Cấp 2", 3: "Cấp 3"}
 
 const REASONS := ["Nội dung cấm", "Đạo nhái", "Vi phạm bản quyền"]
 
+# Mã lý do ổn định cho luồng bản gốc. Nhãn hiển thị nằm ở StoryOriginEngine.
+const REASON_CONTENT_POLICY := "CONTENT_POLICY_VIOLATION"
+const REASON_COPYRIGHT := "COPYRIGHT_PLAGIARISM"
+const REASON_FAKE_SOURCE := "FAKE_WEB2_IMPERSONATION"
+
+
+static func reason_code(value: Variant) -> String:
+	return StoryOriginEngine.normalize_reason(value)
+
+
+static func reason_display(value: Variant) -> String:
+	return StoryOriginEngine.reason_label(value)
+
+
+static func reasons_for_story(story: Dictionary) -> Array:
+	return StoryOriginEngine.reasons_for_story(story)
+
+
+static func reason_labels_for_story(story: Dictionary) -> Array:
+	var labels: Array = []
+	for code in StoryOriginEngine.reasons_for_story(story):
+		labels.append(StoryOriginEngine.reason_label(code))
+	return labels
+
 # ---------------------------------------------------------------- giai đoạn
 
 const STAGE_COLLECT := "collect"
@@ -62,7 +86,7 @@ const STATUS_VIOLATION := "Đã chốt · Vi phạm"
 const STATUS_CLEAN := "Đã chốt · Không vi phạm"
 
 const STATUS_FILTERS := ["Tất cả", STATUS_COLLECTING, STATUS_L1_REVIEW, STATUS_L1_EXTENDED, STATUS_APPEAL_REVIEW, STATUS_VIOLATION, STATUS_CLEAN, STATUS_DISMISSED]
-const REASON_FILTERS := ["Tất cả", "Nội dung cấm", "Đạo nhái", "Vi phạm bản quyền"]
+const REASON_FILTERS := ["Tất cả", "Nội dung cấm", "Đạo nhái", "Vi phạm bản quyền", "Nguồn giả / mạo danh"]
 
 const VERDICT_VIOLATION := "violation"
 const VERDICT_CLEAN := "clean"

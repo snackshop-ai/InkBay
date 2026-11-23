@@ -2,7 +2,8 @@ class_name RecruitmentFlowTypes
 extends RefCounted
 
 const SESSION_SECONDS := 72 * 60 * 60
-const CANDIDATE_STAKE_INK := 100.0
+const CANDIDATE_STAKE_INK := 200.0
+const WAITLIST_SECONDS := 30 * 24 * 60 * 60
 const REVIEWER_STAKE_INK := 1.0
 const PLATFORM_PERCENT := 10.0
 const INVITE_MIN := 30
@@ -13,7 +14,31 @@ const SESSION_REVIEWING := "Đang đánh giá (3 ngày)"
 const SESSION_WAITING_AUTHOR := "Chờ tác giả duyệt"
 const SESSION_ACCEPTED := "Đã chấp nhận"
 const SESSION_REJECTED := "Đã từ chối"
+const SESSION_WAITLISTED := "Trong hàng chờ 30 ngày"
+const SESSION_EXPIRED := "Hết 30 ngày · đã hoàn 200 INK"
 const REVIEW_DECISIONS := ["Đạt", "Cần sửa", "Không đạt"]
+
+# Bốn tiêu chí bắt buộc của hội đồng bản ngữ. Khóa khớp với điểm lưu trong
+# phiếu; nhãn dùng chung cho màn chấm bài và báo cáo gửi tác giả.
+const CRITERION_FIDELITY := "fidelity"
+const CRITERION_NATURALNESS := "naturalness"
+const CRITERION_VOICE := "voice"
+const CRITERION_NO_MACHINE := "no_machine"
+const REVIEW_CRITERIA := [
+	{"key": CRITERION_FIDELITY, "label": "Độ sát nghĩa", "hint": "Không bỏ ý, không bịa thêm so với bản gốc."},
+	{"key": CRITERION_NATURALNESS, "label": "Sự tự nhiên", "hint": "Câu chữ trôi chảy như văn viết bản địa."},
+	{"key": CRITERION_VOICE, "label": "Xưng hô & sắc thái", "hint": "Đúng ngôi xưng, khẩu khí nhân vật và thể loại."},
+	{"key": CRITERION_NO_MACHINE, "label": "Không dịch máy", "hint": "Không còn cấu trúc máy móc, tối nghĩa hoặc sai ngữ pháp."}
+]
+const WAITLIST_DAYS := 30
+const REVENUE_LOCK_DAYS := 90
+
+# Vi phạm chất lượng bản dịch sau khi ký hợp đồng: độc giả báo cáo, tác giả
+# xem xét giữ hợp đồng kèm cảnh cáo hoặc chấm dứt. Không hoàn tiền mở chương.
+const QUALITY_PENDING := "PENDING_AUTHOR_REVIEW"
+const QUALITY_TERMINATED := "CONTRACT_TERMINATED"
+const QUALITY_RETAINED := "RETAINED_WITH_WARNING"
+const CHAPTER_REFUND_NO := "NO_REFUND"
 
 const LANGUAGES := [
 	{"code": "vi", "label": "Tiếng Việt"},
@@ -30,3 +55,10 @@ static func language_name(code: String) -> String:
 		if str(language.get("code", "")) == code:
 			return str(language.get("label", code.to_upper()))
 	return code.to_upper()
+
+
+static func criterion_label(key: String) -> String:
+	for criterion in REVIEW_CRITERIA:
+		if str(criterion.get("key", "")) == key:
+			return str(criterion.get("label", key))
+	return key

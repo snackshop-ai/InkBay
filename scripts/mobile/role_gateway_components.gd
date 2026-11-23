@@ -88,12 +88,14 @@ static func _route(app: Control, role_key: String) -> void:
 				app.apply_account_role("author")
 			app.show_studio()
 		"translator":
-			if str(app.store.account_role()) != "translator":
-				app.apply_account_role("translator")
 			var cert = app.translator_cert
 			if cert == null or cert.active_pairs().is_empty():
+				if str(app.store.account_role()) != "translator":
+					app.apply_account_role("translator")
 				app.open_translator_cert()
 			else:
+				# Tác giả đã có chứng chỉ ACTIVE vào thẳng Trung tâm Dịch giả,
+				# giữ nguyên huy hiệu Tác giả thay vì đổi vai.
 				app.open_translator_center("overview")
 		"moderator":
 			if app.language_assessment.tier() <= 0:
@@ -158,7 +160,7 @@ static func _role_data(app: Control, role_key: String) -> Dictionary:
 				"badge_color": UiKit.OK if (pairs > 0 or str(app.store.account_role()) == "translator") else UiKit.MUTED,
 				"badge_bg": UiKit.OK_SOFT if pairs > 0 else UiKit.PAPER_DEEP,
 				"description": "Theo dõi hồ sơ, tiến độ dịch và khoản cọc.",
-				"detail": "%s · %d cặp đạt · %d bản dịch chạy · cọc 100 INK" % [tier_text, pairs, projects.size()],
+				"detail": "%s · %d cặp đạt · %d bản dịch chạy · cọc 200 INK" % [tier_text, pairs, projects.size()],
 				"tagline": "Dịch giả cần chứng chỉ theo từng cặp ngôn ngữ trước khi ứng tuyển vào truyện của tác giả.",
 				"principles": [
 					"Thi chứng chỉ theo từng cặp ngôn ngữ (Trung / Anh / Nhật → Việt); đạt từ 80/100 và không dính điểm liệt.",
@@ -209,7 +211,7 @@ static func _role_data(app: Control, role_key: String) -> Dictionary:
 				],
 				"functions": [
 					"Trung tâm Tố cáo: phễu 48 giờ, cần tối thiểu 10 phiếu, ngưỡng đồng thuận từ 90% ở Cấp 1.",
-					"Xét khiếu nại cọc 100 INK ở Cấp 2–3, hoặc 50% Cấp 1 ngẫu nhiên.",
+					"Xét khiếu nại cọc 200 INK ở Cấp 2–3, hoặc 50% Cấp 1 ngẫu nhiên.",
 					"Nhận ca đúng ngôn ngữ bản địa đã đạt và đúng thể loại truyện."
 				],
 				"benefits": [
@@ -245,7 +247,7 @@ static func _role_data(app: Control, role_key: String) -> Dictionary:
 					"Theo dõi Trust Score, số ca đã chấm và lịch sử đánh giá."
 				],
 				"benefits": [
-					"Chia quỹ (100 + N) INK của phiên đánh giá theo kết quả chấm.",
+					"Chia quỹ thù lao đúng 200 INK từ cọc ứng viên được chọn theo kết quả chấm.",
 					"Trust Score tăng khi chấm đúng và đúng hạn; ưu tiên nhận ca đúng ngôn ngữ.",
 					"Không in thêm INK; thu nhập lấy từ cọc và quỹ phiên thật."
 				]
