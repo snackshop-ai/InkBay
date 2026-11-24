@@ -701,6 +701,8 @@ func _reset_daily_if_needed() -> void:
 
 
 func _load() -> void:
+	if not persist_enabled:
+		return
 	if not FileAccess.file_exists(SAVE_PATH):
 		return
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))

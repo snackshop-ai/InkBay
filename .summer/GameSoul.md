@@ -50,6 +50,16 @@ Nền tảng đọc truyện chữ của tác giả Việt, nơi tác giả gi�
 - Hợp đồng dịch khóa doanh thu mở khóa 90 ngày (Tip dùng ngay), cấm tự stake vào bản dịch của mình; vi phạm chất lượng không hoàn tiền mở chương và gửi hồ sơ cho tác giả quyết định.
 - Kiểm thử: `tests/translator_marketplace_smoke.gd` cho hàm thuần và `debug_recruitment_smoke()` cho toàn bộ luồng cọc/duyệt/hàng chờ trên ví tạm.
 
+## Trung tâm Dịch giả — góc nhìn Độc giả & Dịch giả
+
+- Màn hình `TranslatorPortalScreen` (tab Dịch thuật) chỉ phục vụ Độc giả và Dịch giả; luồng quản lý của Tác giả nằm ở tab Sáng tác › Dịch thuật. Bốn tab: Tuyển dụng, Đang ứng tuyển, Không gian, Thu nhập.
+- Header hiện Chứng chỉ Dịch giả (`ACTIVE` kèm cặp ngôn ngữ) hoặc "Chưa có chứng chỉ dịch giả", tách bạch INK khả dụng và INK đang bị khóa theo 100 INK = 1 Pi; ô tìm kiếm + bộ lọc ngôn ngữ bản dịch và định dạng (NOVEL/COMIC) chạy chung trên một danh sách tin tuyển.
+- Ứng tuyển: chặn ngay khi tin thuộc chính mình (`job.authorId == currentUser.id`, cấm tự dịch truyện của mình). Thiếu chứng chỉ ACTIVE khớp ngôn ngữ đích thì mở thông báo kèm nút "Thi Chứng chỉ Dịch giả" điều hướng sang màn thi với ngôn ngữ đích chọn sẵn. Cặp đang mở đề: EN–VI, ZH–VI, JA–VI; KO–VI và FR–VI hiện nút giải thích bị khóa (bản mô phỏng chưa mở đề).
+- Đặt cọc đúng 200 INK từ INK khả dụng để vào Hàng chờ 30 ngày; kết quả đánh giá đã lưu giữ nguyên, hết 30 ngày tự hoàn đủ 200 INK về số dư khả dụng.
+- Bản dịch của tôi: tiến độ chương, doanh thu mở khóa khóa 90 ngày, cảnh báo chất lượng (dịch máy / sơ sài / lệch nghĩa, không hoàn tiền mở chương) kèm nút "Khiếu nại ngay (Cọc 100 INK)": hội đồng gồm tài khoản `!hasAuthorBadge && !hasTranslatorBadge` khớp ngôn ngữ bản địa, thời hạn 72 giờ; thắng thì hoàn 100 INK và gỡ cảnh báo, thua thì giữ nguyên cảnh báo và cho phép chấm dứt hợp đồng.
+- Mọi thao tác chỉ chuyển INK giữa số dư khả dụng, ESCROW và hoàn cọc; không in INK ảo ở bất kỳ bước nào.
+- Mã: `scripts/translator_portal_engine.gd` (hàm thuần), `scripts/recruitment_flow_state.gd`, giao diện `scripts/mobile/m_translator.gd` cùng `m_translator_cert.gd`; kiểm thử `tests/translator_portal_smoke.gd` (92 check) chạy trong `tests/run_comic_smoke.gd`.
+
 ## Sáng tác mở cho mọi vai & chọn dịch giả từ hàng chờ
 
 - Giao diện Sáng tác không bị khóa theo vai: độc giả luôn vào được. Ai đăng một tác phẩm và ký quỹ đúng 1.000 INK trong 90 ngày cũng trở thành tác giả; huy hiệu Tác giả tự bật khi tài khoản có tác phẩm đã đăng, không cần thao tác riêng.

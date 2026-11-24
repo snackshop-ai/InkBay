@@ -73,6 +73,8 @@ static func ensure(store: NetStore, author: String = "") -> Dictionary:
 			migrated = true
 		if _seed_marketplace_demo(store, state, sessions):
 			migrated = true
+		if _seed_portal_quality_demo(store, state):
+			migrated = true
 		if migrated:
 			state["sessions"] = sessions
 			_save(store, state)
@@ -987,6 +989,292 @@ static func author_quality_history(store: NetStore, author: String) -> Array:
 static func quality_results_for_translator(store: NetStore) -> Array:
 	var state := ensure(store)
 	return state.get("quality_results", []).duplicate(true)
+
+
+## Toàn bộ báo cáo chất lượng thuộc chính dịch giả đang đăng nhập, dùng cho
+# màn Dịch thuật ở góc nhìn Độc giả & Dịch giả. Không ghi, không phát sinh INK.
+static func translator_quality_cases(store: NetStore) -> Array:
+	var me := str(store.current_author_name())
+	var state := ensure(store)
+	var out: Array = []
+	for item in state.get("quality_cases", {}).values():
+		if str(item.get("translator", "")) != me:
+			continue
+		out.append(item.duplicate(true))
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.get("reported_at", 0)) > int(b.get("reported_at", 0)))
+	return out
+
+
+## Hợp đồng dịch đang hiệu lực của chính dịch giả đang đăng nhập.
+static func translator_contracts(store: NetStore) -> Array:
+	var me := str(store.current_author_name())
+	var out: Array = []
+	for item in store.translator.get("translator_contracts", []):
+		if str(item.get("translator", "")) != me:
+			continue
+		out.append(item.duplicate(true))
+	return out
+
+
+## Dịch giả đặt cọc 100 INK để hội đồng độc giả bản ngữ xét lại cảnh cáo chất
+# lượng. Chỉ mở cho báo cáo đã bị tác giả giữ hợp đồng kèm cảnh cáo và chưa
+# từng khiếu nại. Cọc chuyển từ INK khả dụng sang cọc giữ, không in thêm INK.
+static func file_translator_appeal(store: NetStore, wallet: WalletState, case_id: String, note: String = "") -> Dictionary:
+	if wallet == null:
+		return {"ok": false, "message": "Ví chưa sẵn sàng để đặt cọc khiếu nại."}
+	var me := str(store.current_author_name())
+	var state := ensure(store)
+	var cases: Dictionary = state.get("quality_cases", {})
+	if not cases.has(case_id):
+		return {"ok": false, "message": "Không tìm thấy báo cáo chất lượng này."}
+	var case: Dictionary = cases[case_id]
+	if str(case.get("translator", "")) != me:
+		return {"ok": false, "message": "Chỉ dịch giả của bản dịch này được đứng tên khiếu nại."}
+	if str(case.get("status", "")) != TYPES.QUALITY_RETAINED:
+		if str(case.get("status", "")) == TYPES.QUALITY_PENDING:
+			return {"ok": false, "message": "Tác giả đang xem xét báo cáo; chỉ khiếu nại được sau khi có cảnh cáo."}
+		return {"ok": false, "message": "Chỉ khiếu nại được báo cáo đã giữ hợp đồng kèm cảnh cáo."}
+	var existing: Dictionary = case.get("appeal", {})
+	if not existing.is_empty():
+		return {"ok": false, "message": "Báo cáo này đã dùng lượt khiếu nại; không thể đặt cọc lần hai."}
+	var clean_note := note.strip_edges()
+	if clean_note.length() < 12:
+		return {"ok": false, "message": "Ghi chú khiếu nại cần tối thiểu 12 ký tự để hội đồng đối chiếu."}
+	var now := int(Time.get_unix_time_from_system())
+	var label := str(case.get("story_title", "Bản dịch"))
+	var detail := "%s · Chương %d · %s" % [label, int(case.get("chapter_index", 1)), TYPES.language_name(str(case.get("language", "")))]
+	var locked: Dictionary = wallet.lock_appeal_deposit(100.0, "Cọc khiếu nại chất lượng bản dịch", detail, case_id)
+	if not bool(locked.get("ok", false)):
+		return {"ok": false, "message": str(locked.get("message", "Không đặt được cọc khiếu nại 100 INK."))}
+	case["appeal"] = {
+		"state": "open",
+		"deposit_ink": 100.0,
+		"requested_at": now,
+		"deadline": now + 72 * 60 * 60,
+		"note": clean_note,
+		"verdict": "",
+		"decided_at": 0,
+		"refunded": false,
+		"forfeited": false
+	}
+	case["warning_cleared"] = false
+	cases[case_id] = case
+	state["quality_cases"] = cases
+	_save(store, state)
+	return {
+		"ok": true,
+		"case": case.duplicate(true),
+		"message": "Đã giữ cọc 100 INK và gửi hội đồng độc giả bản ngữ xét trong 72 giờ. Không in thêm INK."
+	}
+
+
+## Hội đồng kết luận khiếu nại. Thắng: hoàn đủ 100 INK và gỡ cảnh cáo; thua:
+# tịch thu 100 INK, giữ cảnh cáo và tác giả có thể chấm dứt hợp đồng. Cả hai
+# nhánh đều không hoàn tiền mở chương.
+static func resolve_translator_appeal(store: NetStore, wallet: WalletState, case_id: String, won: bool) -> Dictionary:
+	var state := ensure(store)
+	var cases: Dictionary = state.get("quality_cases", {})
+	if not cases.has(case_id):
+		return {"ok": false, "message": "Không tìm thấy báo cáo chất lượng này."}
+	var case: Dictionary = cases[case_id]
+	var appeal: Dictionary = case.get("appeal", {})
+	if str(appeal.get("state", "")) != "open":
+		return {"ok": false, "message": "Báo cáo này không có khiếu nại đang chờ hội đồng."}
+	var now := int(Time.get_unix_time_from_system())
+	var label := str(case.get("story_title", "Bản dịch"))
+	var detail := "%s · Chương %d · %s" % [label, int(case.get("chapter_index", 1)), TYPES.language_name(str(case.get("language", "")))]
+	var contract_id := str(case.get("contract_id", ""))
+	var contract: Dictionary = {}
+	var contract_index := -1
+	var contracts: Array = store.translator.get("translator_contracts", [])
+	for index in range(contracts.size()):
+		var row: Dictionary = contracts[index]
+		if str(row.get("id", "")) == contract_id:
+			contract = row
+			contract_index = index
+			break
+	if won:
+		if wallet != null:
+			wallet.release_appeal_deposit(100.0, "Hoàn cọc khiếu nại · KHÔNG VI PHẠM", detail, case_id)
+		appeal["state"] = "won"
+		appeal["verdict"] = "KHÔNG VI PHẠM"
+		appeal["refunded"] = true
+		case["warning_cleared"] = true
+		if not contract.is_empty():
+			contract["warning_count"] = maxi(0, int(contract.get("warning_count", 1)) - 1)
+			contract["warning_cleared_at"] = now
+			if int(contract.get("warning_count", 0)) == 0:
+				contract["quality_breach_status"] = "none"
+				contract["last_warning_note"] = ""
+			contracts[contract_index] = contract
+			store.translator["translator_contracts"] = contracts
+	else:
+		if wallet != null:
+			wallet.forfeit_appeal_deposit(100.0, "Tịch thu cọc khiếu nại · VI PHẠM", detail, case_id)
+		appeal["state"] = "lost"
+		appeal["verdict"] = "VI PHẠM"
+		appeal["forfeited"] = true
+		case["warning_cleared"] = false
+		if not contract.is_empty():
+			contract["quality_breach_status"] = TYPES.QUALITY_RETAINED
+			contract["quality_breach_confirmed_at"] = now
+			contracts[contract_index] = contract
+			store.translator["translator_contracts"] = contracts
+	appeal["decided_at"] = now
+	case["appeal"] = appeal
+	cases[case_id] = case
+	state["quality_cases"] = cases
+	var results: Array = state.get("appeal_results", [])
+	results.push_front({
+		"case_id": case_id,
+		"contract_id": contract_id,
+		"story_title": label,
+		"language": str(case.get("language", "")),
+		"chapter_index": int(case.get("chapter_index", 0)),
+		"translator": str(case.get("translator", "")),
+		"won": won,
+		"deposit_ink": 100.0,
+		"chapter_refund_ink": 0.0,
+		"at": now
+	})
+	state["appeal_results"] = results
+	_save(store, state)
+	var message := "Hội đồng kết luận KHÔNG VI PHẠM: đã gỡ cảnh cáo và hoàn đủ 100 INK. Không hoàn tiền mở chương."
+	if not won:
+		message = "Hội đồng kết luận VI PHẠM: giữ nguyên cảnh cáo, tịch thu 100 INK và tác giả có thể chấm dứt hợp đồng. Không hoàn tiền mở chương."
+	return {"ok": true, "won": won, "case": case.duplicate(true), "message": message}
+
+
+static func appeal_results_for_translator(store: NetStore) -> Array:
+	var state := ensure(store)
+	var me := str(store.current_author_name())
+	var out: Array = []
+	for entry in state.get("appeal_results", []):
+		if str(entry.get("translator", "")) != me:
+			continue
+		out.append(entry.duplicate(true))
+	return out
+
+
+## Dữ liệu mẫu cho màn Dịch thuật (Độc giả & Dịch giả): một cảnh cáo còn mở
+# khiếu nại, một khiếu nại thắng đã gỡ cảnh báo và một khiếu nại thua. Chỉ chạy
+# trên bản lưu có tin tuyển mẫu thật của ứng dụng và chưa từng nạp mẫu này.
+static func _seed_portal_quality_demo(store: NetStore, state: Dictionary) -> bool:
+	if bool(state.get("portal_quality_demo_seeded", false)):
+		return false
+	var real_demo := false
+	for post in store.translator.get("hiring_posts", []):
+		if str(post.get("id", "")) == "authorjob_s1_en":
+			real_demo = true
+			break
+	if not real_demo:
+		return false
+	var me := str(store.current_author_name())
+	if me.is_empty():
+		return false
+	var cases: Dictionary = state.get("quality_cases", {})
+	if cases.has("qcase_demo_warning"):
+		state["portal_quality_demo_seeded"] = true
+		return false
+	var now := int(Time.get_unix_time_from_system())
+	var base := {
+		"contract_id": "contract_demo_warning",
+		"application_id": "",
+		"story_id": "s3",
+		"story_title": "Bản Đồ Những Ngày Đã Mất",
+		"author": "Linh San",
+		"translator": me,
+		"language": "en",
+		"language_name": "Tiếng Anh",
+		"chapter_refund_policy": TYPES.CHAPTER_REFUND_NO,
+		"chapter_refund_ink": 0.0,
+		"reader_refunded": false,
+		"demo": true
+	}
+	var warning: Dictionary = base.duplicate(true)
+	warning.merge({
+		"id": "qcase_demo_warning",
+		"chapter_index": 4,
+		"published_chapters": 4,
+		"total_chapters": 12,
+		"note": "Nhiều đoạn giữ cấu trúc dịch máy, cách xưng hô lệch vai nhân vật và một số câu lược nghĩa so với bản gốc.",
+		"reporter": "Độc giả Linh Chi",
+		"reported_at": now - 3 * 86400,
+		"status": TYPES.QUALITY_RETAINED,
+		"decision_note": "Giữ hợp đồng kèm cảnh cáo, yêu cầu biên tập lại chương 4 trong 7 ngày.",
+		"decided_at": now - 2 * 86400,
+		"warning_cleared": false
+	}, true)
+	var won: Dictionary = base.duplicate(true)
+	won.merge({
+		"id": "qcase_demo_won",
+		"contract_id": "contract_demo_won",
+		"story_id": "s6",
+		"story_title": "Học Viện Bóng Đêm",
+		"chapter_index": 2,
+		"published_chapters": 2,
+		"total_chapters": 18,
+		"note": "Bị báo cáo lệch nghĩa ở đoạn đối thoại, nhưng bản dịch giữ đúng ý và sắc thái khi đối chiếu bản gốc.",
+		"reporter": "Độc giả Hoàng Nam",
+		"reported_at": now - 26 * 86400,
+		"status": TYPES.QUALITY_RETAINED,
+		"decision_note": "Giữ hợp đồng kèm cảnh cáo trong lúc chờ hội đồng bản ngữ.",
+		"decided_at": now - 25 * 86400,
+		"warning_cleared": true,
+		"appeal": {
+			"state": "won", "deposit_ink": 100.0, "requested_at": now - 24 * 86400,
+			"deadline": now - 21 * 86400, "decided_at": now - 22 * 86400,
+			"note": "Đề nghị đối chiếu lại đoạn 12 đến 18 với bản gốc tiếng Việt.",
+			"verdict": "KHÔNG VI PHẠM", "refunded": true, "forfeited": false
+		}
+	}, true)
+	var lost: Dictionary = base.duplicate(true)
+	lost.merge({
+		"id": "qcase_demo_lost",
+		"contract_id": "contract_demo_lost",
+		"story_id": "s2",
+		"story_title": "Mùa Hạ Không Có Mưa",
+		"author": "Trần Mộc",
+		"chapter_index": 3,
+		"published_chapters": 3,
+		"total_chapters": 16,
+		"note": "Ba đoạn dịch sát mẫu máy, sai đại từ nhân xưng và bỏ một câu thoại quan trọng.",
+		"reporter": "Độc giả Thu Hà",
+		"reported_at": now - 16 * 86400,
+		"status": TYPES.QUALITY_RETAINED,
+		"decision_note": "Giữ hợp đồng kèm cảnh cáo; không hoàn tiền mở chương.",
+		"decided_at": now - 15 * 86400,
+		"warning_cleared": false,
+		"appeal": {
+			"state": "lost", "deposit_ink": 100.0, "requested_at": now - 14 * 86400,
+			"deadline": now - 11 * 86400, "decided_at": now - 12 * 86400,
+			"note": "Cho rằng bản dịch đã bám sát nguyên tác và chỉ khác cách diễn đạt.",
+			"verdict": "VI PHẠM", "refunded": false, "forfeited": true
+		}
+	}, true)
+	cases["qcase_demo_warning"] = warning
+	cases["qcase_demo_won"] = won
+	cases["qcase_demo_lost"] = lost
+	state["quality_cases"] = cases
+	var results: Array = state.get("quality_results", [])
+	for row in [warning, won, lost]:
+		results.push_front({
+			"case_id": str(row.get("id", "")),
+			"contract_id": str(row.get("contract_id", "")),
+			"story_title": str(row.get("story_title", "")),
+			"translator": str(row.get("translator", "")),
+			"language": str(row.get("language", "")),
+			"chapter_index": int(row.get("chapter_index", 0)),
+			"terminated": false,
+			"status": str(row.get("status", "")),
+			"note": str(row.get("decision_note", "")),
+			"chapter_refund_ink": 0.0,
+			"at": int(row.get("decided_at", 0)),
+			"demo": true
+		})
+	state["quality_results"] = results
+	state["portal_quality_demo_seeded"] = true
+	return true
 
 
 ## Tác giả xem xét báo cáo chất lượng: chấm dứt hợp đồng hoặc giữ lại kèm

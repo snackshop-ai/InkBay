@@ -16,7 +16,8 @@ const SUITES := {
 	"library": "res://tests/library_smoke.gd",
 	"creator_overview": "res://tests/creator_overview_smoke.gd",
 	"creator_works": "res://tests/creator_works_smoke.gd",
-	"creator_translation": "res://tests/creator_translation_smoke.gd"
+	"creator_translation": "res://tests/creator_translation_smoke.gd",
+	"translator_portal": "res://tests/translator_portal_smoke.gd"
 }
 
 

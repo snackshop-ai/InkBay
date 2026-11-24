@@ -783,14 +783,14 @@ func open_language_assessment() -> void:
 	show_language_assessment()
 
 
-func show_translator_cert() -> void:
+func show_translator_cert(language: String = "") -> void:
 	var view := MTranslatorCertView.new()
-	view.build(self)
+	view.build(self, language)
 	_swap(view, "detail")
 
 
-func open_translator_cert() -> void:
-	show_translator_cert()
+func open_translator_cert(language: String = "") -> void:
+	show_translator_cert(language)
 
 
 func show_moderator_cert() -> void:

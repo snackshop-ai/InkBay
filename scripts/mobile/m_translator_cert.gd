@@ -27,9 +27,15 @@ var result: Dictionary = {}
 var timer_label: Label
 
 
-func build(p_app: Control) -> void:
+func build(p_app: Control, p_language: String = "") -> void:
 	app = p_app
 	state = app.translator_cert
+	var target := p_language.strip_edges().to_lower()
+	if not target.is_empty():
+		_start_exam(T.pair_code(target))
+		if mode != "exam":
+			_render()
+		return
 	_render()
 
 
