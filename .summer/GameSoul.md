@@ -60,6 +60,16 @@ Nền tảng đọc truyện chữ của tác giả Việt, nơi tác giả gi�
 - Hết hàng chờ: khóa nút chọn, hiện thông báo "Hàng chờ đã hết — Vui lòng đăng tin tuyển dịch giả mới." và bắt buộc mở form đăng tin mới (truyện chữ: đoạn test 200–500 từ; truyện tranh: đúng 10 ảnh đúng chuẩn kích thước).
 - Kiểm thử: `tests/waitlist_hiring_smoke.gd` phủ giữ điểm đánh giá, chọn từ hàng chờ, chặn trùng ngôn ngữ, chặn tự dịch, hoàn cọc 30 ngày, khóa khi hết hàng chờ và form tuyển mới.
 
+## Tổng quan Sáng tác
+
+- Bốn tab Sáng tác luôn mở cho mọi tài khoản. Header hiện huy hiệu (Tác giả / Dịch giả / Độc giả), tách bạch INK khả dụng và INK đang bị khóa kèm quy đổi 100 INK = 1 Pi, cùng hai nút nhanh Đăng truyện chữ (NOVEL) và Đăng truyện tranh (COMIC: ảnh chuẩn 1080 px, bài test đúng 10 ảnh).
+- Ba thẻ chỉ số cốt lõi: tổng INK Stake nhận được, tổng lượt đọc hợp lệ (đã chống đếm trùng) và INK khóa 90 ngày (ký quỹ 1.000 INK + doanh thu bản dịch đang khóa). Không đặt khu Bản dịch hay Hàng chờ dịch giả ở đây; hai phần đó thuộc tab Dịch thuật.
+- "Tác phẩm đang vận hành" liệt kê truyện của chính tài khoản: NOVEL/COMIC, Tự sáng tác/Nguồn Web2, ngôn ngữ gốc, tên, thể loại chuẩn, INK Stake, lượt đọc, số bản dịch, trạng thái ký quỹ 90 ngày và nút mở ngay phòng chat Cộng đồng của bộ truyện.
+- "Việc cần xử lý ngay" có hai nhóm: A — tác phẩm của chính tác giả đang bị tố cáo, mở luồng Khiếu nại ngay (cọc đúng 100 INK từ số dư khả dụng, tuyến Cấp 2 & 3 hoặc 50% Cấp 1, cảnh báo tịch thu 1.100 INK chia 20/80, hoàn INK mở khóa theo Phương án A, thắng thì hoàn 100 INK); B — bản dịch thuộc truyện của tác giả bị tố cáo dịch máy/sơ sài/lệch nghĩa, mở luồng xem xét chấm dứt hợp đồng (không hoàn tiền mở chương, không phát sinh INK).
+- Huy hiệu trên tab chỉ đếm việc còn làm được: vụ còn mở khiếu nại + báo cáo chất lượng chờ quyết định; vụ đang xét lại chỉ hiện dòng thông tin.
+- Chỉ đọc và tổng hợp số liệu: không cộng, in hay hoàn INK ở bất kỳ thẻ thống kê, khiếu nại hay cập nhật hợp đồng nào.
+- Mã: `scripts/creator_overview_engine.gd` (hàm thuần), `scripts/creator_overview_state.gd` (báo cáo chất lượng mẫu của Hạ Vũ), giao diện trong `scripts/mobile/m_studio.gd`, lối tắt chat `MStoryDetailView.open_community_only`; kiểm thử `tests/creator_overview_smoke.gd` (92 check) trong `tests/run_comic_smoke.gd`.
+
 ## Trình đọc chương
 
 - Giữ nguyên tỷ giá 100 INK = 1 Pi ở mọi giá mở khóa, tip và cọc; không phát sinh INK thưởng.
@@ -69,6 +79,12 @@ Nền tảng đọc truyện chữ của tác giả Việt, nơi tác giả gi�
 - Chỉ người đọc được stake 1–90 ngày; tác giả và dịch giả phụ trách bị khóa. Hết hạn hoàn đúng 100% gốc, điểm stake chỉ mở quyền mua NFT.
 - Tố cáo cọc 20 INK, chọn cả bộ truyện hoặc một chương; tố cáo đúng hoàn cọc và nhận 20% từ cọc 1.000 INK của tác phẩm vi phạm, sai thì mất cọc. Vụ việc vào cửa sổ gom 30 ngày; đủ 5 độc giả khác nhau thì mở phễu Cấp 1 48 giờ ở Trung tâm tố cáo.
 - Bôi đen & báo lỗi câu dịch chỉ xuất hiện khi đang đọc bản dịch; bản gốc không có khối Bản dịch cộng đồng. Form báo lỗi luôn hiển thị đúng nội dung chương đang đọc.
+
+## Tác phẩm trong Sáng tác
+
+- Tab Tác phẩm liệt kê đúng truyện của tài khoản đang xem: NOVEL/COMIC (khóa sau xuất bản), Tự sáng tác/Nguồn Web2, ngôn ngữ gốc, thể loại chuẩn, INK Stake, lượt đọc, số bản dịch, chương và trạng thái ký quỹ 1.000 INK / 90 ngày; lọc theo định dạng, 8 thể loại, nguồn và tìm theo tên/tác giả, cập nhật tại chỗ khi đổi chip lọc.
+- Xóa tác phẩm: hộp xác nhận nêu rõ hoàn 100% cọc tố cáo (và cọc khiếu nại còn giữ) cho từng người, ký quỹ 1.000 INK vẫn khóa đủ 90 ngày rồi mới hoàn; xóa đóng job/hợp đồng dịch và gỡ dữ liệu đọc của truyện, không in INK ảo.
+- Mã: `scripts/creator_works_engine.gd` (hàm thuần), `scripts/creator_works_state.gd` (xóa + dòng tiền), `ReportCenterState.refund_reporters_for_deleted_story`, `NetStore.delete_author_story`, giao diện trong `scripts/mobile/m_studio.gd`; kiểm thử `tests/creator_works_smoke.gd` (94 check).
 
 ## Thống kê lượt đọc & Đọc nhiều nhất
 

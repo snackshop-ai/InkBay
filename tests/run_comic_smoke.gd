@@ -13,7 +13,9 @@ const SUITES := {
 	"waitlist_hiring": "res://tests/waitlist_hiring_smoke.gd",
 	"wallet_withdrawal": "res://tests/wallet_withdrawal_smoke.gd",
 	"explore": "res://tests/explore_smoke.gd",
-	"library": "res://tests/library_smoke.gd"
+	"library": "res://tests/library_smoke.gd",
+	"creator_overview": "res://tests/creator_overview_smoke.gd",
+	"creator_works": "res://tests/creator_works_smoke.gd"
 }
 
 

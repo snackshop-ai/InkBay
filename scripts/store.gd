@@ -2554,6 +2554,60 @@ func update_story(story_id: String, data: Dictionary) -> void:
 	_save()
 
 
+## Xóa một tác phẩm của tác giả hiện tại cùng toàn bộ dữ liệu phụ thuộc.
+# Không đụng tới ví hay ký quỹ: CreatorWorksState giữ bản ghi ký quỹ 90 ngày
+# và hoàn cọc người tố cáo trước khi gọi hàm này.
+func delete_author_story(story_id: String, author: String = "") -> Dictionary:
+	var story := story_by_id(story_id)
+	if story.is_empty():
+		return {"ok": false, "message": "Không tìm thấy tác phẩm."}
+	if not author.is_empty() and str(story.get("author", "")) != author:
+		return {"ok": false, "message": "Chỉ tác giả sở hữu mới được xóa tác phẩm này."}
+	var removed_chapters := 0
+	var chapter_ids := {}
+	var kept_chapters: Array = []
+	for chapter in chapters:
+		if typeof(chapter) == TYPE_DICTIONARY and str((chapter as Dictionary).get("story_id", "")) == story_id:
+			removed_chapters += 1
+			chapter_ids[str((chapter as Dictionary).get("id", ""))] = true
+		else:
+			kept_chapters.append(chapter)
+	chapters = kept_chapters
+	var kept_stories: Array = []
+	for item in stories:
+		if typeof(item) == TYPE_DICTIONARY and str((item as Dictionary).get("id", "")) == story_id:
+			continue
+		kept_stories.append(item)
+	stories = kept_stories
+	var kept_custom: Array = []
+	for item in custom_stories:
+		if typeof(item) == TYPE_DICTIONARY and str((item as Dictionary).get("id", "")) == story_id:
+			continue
+		kept_custom.append(item)
+	custom_stories = kept_custom
+	for chapter_id in chapter_ids.keys():
+		comments.erase(str(chapter_id))
+		unlocks.erase(str(chapter_id))
+		read_log.erase(str(chapter_id))
+	progress.erase(story_id)
+	saved.erase(story_id)
+	read_stats_data.erase(story_id)
+	edits.erase(story_id)
+	var kept_extra: Array = []
+	for item in extra_chapters:
+		if typeof(item) == TYPE_DICTIONARY and str((item as Dictionary).get("story_id", "")) == story_id:
+			continue
+		kept_extra.append(item)
+	extra_chapters = kept_extra
+	_save()
+	return {
+		"ok": true,
+		"story_id": story_id,
+		"title": str(story.get("title", "Tác phẩm")),
+		"chapters_removed": removed_chapters
+	}
+
+
 func add_story(author: String, title: String, synopsis: String, genre: String, price: int, first_chapter: String) -> Dictionary:
 	var number := stories.size() + 1
 	var story_id := "c%d" % number

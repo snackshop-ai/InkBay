@@ -773,6 +773,30 @@ func _demo_application(id: String, story_id: String, name: String, language: Str
 	}
 
 
+## Tác phẩm tranh bị xóa khỏi InkBay: dọn lựa chọn bài test, ứng tuyển,
+# hợp đồng đã nhận và bản đăng của đúng truyện đó.
+func forget_story(story_id: String) -> void:
+	if story_id.is_empty():
+		return
+	selections.erase(story_id)
+	for key in accepted.keys():
+		if str(key).split("|")[0] == story_id:
+			accepted.erase(key)
+	var kept_apps: Array = []
+	for raw in applications:
+		if typeof(raw) == TYPE_DICTIONARY and str((raw as Dictionary).get("story_id", "")) == story_id:
+			continue
+		kept_apps.append(raw)
+	applications = kept_apps
+	var kept_posts: Array = []
+	for raw in published:
+		if typeof(raw) == TYPE_DICTIONARY and str((raw as Dictionary).get("id", "")) == story_id:
+			continue
+		kept_posts.append(raw)
+	published = kept_posts
+	_save()
+
+
 func snapshot() -> Dictionary:
 	return {
 		"version": SAVE_VERSION,

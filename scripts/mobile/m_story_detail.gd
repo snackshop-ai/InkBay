@@ -40,6 +40,13 @@ func build(p_app: Control, p_slug: String, p_edition_code: String = "vi") -> voi
 	edition_code = str(edition.get("code", "vi"))
 	_render()
 
+func open_community_only(p_app: Control, p_story: Dictionary) -> void:
+	app = p_app
+	story = p_story
+	slug = str(story.get("slug", ""))
+	detail_engine.initialize(app.store, app.wallet_state, app.story_staking)
+	_open_community_chat()
+
 func _render() -> void:
 	for child in get_children():
 		child.queue_free()

@@ -707,6 +707,86 @@ func submit_report(story: Dictionary, reason: String, evidence: String, chapters
 	return {"ok": true, "message": "Đã gửi tố cáo · %d/%d độc giả · cọc %s INK đang giữ trong hạn 30 ngày." % [count, ReportCenterTypes.REPORT_THRESHOLD, UiKit.token(deposit)], "case": case_data}
 
 
+# ---------------------------------------------------------------- xóa tác phẩm
+
+## Tác giả xóa tác phẩm: hoàn trả 100% cọc của từng người tố cáo.
+# Chỉ chuyển tiền đã khóa thật trong ví của chính tài khoản đang đăng nhập;
+# cọc của người khác được ghi hoàn vào hồ sơ vụ việc và sổ cái của họ,
+# không cộng vào ví hiện tại và không in thêm INK.
+func refund_reporters_for_deleted_story(story_id: String, story_title: String = "", at: int = 0) -> Dictionary:
+	var now := at if at > 0 else _now()
+	var total := 0.0
+	var credited := 0.0
+	var reporter_count := 0
+	var case_count := 0
+	var appeal_refund := 0.0
+	var entries: Array = []
+	for case_data in cases:
+		if typeof(case_data) != TYPE_DICTIONARY:
+			continue
+		if str(case_data.get("story_id", "")) != story_id:
+			continue
+		case_count += 1
+		var case_id := str(case_data.get("id", ""))
+		var title := story_title if not story_title.is_empty() else str(case_data.get("story_title", "Tác phẩm"))
+		for raw in case_data.get("reporters", []):
+			if typeof(raw) != TYPE_DICTIONARY:
+				continue
+			var reporter: Dictionary = raw
+			if bool(reporter.get("settled", false)) or bool(reporter.get("refunded", false)):
+				continue
+			var deposit := snappedf(float(reporter.get("deposit_ink", 0.0)), 0.01)
+			if deposit <= 0.0:
+				continue
+			reporter["settled"] = true
+			reporter["refunded"] = true
+			reporter["refunded_at"] = now
+			reporter["refund_ink"] = deposit
+			reporter["refund_reason"] = "Tác phẩm bị tác giả xóa"
+			total = snappedf(total + deposit, 0.01)
+			reporter_count += 1
+			var reporter_name := str(reporter.get("name", "Người tố cáo"))
+			if str(reporter.get("user_id", "")) == current_user_id and wallet != null and wallet.has_method("release_report_deposit"):
+				var release: Dictionary = wallet.release_report_deposit(deposit, "Hoàn cọc tố cáo · %s" % title, "Tác phẩm bị tác giả xóa: hoàn 100% cọc tố cáo.", case_id)
+				if bool(release.get("ok", false)):
+					credited = snappedf(credited + deposit, 0.01)
+			entries.append({"user_id": str(reporter.get("user_id", "")), "name": reporter_name, "deposit_ink": deposit})
+			_append_ledger("report_refund", "Hoàn cọc tố cáo · %s" % title, deposit, case_id, "%s · tác phẩm đã xóa, hoàn 100%% cọc." % reporter_name)
+		var appeal_raw: Variant = case_data.get("appeal", {})
+		if typeof(appeal_raw) == TYPE_DICTIONARY:
+			var appeal: Dictionary = appeal_raw
+			if bool(appeal.get("deposit_paid", false)) and not bool(appeal.get("settled", false)):
+				var appeal_ink := snappedf(float(appeal.get("deposit_ink", 0.0)), 0.01)
+				appeal["settled"] = true
+				appeal["settled_at"] = now
+				appeal["state"] = ReportCenterTypes.APPEAL_NOT_FILED
+				appeal["note"] = "Tác phẩm đã bị tác giả xóa; hủy xét lại và hoàn cọc khiếu nại."
+				if appeal_ink > 0.0 and str(appeal.get("payer_user_id", "")) == current_user_id and wallet != null and wallet.has_method("release_appeal_deposit"):
+					var back: Dictionary = wallet.release_appeal_deposit(appeal_ink, "Hoàn cọc khiếu nại · %s" % title, "Tác phẩm đã bị xóa nên vụ xét lại đóng lại.", case_id)
+					if bool(back.get("ok", false)):
+						appeal_refund = snappedf(appeal_refund + appeal_ink, 0.01)
+					_append_ledger("appeal_refund", "Hoàn cọc khiếu nại · %s" % title, appeal_ink, case_id, "Tác phẩm đã xóa; hoàn 100% cọc khiếu nại.")
+		case_data["story_deleted_at"] = now
+		case_data["story_deleted_by_author"] = true
+		case_data["stage"] = ReportCenterTypes.STAGE_DONE
+		case_data["status"] = "Tác phẩm đã xóa · đã hoàn cọc tố cáo"
+		case_data["settled_at"] = now
+		case_data["final"] = {"verdict": "", "at": now, "deleted": true}
+		_append_ledger("story_deleted", "Tác phẩm bị xóa · %s" % title, 0.0, case_id, "Đóng vụ việc và hoàn 100% cọc cho người tố cáo.")
+	_save()
+	if case_count > 0:
+		changed.emit()
+	return {
+		"ok": true,
+		"case_count": case_count,
+		"reporter_count": reporter_count,
+		"refund_ink": snappedf(total, 0.01),
+		"credited_ink": snappedf(credited, 0.01),
+		"appeal_refund_ink": snappedf(appeal_refund, 0.01),
+		"entries": entries
+	}
+
+
 # ---------------------------------------------------------------- bỏ phiếu
 
 func place_vote(case_id: String, verdict: String, note: String, stake_ink: float = ReportCenterTypes.MODERATION_STAKE_INK, user_name: String = "Độc giả") -> Dictionary:
