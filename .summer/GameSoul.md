@@ -86,6 +86,14 @@ Nền tảng đọc truyện chữ của tác giả Việt, nơi tác giả gi�
 - Xóa tác phẩm: hộp xác nhận nêu rõ hoàn 100% cọc tố cáo (và cọc khiếu nại còn giữ) cho từng người, ký quỹ 1.000 INK vẫn khóa đủ 90 ngày rồi mới hoàn; xóa đóng job/hợp đồng dịch và gỡ dữ liệu đọc của truyện, không in INK ảo.
 - Mã: `scripts/creator_works_engine.gd` (hàm thuần), `scripts/creator_works_state.gd` (xóa + dòng tiền), `ReportCenterState.refund_reporters_for_deleted_story`, `NetStore.delete_author_story`, giao diện trong `scripts/mobile/m_studio.gd`; kiểm thử `tests/creator_works_smoke.gd` (94 check).
 
+## Dịch thuật trong Sáng tác
+
+- Tab Dịch thuật chỉ dành cho góc nhìn tác giả: header hiện huy hiệu tác giả, INK khả dụng và INK đang bị khóa kèm tỷ giá 100 INK = 1 Pi, bộ chọn bộ truyện của chính tài khoản (định dạng đã khóa NOVEL/COMIC, Tự sáng tác/Nguồn Web2, ngôn ngữ gốc, thể loại chuẩn, số bản dịch) và nút "Đăng tin tuyển dịch giả mới". Không có luồng ứng tuyển truyện người khác ở đây.
+- Mỗi ngôn ngữ đích chỉ có đúng 1 dịch giả chính thức; thẻ bản dịch hiện dịch giả, tiến độ chương, doanh thu mở khóa giữ 90 ngày và cảnh báo tố cáo dịch máy/sơ sài/lệch nghĩa để tác giả xem xét chấm dứt hợp đồng (không hoàn tiền mở chương, không phát sinh INK).
+- Hàng chờ 30 ngày: mỗi ứng viên giữ nguyên 100% kết quả đánh giá trước đó (điểm, nhận xét sát nghĩa/xưng hô/sắc thái, bài test) và cọc 200 INK. Tác giả chọn trực tiếp từ hàng chờ; khi chốt, cọc 200 INK của người được chọn được chốt một lần (phân bổ công đánh giá theo tỷ lệ), không trừ ví tác giả, không in INK mới.
+- Mốc 30 ngày áp cho cả ứng viên đang chờ tác giả chốt lẫn ứng viên đã vào hàng chờ: quá hạn thì tự rời hàng chờ và được hoàn đủ 200 INK vào số dư khả dụng, thẻ hiện "Còn N/30 ngày" và nút quét hạn của ngăn mô phỏng xử lý cả hai trạng thái. Hết hàng chờ: khóa nút chọn và bắt buộc mở form đăng tin tuyển mới kèm bài test theo định dạng đã khóa — NOVEL chọn đoạn/chương 200–500 từ; COMIC kiểm tra chuẩn kích thước ảnh, chọn đúng chương và đúng 10 ảnh (khác 10 bị chặn), cấm tác giả tự ứng tuyển truyện của mình.
+- Mã: `scripts/creator_translation_engine.gd` (hàm thuần), `scripts/author_translation_data.gd` (dữ liệu mẫu), `scripts/recruitment_flow_state.gd` (quét hạn + hoàn cọc), giao diện `scripts/mobile/creator_translation_screen.gd` nối vào `scripts/mobile/m_studio.gd`; kiểm thử `tests/creator_translation_smoke.gd` (133 check).
+
 ## Thống kê lượt đọc & Đọc nhiều nhất
 
 - Mỗi bộ truyện lưu tổng lượt đọc = lượt đọc bản gốc + lượt đọc các bản dịch đã xuất bản; trang truyện tách riêng hai phần kèm tỷ lệ và giữ tỷ giá 100 INK = 1 Pi.

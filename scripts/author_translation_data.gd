@@ -108,13 +108,13 @@ static func seed(store: NetStore, author: String) -> Dictionary:
 		_application("app_demo_05", str(jobs[2].id), first_id, str(first.get("title", "")), author, "An Nhiên", "vi", "ko", AuthorTranslationTypes.APPLICATION_PENDING, 58, 4.0, 4.0, "Đã chuẩn bị bảng thuật ngữ cho địa danh và vai vế nhân vật.", SAMPLE_TEA_SOURCE, SAMPLE_TRANSLATIONS[4])
 	]
 	var translations := [
-		_translation("translation_demo_01", first_id, str(first.get("title", "")), "Mộc Lam", "en", 30, 60, 10, 4, 376, 4.7, 0.82, [
+		_translation("translation_demo_01", first_id, str(first.get("title", "")), "Mộc Lam", "en", 60, 30, 10, 4, 376, 4.7, 0.82, [
 			{"chapter": "Chương 1 · Đèn không tắt", "unlocks": 182, "gross_leaf": 1820, "median_score": 4.8, "first_pass": true},
 			{"chapter": "Chương 2 · Người đàn ông mang giày ướt", "unlocks": 116, "gross_leaf": 1160, "median_score": 4.6, "first_pass": true},
 			{"chapter": "Chương 3 · Bản danh sách năm ấy", "unlocks": 78, "gross_leaf": 780, "median_score": 4.7, "first_pass": false},
 			{"chapter": "Chương 4 · Mùi muối trên giấy", "unlocks": 0, "gross_leaf": 0, "median_score": 0.0, "first_pass": false}
 		]),
-		_translation("translation_demo_02", second_id, str(second.get("title", "")), "Aki Sora", "ja", 35, 55, 10, 6, 541, 4.9, 0.93, [
+		_translation("translation_demo_02", second_id, str(second.get("title", "")), "Aki Sora", "ja", 55, 35, 10, 6, 541, 4.9, 0.93, [
 			{"chapter": "Chương 1 · Mùa hạ", "unlocks": 260, "gross_leaf": 3120, "median_score": 4.9, "first_pass": true},
 			{"chapter": "Chương 2 · Lá thư", "unlocks": 190, "gross_leaf": 2280, "median_score": 4.8, "first_pass": true},
 			{"chapter": "Chương 3 · Ghế số bảy", "unlocks": 91, "gross_leaf": 1092, "median_score": 4.7, "first_pass": true},
@@ -122,7 +122,7 @@ static func seed(store: NetStore, author: String) -> Dictionary:
 			{"chapter": "Chương 5 · Cơn mưa đầu mùa", "unlocks": 0, "gross_leaf": 0, "median_score": 4.7, "first_pass": true},
 			{"chapter": "Chương 6 · Một lời hẹn", "unlocks": 0, "gross_leaf": 0, "median_score": 4.9, "first_pass": true}
 		]),
-		_translation("translation_demo_03", first_id, str(first.get("title", "")), "Jin Park", "ko", 30, 60, 10, 2, 142, 4.1, 0.58, [
+		_translation("translation_demo_03", first_id, str(first.get("title", "")), "Jin Park", "ko", 60, 30, 10, 2, 142, 4.1, 0.58, [
 			{"chapter": "Chương 1 · Đèn không tắt", "unlocks": 142, "gross_leaf": 1420, "median_score": 4.1, "first_pass": false},
 			{"chapter": "Chương 2 · Người đàn ông mang giày ướt", "unlocks": 0, "gross_leaf": 0, "median_score": 0.0, "first_pass": false}
 		])
