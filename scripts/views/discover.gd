@@ -37,7 +37,7 @@ func build(p_app: Control, initial_query: String = "") -> void:
 	back.add_theme_font_size_override("font_size", 11)
 	back.custom_minimum_size = Vector2(0, 36)
 	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	back.pressed.connect(func() -> void: app.back_to_tab())
+	back.pressed.connect(func() -> void: app.go_back())
 	col.add_child(back)
 
 	col.add_child(UiKit.label("Tìm kiếm & khám phá", 27, UiKit.INK, true))
@@ -82,7 +82,7 @@ func build(p_app: Control, initial_query: String = "") -> void:
 	_on_resized.call_deferred()
 	_refresh()
 	if initial_query.is_empty():
-		search.grab_focus.call_deferred()
+		search.ready.connect(search.grab_focus, CONNECT_ONE_SHOT)
 
 
 func _rebuild_chips() -> void:

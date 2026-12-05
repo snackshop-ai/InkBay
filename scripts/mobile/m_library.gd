@@ -4,14 +4,15 @@ extends Control
 const TYPES := preload("res://scripts/explore_types.gd")
 const RANKING := preload("res://scripts/explore_ranking_engine.gd")
 const ENGINE := preload("res://scripts/library_engine.gd")
+const STAKE_LIVE := preload("res://scripts/mobile/stake_live_quote.gd")
 
-## Tủ sách InkBay: Đã lưu · Đang đọc · Đã Stake · Vai trò của tôi.
+## Tủ sách InkBay: Đã lưu · Đang đọc · Đã Stake · Tác phẩm của tôi.
 ## Mọi con số đọc theo đúng tài khoản đang đăng nhập; không in thêm INK.
 const SEGMENTS := [
 	[ENGINE.TAB_SAVED, "Đã lưu"],
 	[ENGINE.TAB_READING, "Đang đọc"],
 	[ENGINE.TAB_STAKED, "Đã Stake"],
-	[ENGINE.TAB_ROLES, "Vai trò của tôi"]
+	[ENGINE.TAB_ROLES, "Tác phẩm của tôi"]
 ]
 
 var app: Control
@@ -19,9 +20,6 @@ var summary_host: VBoxContainer
 var hero_host: VBoxContainer
 var catalog_host: VBoxContainer
 var query_input: LineEdit
-var header_meta_label: Label
-var wallet_available_label: Label
-var wallet_pi_label: Label
 var search_query := ""
 var format_filter := TYPES.FORMAT_ALL
 var language_filter := "all"
@@ -50,7 +48,6 @@ func build(p_app: Control) -> void:
 	_render_library()
 	if not app.wallet_state.changed.is_connected(_on_wallet_changed):
 		app.wallet_state.changed.connect(_on_wallet_changed)
-	app.set_sim_groups(self, _sim_groups())
 
 
 func _header() -> Control:
@@ -61,27 +58,9 @@ func _header() -> Control:
 	var text := VBoxContainer.new()
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	text.add_theme_constant_override("separation", 1)
-	text.add_child(UiKit.tracked("KHÔNG GIAN ĐỌC CỦA BẠN", 8, UiKit.ACCENT, 2))
 	text.add_child(UiKit.label("Tủ sách", 27, UiKit.INK, true))
-	header_meta_label = UiKit.label("", 9, UiKit.MUTED)
-	text.add_child(header_meta_label)
 	row.add_child(text)
-	row.add_child(MobileUi.icon_button("settings", func() -> void: app.show_settings(), 36))
 	box.add_child(row)
-
-	var wallet := UiKit.panel(UiKit.PINE, 12, Color("#526658"), 1, Vector4(10, 6, 10, 6))
-	wallet.tooltip_text = "Mở Ví InkBay · 100 INK = 1 Pi"
-	var wallet_row := HBoxContainer.new()
-	wallet_row.add_theme_constant_override("separation", 6)
-	wallet.add_child(wallet_row)
-	wallet_row.add_child(UiKit.tracked("INK KHẢ DỤNG", 6, Color(0.96, 0.92, 0.85, 0.62), 1))
-	wallet_available_label = UiKit.label("", 11, UiKit.CREAM, true)
-	wallet_row.add_child(wallet_available_label)
-	wallet_row.add_child(UiKit.spacer())
-	wallet_pi_label = UiKit.label("", 7, Color(0.96, 0.92, 0.85, 0.68))
-	wallet_row.add_child(wallet_pi_label)
-	MobileUi.press(wallet, func() -> void: app.show_wallet_tab())
-	box.add_child(wallet)
 	return box
 
 
@@ -140,10 +119,12 @@ func _segments() -> Control:
 		var key: String = pair[0]
 		var active: bool = app.library_segment == key
 		var count := _tab_count(key)
-		var short_label := "Vai trò" if key == ENGINE.TAB_ROLES else str(pair[1])
-		var b := UiKit.chip("%s · %d" % [short_label, count], active, 8)
+		var b := UiKit.chip(AppLanguage.tf("%s · %d", [AppLanguage.t(str(pair[1])), count]), active, 8)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.custom_minimum_size = Vector2(0, 36)
+		# Bốn tab chia đều một hàng: chữ xuống dòng thay vì kéo hàng rộng quá
+		# khung ở các ngôn ngữ dài (Indonesia, Đức, Nga).
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.custom_minimum_size = Vector2(0, 40)
 		b.pressed.connect(func() -> void:
 			if app.library_segment == key:
 				return
@@ -160,46 +141,12 @@ func _render_library() -> void:
 	_clear_container(summary_host)
 	_clear_container(hero_host)
 	_clear_container(catalog_host)
-	_refresh_header()
 	_render_summary()
 	hero_host.add_child(_continue_hero())
 	catalog_host.add_child(_segments())
 	if app.library_segment != ENGINE.TAB_ROLES:
 		catalog_host.add_child(_filter_bar())
 	catalog_host.add_child(_catalog_section())
-	app.set_sim_groups(self, _sim_groups())
-
-
-func _refresh_header() -> void:
-	var saved_count: int = app.store.saved_stories().size()
-	var reading_count: int = app.store.reading_stories().size()
-	if is_instance_valid(header_meta_label):
-		header_meta_label.text = "%d đã lưu · %d đang đọc · đồng bộ theo tài khoản" % [saved_count, reading_count]
-	if is_instance_valid(wallet_available_label):
-		wallet_available_label.text = "%s INK" % UiKit.token(app.wallet_state.available_leaf)
-	if is_instance_valid(wallet_pi_label):
-		wallet_pi_label.text = "~%s Pi · 100 INK = 1 Pi" % MobileUi.pi_text(TYPES.pi_from_ink(app.wallet_state.available_leaf))
-
-
-func _sim_groups() -> Array:
-	return [
-		{
-			"title": "Vị thế stake · hoàn 100% gốc",
-			"tag": app.story_staking.time_label(app.story_staking.simulated_now),
-			"note": "Tua ngày để kiểm tra tự hoàn đủ INK gốc khi hết kỳ stake. Không tạo lãi và không in thêm INK.",
-			"items": [
-				{"label": "+1 ngày", "run": Callable(self, "_sim_advance_staking").bind(1)},
-				{"label": "+7 ngày", "run": Callable(self, "_sim_advance_staking").bind(7)},
-				{"label": "+30 ngày", "run": Callable(self, "_sim_advance_staking").bind(30)}
-			]
-		}
-	]
-
-
-func _sim_advance_staking(days: int) -> void:
-	var refunds: Array = app.story_staking.advance_days(days)
-	_render_library()
-	app.toast("Đã tua %d ngày · tự hoàn %d vị thế, đủ 100%% INK gốc." % [days, refunds.size()])
 
 
 func refresh_library() -> void:
@@ -245,10 +192,6 @@ func _render_summary() -> void:
 		stat.add_child(label)
 		row.add_child(stat)
 	summary_host.add_child(row)
-	var due := _nearest_refund_at()
-	var due_text := "Chưa có kỳ stake đang chạy" if due <= 0 else "Hoàn trả 100%% gần nhất · %s" % _date_label(due)
-	summary_host.add_child(UiKit.label("Ví khả dụng %s INK  |  %s" % [UiKit.token(app.wallet_state.available_leaf), due_text], 7, UiKit.MUTED))
-	summary_host.add_child(UiKit.label("Đã chi %s INK cho mở khóa" % UiKit.token(total_unlocked), 7, UiKit.ACCENT))
 
 
 func _continue_hero() -> Control:
@@ -263,7 +206,7 @@ func _continue_hero() -> Control:
 	if chapter.is_empty():
 		chapter_index = maxi(1, app.store.chapters_of(story_id).size())
 		chapter = app.store.get_chapter(story_id, chapter_index)
-	var locked: bool = not chapter.is_empty() and int(chapter.get("price", 0)) > 0 and not app.store.is_unlocked(str(chapter.get("id", "")))
+	var locked: bool = not chapter.is_empty() and not bool(app.store.can_read(chapter).get("ok", false))
 	var new_count := _new_chapters_count(story, progress)
 	var card := UiKit.panel(UiKit.PINE, 18, Color("#536457"), 1, Vector4(11, 10, 11, 10))
 	var row := HBoxContainer.new()
@@ -274,27 +217,26 @@ func _continue_hero() -> Control:
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	info.add_theme_constant_override("separation", 4)
 	row.add_child(info)
-	var eyebrow := HBoxContainer.new()
-	eyebrow.add_theme_constant_override("separation", 5)
+	var eyebrow := UiKit.flow(5)
 	eyebrow.add_child(UiKit.tracked("ĐỌC TIẾP GẦN NHẤT", 6, UiKit.GOLD_BRIGHT, 1))
 	if new_count > 0:
 		eyebrow.add_child(UiKit.badge("+%d chương mới" % new_count, UiKit.PINE, UiKit.OK_SOFT))
 	info.add_child(eyebrow)
 	var title := UiKit.label(str(story.get("title", "Tác phẩm")), 14, UiKit.CREAM, true)
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	title.max_lines_visible = 2
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	info.add_child(title)
 	var reading_language := ENGINE.reading_language_label(story, progress)
-	info.add_child(UiKit.label("%s · %s" % [str(story.get("author", "Tác giả")), reading_language], 7, Color(0.96, 0.92, 0.85, 0.68)))
+	info.add_child(UiKit.wrap("%s · %s" % [str(story.get("author", "Tác giả")), reading_language], 7, Color(0.96, 0.92, 0.85, 0.68)))
 	info.add_child(MobileUi.stake_line(app, story_id, 7, UiKit.GOLD_BRIGHT))
 	var total: int = app.store.chapters_of(story_id).size()
 	var summary := ENGINE.progress_summary(progress, total)
 	var progress_text := str(summary.get("label", "Chưa đọc"))
 	if not bool(summary.get("started", false)):
-		progress_text = "Chưa đọc · mở Ch.%d" % chapter_index
-	info.add_child(UiKit.label(progress_text, 8, Color(0.96, 0.92, 0.85, 0.82)))
+		progress_text = AppLanguage.tf("Chưa đọc · mở Ch.%d", [chapter_index])
+	info.add_child(UiKit.wrap(progress_text, 8, Color(0.96, 0.92, 0.85, 0.82)))
 	info.add_child(UiKit.progress(float(summary.get("chapter", 0)) / maxf(1.0, float(total)) * 100.0, 100.0, UiKit.GOLD_BRIGHT, 4))
-	var action := UiKit.cream_button(("Mở khóa Ch.%d" if locked else "Đọc tiếp Ch.%d") % chapter_index, 9)
+	var action := UiKit.cream_button(AppLanguage.tf("Mở khóa Ch.%d" if locked else "Đọc tiếp Ch.%d", [chapter_index]), 9)
 	action.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	action.custom_minimum_size = Vector2(0, 30)
 	var edition := str(progress.get("edition", "vi"))
@@ -323,7 +265,7 @@ func _filter_bar() -> Control:
 	box.add_child(UiKit.tracked("BỘ LỌC ĐỊNH DẠNG", 6, UiKit.ACCENT, 1))
 	var formats := HBoxContainer.new()
 	formats.add_theme_constant_override("separation", 6)
-	for option in [["Tất cả", TYPES.FORMAT_ALL], ["Truyện chữ (NOVEL)", TYPES.FORMAT_NOVEL], ["Truyện tranh (COMIC)", TYPES.FORMAT_COMIC]]:
+	for option in ENGINE.format_filter_options():
 		var value := str(option[1])
 		var chip := UiKit.chip(str(option[0]), format_filter == value, 8)
 		chip.custom_minimum_size = Vector2(0, 30)
@@ -338,6 +280,10 @@ func _filter_bar() -> Control:
 	row.add_theme_constant_override("separation", 6)
 	var language := OptionButton.new()
 	language.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# Bề rộng ô chọn không được nới theo mục dài nhất: "Leído recientemente" ở
+	# tiếng Tây Ban Nha từng đẩy cả cột vượt khung điện thoại.
+	language.fit_to_longest_item = false
+	language.clip_text = true
 	language.add_theme_font_size_override("font_size", 8)
 	language.add_theme_color_override("font_color", UiKit.INK)
 	language.add_theme_stylebox_override("normal", UiKit.box(UiKit.SURFACE, 9, UiKit.LINE, 1, Vector4(8, 5, 8, 5)))
@@ -345,7 +291,7 @@ func _filter_bar() -> Control:
 	for option in ENGINE.language_options(app.store, app.store.stories):
 		language_options.append([str(option.get("label", "Ngôn ngữ")), str(option.get("code", ""))])
 	for option in language_options:
-		language.add_item(str(option[0]))
+		language.add_item(AppLanguage.t(str(option[0])))
 		language.set_item_metadata(language.item_count - 1, str(option[1]))
 		if str(option[1]) == language_filter: language.select(language.item_count - 1)
 	language.item_selected.connect(func(index: int) -> void:
@@ -355,12 +301,14 @@ func _filter_bar() -> Control:
 	row.add_child(language)
 	var mode := OptionButton.new()
 	mode.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mode.fit_to_longest_item = false
+	mode.clip_text = true
 	mode.add_theme_font_size_override("font_size", 8)
 	mode.add_theme_color_override("font_color", UiKit.INK)
 	mode.add_theme_stylebox_override("normal", UiKit.box(UiKit.SURFACE, 9, UiKit.LINE, 1, Vector4(8, 5, 8, 5)))
 	var mode_options := [["Đọc gần đây", ENGINE.SORT_RECENT], ["Có chương mới", ENGINE.SORT_NEW_CHAPTERS], ["Đã lưu", ENGINE.SORT_SAVED], ["Stake cao nhất", ENGINE.SORT_HIGHEST_STAKE]]
 	for option in mode_options:
-		mode.add_item(str(option[0]))
+		mode.add_item(AppLanguage.t(str(option[0])))
 		mode.set_item_metadata(mode.item_count - 1, str(option[1]))
 		if str(option[1]) == sort_mode: mode.select(mode.item_count - 1)
 	mode.item_selected.connect(func(index: int) -> void:
@@ -384,12 +332,10 @@ func _filter_bar() -> Control:
 	return box
 
 func _catalog_section() -> Control:
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 9)
+	var card_width := 300.0 if str(app.get("presentation_profile")) == "desktop" else 320.0
+	var box := MobileUi.grid(card_width, 9)
+	box.add_theme_constant_override("v_separation", 9)
 	box.add_child(MobileUi.section(_current_tab_title(), "", Callable(), 17))
-	if app.library_segment == ENGINE.TAB_ROLES:
-		box.add_child(_roles_section())
-		return box
 	var stories := _filtered_stories()
 	if stories.is_empty():
 		var empty_title := "Chưa có truyện phù hợp"
@@ -403,17 +349,25 @@ func _catalog_section() -> Control:
 		elif app.library_segment == ENGINE.TAB_SAVED:
 			empty_title = "Chưa lưu truyện nào"
 			empty_body = "Nhấn “Lưu truyện” ở trang truyện để giữ vào Tủ sách."
-		box.add_child(MobileUi.empty_card(empty_title, empty_body, "Xóa bộ lọc", func() -> void:
-			format_filter = TYPES.FORMAT_ALL
-			language_filter = "all"
-			search_query = ""
-			sort_mode = ENGINE.SORT_RECENT
-			if is_instance_valid(query_input): query_input.clear()
-			_render_library()
-		))
+		if app.library_segment == ENGINE.TAB_ROLES:
+			box.add_child(MobileUi.empty_card(
+				"Chưa có tác phẩm đã đăng",
+				"Các truyện bạn đăng trên tài khoản này sẽ xuất hiện ở đây. Bản nháp không hiển thị.",
+				"Đăng truyện mới",
+				func() -> void: app.show_publish_story()
+			))
+		else:
+			box.add_child(MobileUi.empty_card(empty_title, empty_body, "Xóa bộ lọc", func() -> void:
+				format_filter = TYPES.FORMAT_ALL
+				language_filter = "all"
+				search_query = ""
+				sort_mode = ENGINE.SORT_RECENT
+				if is_instance_valid(query_input): query_input.clear()
+				_render_library()
+			))
 	else:
 		for story in stories:
-			box.add_child(_library_story_card(story))
+			box.add_child(MobileUi.grid_cell(_library_story_card(story, app.library_segment == ENGINE.TAB_ROLES), card_width))
 	return box
 
 
@@ -421,14 +375,11 @@ func _current_tab_title() -> String:
 	return ENGINE.tab_label(str(app.library_segment))
 
 
-func _library_story_card(story: Dictionary) -> Control:
+func _library_story_card(story: Dictionary, owned_work: bool = false) -> Control:
 	var story_id := str(story.get("id", ""))
 	var entry := RANKING.build_entry(app.store, app.story_staking, app.read_stats, story)
 	var progress: Dictionary = app.store.progress_of(story_id)
 	var total_chapters: int = app.store.chapters_of(story_id).size()
-	var next_index := _next_chapter_index(story_id)
-	var next_chapter: Dictionary = app.store.get_chapter(story_id, next_index)
-	var is_locked: bool = not next_chapter.is_empty() and int(next_chapter.get("price", 0)) > 0 and not app.store.is_unlocked(str(next_chapter.get("id", "")))
 	var unlocked_count := _unlocked_count_for(story_id)
 	var spent_leaf := _spent_leaf_for(story_id)
 	var active_leaf := _active_stake_for(story_id)
@@ -448,9 +399,7 @@ func _library_story_card(story: Dictionary) -> Control:
 	info.add_theme_constant_override("separation", 3)
 	row.add_child(info)
 
-	var line_one := HBoxContainer.new()
-	line_one.add_theme_constant_override("separation", 4)
-	line_one.clip_contents = true
+	var line_one := UiKit.flow(4)
 	var is_comic := str(entry.get("format", "")) == TYPES.FORMAT_COMIC
 	line_one.add_child(_pill(str(entry.get("format_label", "NOVEL")), UiKit.CREAM, UiKit.ACCENT_DARK if is_comic else UiKit.PINE))
 	var is_web2 := str(entry.get("origin", "")) == TYPES.ORIGIN_WEB2
@@ -458,11 +407,13 @@ func _library_story_card(story: Dictionary) -> Control:
 	var original_pill := _pill("Gốc · %s" % str(entry.get("original_language_label", "Tiếng Việt")), UiKit.INK_2, UiKit.CREAM)
 	original_pill.tooltip_text = "Ngôn ngữ gốc của bộ truyện"
 	line_one.add_child(original_pill)
+	if owned_work:
+		line_one.add_child(_pill("Tác phẩm của bạn", UiKit.OK, UiKit.OK_SOFT))
 	info.add_child(line_one)
 
 	var title := UiKit.label(str(entry.get("title", "Tác phẩm")), 13, UiKit.INK, true)
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	title.max_lines_visible = 2
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	info.add_child(title)
 	var author := UiKit.label("%s · %s" % [str(entry.get("author", "Tác giả")), str(entry.get("genre", TYPES.DEFAULT_GENRE))], 7, UiKit.MUTED)
 	author.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -470,69 +421,67 @@ func _library_story_card(story: Dictionary) -> Control:
 
 	if new_count > 0:
 		info.add_child(UiKit.badge("+%d chương mới" % new_count, UiKit.OK, UiKit.OK_SOFT))
-	var economy := HBoxContainer.new()
-	economy.add_theme_constant_override("separation", 4)
-	economy.clip_contents = true
+	var economy := UiKit.flow(4)
 	economy.add_child(UiKit.label("◈ %s INK" % UiKit.token(float(entry.get("stake_ink", 0.0))), 8, UiKit.GOLD, true))
 	economy.add_child(UiKit.label("·", 8, UiKit.MUTED))
 	economy.add_child(UiKit.label("%s lượt đọc" % ReadStatsEngine.format_reads(int(entry.get("reads", 0))), 8, UiKit.INK_2))
 	info.add_child(economy)
 	var translations := int(entry.get("translation_count", 0))
-	info.add_child(UiKit.label(str(entry.get("translation_text", TYPES.translation_label(translations))), 8, UiKit.ACCENT if translations > 0 else UiKit.MUTED, translations > 0))
+	info.add_child(UiKit.wrap(str(entry.get("translation_text", TYPES.translation_label(translations))), 8, UiKit.ACCENT if translations > 0 else UiKit.MUTED, translations > 0))
 
 	var progress_text := str(summary.get("label", "Chưa đọc"))
 	if not bool(summary.get("started", false)):
-		progress_text = "Chưa đọc · Ch.%d / %d" % [0, total_chapters]
-	info.add_child(UiKit.label("%s · %s" % [progress_text, ENGINE.reading_language_label(story, progress)], 8, UiKit.INK_2))
-	if unlocked_count > 0:
-		info.add_child(UiKit.label("Đã mở %d chương · %s INK" % [unlocked_count, UiKit.token(spent_leaf)], 7, UiKit.ACCENT))
+		progress_text = AppLanguage.tf("Chưa đọc · Ch.%d / %d", [0, total_chapters])
+	info.add_child(UiKit.wrap("%s · %s" % [progress_text, ENGINE.reading_language_label(story, progress)], 8, UiKit.INK_2))
+	if owned_work:
+		info.add_child(UiKit.wrap("Mọi chương đọc miễn phí với tài khoản tác giả.", 7, UiKit.OK))
+	elif unlocked_count > 0:
+		info.add_child(UiKit.wrap("Đã mở %d chương · %s INK" % [unlocked_count, UiKit.token(spent_leaf)], 7, UiKit.ACCENT))
 	var stake_text := MobileUi.stake_text(app, story_id)
 	if active_leaf > 0.0:
 		stake_text += " · bạn %s INK, hoàn %s" % [UiKit.token(active_leaf), _date_label(nearest_due)]
-	info.add_child(UiKit.label(stake_text, 7, UiKit.GOLD))
+	info.add_child(UiKit.wrap(stake_text, 7, UiKit.GOLD))
 
-	var actions := HFlowContainer.new()
-	actions.add_theme_constant_override("h_separation", 5)
-	actions.add_theme_constant_override("v_separation", 4)
-	var edition := str(progress.get("edition", "vi"))
-	var read := UiKit.button(("Mở khóa Ch.%d" if is_locked else "Đọc tiếp Ch.%d") % next_index, true, 8)
-	read.custom_minimum_size = Vector2(0, 29)
-	read.pressed.connect(func() -> void: _open_or_read(story_id, next_index, edition))
-	actions.add_child(read)
-	if is_locked:
-		var unlock := UiKit.ghost_button("Mở khóa INK", 8)
-		unlock.custom_minimum_size = Vector2(0, 29)
-		unlock.pressed.connect(func() -> void: _open_unlock_sheet(story, next_chapter))
-		actions.add_child(unlock)
-	var stake := UiKit.ghost_button("Stake thêm", 8)
-	stake.custom_minimum_size = Vector2(0, 29)
 	var stake_eligibility: Dictionary = app.story_staking.can_stake_story(story_id)
-	stake.disabled = not bool(stake_eligibility.get("ok", false))
-	if stake.disabled:
-		stake.text = "Không thể stake"
-		stake.tooltip_text = str(stake_eligibility.get("message", "Không đủ điều kiện stake."))
-	stake.pressed.connect(func() -> void: _open_stake_sheet(story))
-	actions.add_child(stake)
-	if app.store.is_saved(story_id):
-		var unsave := UiKit.ghost_button("Bỏ lưu", 8)
-		unsave.custom_minimum_size = Vector2(0, 29)
+	var stake_ok := bool(stake_eligibility.get("ok", false))
+	var stake_blocked := StoryStakingEngine.reason_text(stake_eligibility)
+	var actions := HBoxContainer.new()
+	actions.add_theme_constant_override("separation", 7)
+	if owned_work:
+		var open_work := UiKit.button("Mở tác phẩm", false, 9)
+		open_work.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		open_work.custom_minimum_size = Vector2(0, 38)
+		open_work.pressed.connect(func() -> void: app.show_story(str(story.get("slug", ""))))
+		actions.add_child(open_work)
+	else:
+		var detail := UiKit.button(ENGINE.CARD_ACTION_DETAIL, false, 9)
+		detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		detail.custom_minimum_size = Vector2(0, 38)
+		detail.pressed.connect(func() -> void: app.show_story(str(story.get("slug", ""))))
+		actions.add_child(detail)
+		var stake := UiKit.button(ENGINE.CARD_ACTION_STAKE, stake_ok, 9)
+		stake.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		stake.custom_minimum_size = Vector2(0, 38)
+		stake.disabled = not stake_ok
+		if stake_ok:
+			stake.pressed.connect(func() -> void: _open_stake_sheet(story))
+		else:
+			stake.tooltip_text = AppLanguage.t(stake_blocked)
+		actions.add_child(stake)
+		var unsave := UiKit.button(ENGINE.CARD_ACTION_UNSAVE, false, 9)
+		unsave.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		unsave.custom_minimum_size = Vector2(0, 38)
 		unsave.pressed.connect(func() -> void:
-			app.store.toggle_save(story_id)
-			app.toast("Đã bỏ lưu truyện.")
-			_render_library()
+			if app.store.is_saved(story_id):
+				app.store.toggle_save(story_id)
+				app.toast("Đã bỏ lưu truyện.")
+				_render_library()
+				return
+			_confirm_remove(story)
 		)
 		actions.add_child(unsave)
-	else:
-		var hide := UiKit.ghost_button("Ẩn khỏi tủ", 8)
-		hide.custom_minimum_size = Vector2(0, 29)
-		hide.pressed.connect(func() -> void: _confirm_remove(story))
-		actions.add_child(hide)
-	var detail := UiKit.ghost_button("Chi tiết · Cộng đồng", 8)
-	detail.custom_minimum_size = Vector2(0, 29)
-	detail.pressed.connect(func() -> void: app.show_story(str(story.get("slug", ""))))
-	actions.add_child(detail)
 	outer.add_child(actions)
-	if stake.disabled: outer.add_child(UiKit.wrap(str(stake_eligibility.get("message", "Không đủ điều kiện stake.")), 7, UiKit.WARN_INK))
+	if not owned_work and not stake_ok: outer.add_child(UiKit.wrap(AppLanguage.t(stake_blocked), 7, UiKit.WARN_INK))
 	return card
 
 
@@ -590,8 +539,7 @@ func _author_role_panel(summary: Dictionary) -> Control:
 			var line := VBoxContainer.new()
 			line.add_theme_constant_override("separation", 3)
 			card.add_child(line)
-			var head := HBoxContainer.new()
-			head.add_theme_constant_override("separation", 5)
+			var head := UiKit.flow(5)
 			head.add_child(_pill(str(entry.get("format_label", "NOVEL")), UiKit.CREAM, UiKit.PINE))
 			var web2 := str(entry.get("origin", "")) == TYPES.ORIGIN_WEB2
 			head.add_child(_pill(str(entry.get("origin_label", "Tự sáng tác")), UiKit.WARN_INK if web2 else UiKit.OK, UiKit.WARN_BG if web2 else UiKit.OK_SOFT))
@@ -599,12 +547,12 @@ func _author_role_panel(summary: Dictionary) -> Control:
 			line.add_child(head)
 			var title := UiKit.label(str(entry.get("title", "Tác phẩm")), 11, UiKit.INK, true)
 			title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			title.max_lines_visible = 2
+			title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			line.add_child(title)
-			line.add_child(UiKit.label("%s · %s · %s" % [str(entry.get("status", "Đang ra")), str(entry.get("genre", "")), _escrow_line(entry.get("escrow", {}))], 7, UiKit.MUTED))
+			line.add_child(UiKit.wrap("%s · %s · %s" % [str(entry.get("status", "Đang ra")), str(entry.get("genre", "")), _escrow_line(entry.get("escrow", {}))], 7, UiKit.MUTED))
 			var story_actions := HFlowContainer.new()
 			story_actions.add_theme_constant_override("h_separation", 5)
-			var detail := UiKit.ghost_button("Chi tiết · Cộng đồng", 8)
+			var detail := UiKit.ghost_button(ENGINE.CARD_ACTION_DETAIL, 8)
 			detail.pressed.connect(func() -> void: app.show_story(str(entry.get("slug", ""))))
 			story_actions.add_child(detail)
 			line.add_child(story_actions)
@@ -669,7 +617,7 @@ func _translator_role_panel(summary: Dictionary) -> Control:
 		col.add_child(card)
 	var actions := HFlowContainer.new()
 	actions.add_theme_constant_override("h_separation", 5)
-	var center := UiKit.button("Mở Trung tâm Dịch giả", true, 8)
+	var center := UiKit.button("Mở Trung tâm dịch thuật", true, 8)
 	center.pressed.connect(func() -> void: app.show_translator_center("overview"))
 	actions.add_child(center)
 	col.add_child(actions)
@@ -685,7 +633,10 @@ func _open_or_read(story_id: String, chapter_index: int, edition: String = "vi")
 		return
 	if edition.is_empty():
 		edition = "vi"
-	if int(chapter.get("price", 0)) > 0 and not app.store.is_unlocked(str(chapter.get("id", ""))):
+	if not bool(app.store.can_read(chapter).get("ok", false)):
+		if not app.wallet_state.chapter_split_ready(chapter):
+			app.toast("Chưa chốt tỷ lệ chia cho bản dịch này nên chưa thể mở khóa.")
+			return
 		_open_unlock_sheet(story, chapter)
 		return
 	app.store.save_progress(story_id, chapter_index, 0.0)
@@ -693,6 +644,9 @@ func _open_or_read(story_id: String, chapter_index: int, edition: String = "vi")
 
 
 func _open_unlock_sheet(story: Dictionary, chapter: Dictionary) -> void:
+	if not app.wallet_state.chapter_split_ready(chapter):
+		app.toast("Chưa chốt tỷ lệ chia cho bản dịch này nên chưa thể mở khóa.")
+		return
 	var story_id := str(story.get("id", ""))
 	var original_price := _chapter_price_leaf(story)
 	var price := original_price
@@ -736,13 +690,17 @@ func _open_stake_sheet(story: Dictionary) -> void:
 	var story_id := str(story.get("id", ""))
 	var eligibility: Dictionary = app.story_staking.can_stake_story(story_id)
 	if not bool(eligibility.get("ok", false)):
-		app.toast(str(eligibility.get("message", "Không đủ điều kiện stake.")))
+		app.toast(AppLanguage.t(StoryStakingEngine.reason_text(eligibility)))
 		return
 	var amount_input := _library_line_edit("100")
-	var days_input := _library_line_edit("7")
+	var days_input := _library_line_edit("30")
 	var score_label := UiKit.label("", 9, UiKit.ACCENT, true)
 	var rank_label := UiKit.label("", 8, UiKit.INK_2)
 	var due_label := UiKit.label("", 8, UiKit.MUTED)
+	var topup_notice := UiKit.wrap("Thiếu INK khả dụng? Nạp thêm INK vào ví để tiếp tục stake.", 8, UiKit.MUTED)
+	topup_notice.visible = false
+	var swap := UiKit.ghost_button("Nạp thêm INK", 8)
+	swap.visible = false
 	var confirm := UiKit.button("Xác nhận stake", true, 10)
 	var sheet: Dictionary = app.open_sheet("Stake INK vào truyện", 700.0)
 	var box: VBoxContainer = sheet["box"]
@@ -758,21 +716,21 @@ func _open_stake_sheet(story: Dictionary) -> void:
 		var chip := UiKit.chip("%d INK" % value, false, 8)
 		chip.pressed.connect(func() -> void:
 			amount_input.text = str(int(amount))
-			_refresh_stake_preview(story_id, amount_input, days_input, score_label, rank_label, due_label, confirm)
+			_refresh_stake_preview(story_id, amount_input, days_input, score_label, rank_label, due_label, confirm, topup_notice, swap)
 		)
 		amount_chips.add_child(chip)
 	box.add_child(amount_chips)
 	var amount_note := UiKit.label("", 8, UiKit.MUTED)
 	box.add_child(amount_note)
-	box.add_child(UiKit.label("Kỳ hạn stake · 1–90 ngày", 9, UiKit.MUTED))
+	box.add_child(UiKit.label("Kỳ hạn stake", 9, UiKit.MUTED))
 	box.add_child(days_input)
 	var duration_chips := HFlowContainer.new()
-	for item in [[3, 1.0], [7, 1.2], [14, 1.5], [30, 2.0]]:
-		var days := int(item[0])
-		var chip := UiKit.chip("%d ngày · %.1fx" % [days, float(item[1])], false, 8)
+	for item in [30, 60, 90, 180]:
+		var days: int = int(item)
+		var chip := UiKit.chip("%d ngày - %.1fx" % [days, app.story_staking.duration_multiplier(days)], false, 8)
 		chip.pressed.connect(func() -> void:
 			days_input.text = str(days)
-			_refresh_stake_preview(story_id, amount_input, days_input, score_label, rank_label, due_label, confirm)
+			_refresh_stake_preview(story_id, amount_input, days_input, score_label, rank_label, due_label, confirm, topup_notice, swap)
 		)
 		duration_chips.add_child(chip)
 	box.add_child(duration_chips)
@@ -784,16 +742,16 @@ func _open_stake_sheet(story: Dictionary) -> void:
 	preview_col.add_child(UiKit.label("Đáo hạn sẽ tự hoàn lại 100% gốc · không thưởng ảo.", 8, UiKit.OK))
 	preview.add_child(preview_col)
 	box.add_child(preview)
-	var swap := UiKit.ghost_button("Nạp thêm INK", 8)
+	box.add_child(topup_notice)
 	swap.pressed.connect(func() -> void:
 		app._close_sheets()
 		app.open_wallet_deposit()
 	)
 	box.add_child(swap)
 	confirm.pressed.connect(func() -> void:
-		var amount := WalletTypes.parse_amount(amount_input.text)
+		var amount: float = app.story_staking.normalize_amount(WalletTypes.parse_amount(amount_input.text))
 		var days := int(round(WalletTypes.parse_amount(days_input.text)))
-		var result: Dictionary = app.story_staking.create_stake(story_id, amount, days, "reader", str(app.store.creator_author))
+		var result: Dictionary = app.story_staking.create_stake(story_id, amount, days, "reader", str(app.store.creator_author), str(app.current_user_id))
 		if not bool(result.get("ok", false)):
 			app.toast(str(result.get("message", "Không tạo được vị thế stake.")))
 			return
@@ -803,25 +761,35 @@ func _open_stake_sheet(story: Dictionary) -> void:
 	)
 	footer.add_child(confirm)
 	var update_note := func(value: String = "") -> void:
-		amount_note.text = "Số INK sẽ khóa khi stake"
-		_refresh_stake_preview(story_id, amount_input, days_input, score_label, rank_label, due_label, confirm)
+		amount_note.text = AppLanguage.t("Số INK sẽ khóa khi stake")
+		_refresh_stake_preview(story_id, amount_input, days_input, score_label, rank_label, due_label, confirm, topup_notice, swap)
 	amount_input.text_changed.connect(update_note)
-	days_input.text_changed.connect(func(_value: String) -> void: _refresh_stake_preview(story_id, amount_input, days_input, score_label, rank_label, due_label, confirm))
+	days_input.text_changed.connect(func(_value: String) -> void: _refresh_stake_preview(story_id, amount_input, days_input, score_label, rank_label, due_label, confirm, topup_notice, swap))
 	update_note.call(amount_input.text)
+	var live_refresh := func(_text: String = "") -> void:
+		_refresh_stake_preview(story_id, amount_input, days_input, score_label, rank_label, due_label, confirm, topup_notice, swap)
+	var live_quote := STAKE_LIVE.new()
+	box.add_child(live_quote)
+	live_quote.setup(amount_input, days_input, live_refresh)
 
 
-func _refresh_stake_preview(story_id: String, amount_input: LineEdit, days_input: LineEdit, score_label: Label, rank_label: Label, due_label: Label, confirm: Button) -> void:
+func _refresh_stake_preview(story_id: String, amount_input: LineEdit, days_input: LineEdit, score_label: Label, rank_label: Label, due_label: Label, confirm: Button, topup_notice: Label, swap: Button) -> void:
 	var amount: float = app.story_staking.normalize_amount(WalletTypes.parse_amount(amount_input.text))
 	var days := int(round(WalletTypes.parse_amount(days_input.text)))
 	var valid_days := days >= StoryStakingEngine.MIN_DURATION_DAYS and days <= StoryStakingEngine.MAX_DURATION_DAYS
-	var multiplier: float = app.story_staking.duration_multiplier(clampi(days, 1, 90))
-	var boost: float = app.story_staking.boost_score(amount, clampi(days, 1, 90))
-	var rank: int = app.story_staking.projected_rank(story_id, amount, clampi(days, 1, 90), "reader")
-	var due := maxi(app.story_staking.simulated_now, int(Time.get_unix_time_from_system())) + clampi(days, 1, 90) * 86400
+	var safe_days: int = clampi(days, StoryStakingEngine.MIN_DURATION_DAYS, StoryStakingEngine.MAX_DURATION_DAYS)
+	var multiplier: float = app.story_staking.duration_multiplier(safe_days)
+	var boost: float = app.story_staking.boost_score(amount, safe_days)
+	var rank: int = app.story_staking.projected_rank(story_id, amount, safe_days, "reader")
+	var due: int = maxi(app.story_staking.simulated_now, int(Time.get_unix_time_from_system())) + safe_days * 86400
 	score_label.text = "Boost +%.2f sau stake" % boost
-	rank_label.text = "Hệ số %.1fx · thứ hạng dự kiến #%d" % [multiplier, rank]
-	due_label.text = "Tự hoàn %s INK vào %s" % [UiKit.token(amount), _date_label(due)]
-	confirm.disabled = amount <= 0.0 or amount > app.wallet_state.available_leaf or not valid_days
+	rank_label.text = AppLanguage.tf("Hệ số %.1fx · thứ hạng dự kiến #%d", [multiplier, rank])
+	due_label.text = AppLanguage.tf("Tự hoàn %s INK vào %s", [UiKit.token(amount), _date_label(due)])
+	var available_balance: float = float(app.wallet_state.available_leaf)
+	var insufficient_balance: bool = amount > available_balance
+	confirm.disabled = amount <= 0.0 or insufficient_balance or not valid_days
+	topup_notice.visible = amount > 0.0 and insufficient_balance
+	swap.visible = amount > 0.0 and insufficient_balance
 
 
 func _library_line_edit(value: String) -> LineEdit:
@@ -863,6 +831,8 @@ func _hidden_stories() -> Dictionary:
 
 func _stories_for_tab(tab: String) -> Array:
 	var key := ENGINE.normalize_tab(tab)
+	if key == ENGINE.TAB_ROLES:
+		return app.store.published_stories_by_current_author()
 	var ids := {}
 	match key:
 		ENGINE.TAB_SAVED:
@@ -891,15 +861,13 @@ func _remember_story(ids: Dictionary, story_id: String) -> void:
 
 func _all_shelf_ids() -> Dictionary:
 	var ids := {}
-	for tab in [ENGINE.TAB_SAVED, ENGINE.TAB_READING, ENGINE.TAB_STAKED]:
+	for tab in [ENGINE.TAB_SAVED, ENGINE.TAB_READING, ENGINE.TAB_STAKED, ENGINE.TAB_ROLES]:
 		for story in _stories_for_tab(tab):
 			_remember_story(ids, str(story.get("id", "")))
 	return ids
 
 
 func _tab_count(tab: String) -> int:
-	if ENGINE.normalize_tab(tab) == ENGINE.TAB_ROLES:
-		return _role_items_count()
 	return _stories_for_tab(tab).size()
 
 
@@ -920,6 +888,8 @@ func _role_items_count() -> int:
 
 func _filtered_stories() -> Array:
 	var stories := _stories_for_tab(app.library_segment)
+	if app.library_segment == ENGINE.TAB_ROLES:
+		return ENGINE.filter_stories(stories, app.store, TYPES.FORMAT_ALL, "all", search_query)
 	var result := ENGINE.filter_stories(stories, app.store, format_filter, language_filter, search_query, _hidden_stories())
 	if sort_mode == ENGINE.SORT_SAVED:
 		var saved_only: Array = []

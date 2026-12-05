@@ -1,34 +1,96 @@
 class_name MobileUi
 extends RefCounted
 
+## Chế độ rộng: máy tính để bàn dựng full-width với lưới card nhiều cột;
+## khung điện thoại (Pi Sandbox) giữ cột logic 390 như cũ.
+static var wide_mode := false
 
-static func page(margin_left: float = 20.0, margin_top: float = 6.0, margin_bottom: float = 26.0) -> Dictionary:
+const DESKTOP_CONTENT_MAX_WIDTH := 1440.0
+const DESKTOP_CONTENT_WIDTH := 1240.0
+
+
+static func set_wide_mode(value: bool) -> void:
+	wide_mode = value
+
+
+static func is_wide_mode() -> bool:
+	return wide_mode
+
+
+static func grid(cell_w: float = 300.0, sep: int = 12) -> GridFlowContainer:
+	var g := GridFlowContainer.new()
+	g.cell_min_width = cell_w
+	g.add_theme_constant_override("h_separation", sep)
+	g.add_theme_constant_override("v_separation", sep)
+	g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return g
+
+
+## Bọc card vào ô lưới: PanelContainer lấy chiều cao tối thiểu từ card bên
+## trong, custom_minimum_size.x đặt chiều rộng tối thiểu của ô.
+static func grid_cell(inner: Control, cell_w: float = 320.0) -> Control:
+	var cell := PanelContainer.new()
+	cell.custom_minimum_size = Vector2(cell_w, 0)
+	cell.add_theme_stylebox_override("panel", UiKit.box(Color(0, 0, 0, 0), 0, Color(0, 0, 0, 0), 0, Vector4(0, 0, 0, 0)))
+	cell.add_child(inner)
+	return cell
+
+
+static func page(margin_left: float = 20.0, margin_top: float = 6.0, margin_bottom: float = 26.0, readable: bool = false) -> Dictionary:
 	var scroll := ScrollContainer.new()
 	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	# Trang dọc: tắt cuộn ngang để nội dung không kéo lệch sang bên và mọi
+	# phần tử quá rộng lộ ra ngay thay vì bị đẩy khỏi màn hình.
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	scroll.clip_contents = true
 	scroll.get_v_scroll_bar().modulate = Color(1, 1, 1, 0)
-	var margin := MarginContainer.new()
-	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	margin.add_theme_constant_override("margin_left", int(margin_left))
-	margin.add_theme_constant_override("margin_right", int(margin_left))
-	margin.add_theme_constant_override("margin_top", int(margin_top))
-	margin.add_theme_constant_override("margin_bottom", int(margin_bottom))
-	scroll.add_child(margin)
+	var outer := MarginContainer.new()
+	outer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	outer.add_theme_constant_override("margin_left", int(margin_left))
+	outer.add_theme_constant_override("margin_right", int(margin_left))
+	outer.add_theme_constant_override("margin_top", int(margin_top))
+	outer.add_theme_constant_override("margin_bottom", int(margin_bottom))
+	scroll.add_child(outer)
+	var host: Control = outer
+	var wide_center: CenterContainer
+	if wide_mode:
+		var center := CenterContainer.new()
+		center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		outer.add_child(center)
+		host = center
+		wide_center = center
 	var col := VBoxContainer.new()
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if wide_mode:
+		if readable:
+			# Màn đọc và chi tiết giữ cột chữ hẹp, dễ đọc trên desktop.
+			col.custom_minimum_size = Vector2(420, 0)
+		else:
+			col.custom_minimum_size = Vector2(DESKTOP_CONTENT_WIDTH, 0)
+		col.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	host.add_child(col)
+	if wide_center != null:
+		wide_center.resized.connect(func() -> void:
+			if not is_instance_valid(col) or wide_center.size.x <= 0.0:
+				return
+			var content_width := 420.0 if readable else minf(maxf(wide_center.size.x - 4.0, 0.0), DESKTOP_CONTENT_MAX_WIDTH)
+			if not is_equal_approx(col.custom_minimum_size.x, content_width):
+				col.custom_minimum_size.x = content_width
+		)
 	col.add_theme_constant_override("separation", 18)
-	margin.add_child(col)
 	return {"scroll": scroll, "col": col}
 
 
 static func section(title: String, action: String = "", callback: Callable = Callable(), size: int = 19) -> Control:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 8)
-	head.add_child(UiKit.label(title, size, UiKit.INK, true))
-	var fill := Control.new()
-	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(fill)
+	# Tiêu đề mục nhận phần rộng còn lại và tự xuống dòng: nhãn dài ở tiếng
+	# Indonesia/Đức/Nga không còn đẩy cả trang rộng hơn màn hình.
+	var title_label := UiKit.label(title, size, UiKit.INK, true)
+	title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(title_label)
 	if not action.is_empty() and callback.is_valid():
 		var more := UiKit.ghost_button(action, 10)
 		more.add_theme_color_override("font_color", UiKit.MUTED)
@@ -42,6 +104,18 @@ static func strip(height: float, separation: int = 12) -> Dictionary:
 	var scroll := UiKit.hscroll(height)
 	var box := HBoxContainer.new()
 	box.add_theme_constant_override("separation", separation)
+	scroll.add_child(box)
+	return {"scroll": scroll, "box": box}
+
+
+## Dải ngang cho bảng xếp hạng ở bản desktop: các ô poster cao đều nhau, cuộn
+# ngang hết chiều rộng cửa sổ. Điện thoại vẫn dùng lưới một cột.
+static func rail(height: float, separation: int = 14) -> Dictionary:
+	var scroll := UiKit.hscroll(height)
+	scroll.get_v_scroll_bar().modulate = Color(1, 1, 1, 0)
+	var box := HBoxContainer.new()
+	box.add_theme_constant_override("separation", separation)
+	box.custom_minimum_size = Vector2(0, height)
 	scroll.add_child(box)
 	return {"scroll": scroll, "box": box}
 
@@ -195,7 +269,9 @@ static func empty_card(title: String, body: String, action: String, callback: Ca
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
 	card.add_child(box)
-	box.add_child(UiKit.label(title, 15, UiKit.INK, true))
+	var title_label := UiKit.label(title, 15, UiKit.INK, true)
+	title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(title_label)
 	box.add_child(UiKit.wrap(body, 11, UiKit.MUTED))
 	var b := UiKit.button(action, true, 11)
 	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -209,9 +285,11 @@ static func stat(value: String, label_text: String, color: Color = UiKit.INK) ->
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_theme_constant_override("separation", 1)
 	var v := UiKit.label(value, 18, color, true)
+	v.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(v)
 	var l := UiKit.label(label_text, 9, UiKit.MUTED)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(l)
 	return box

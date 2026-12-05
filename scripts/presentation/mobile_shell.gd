@@ -1,0 +1,32 @@
+extends RefCounted
+
+const HEIGHT := 78.0
+const BOTTOM := 12.0
+const SIDE := 12.0
+const MAX_WIDTH := 720.0
+const CONTENT_MAX_WIDTH := 720.0
+
+
+static func build_nav(tab_item_factory: Callable, tabs: Array) -> Panel:
+	var nav := Panel.new()
+	var row := HBoxContainer.new()
+	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	row.offset_left = 8
+	row.offset_right = -8
+	row.add_theme_constant_override("separation", 0)
+	for value in tabs:
+		var tab: Dictionary = value
+		row.add_child(tab_item_factory.call(str(tab["key"]), str(tab["label"]), str(tab["icon"])) as Control)
+	nav.add_child(row)
+	return nav
+
+
+static func layout_nav(nav: Control, shell_width: float, shell_height: float) -> void:
+	var width := minf(shell_width - SIDE * 2.0, MAX_WIDTH)
+	nav.position = Vector2((shell_width - width) * 0.5, shell_height - BOTTOM - HEIGHT)
+	nav.size = Vector2(width, HEIGHT)
+	var style := UiKit.box(Color(1, 0.99, 0.97, 0.98), 26, UiKit.LINE, 1, Vector4(0, 0, 0, 0))
+	style.shadow_color = Color(0.12, 0.08, 0.04, 0.16)
+	style.shadow_size = 20
+	style.shadow_offset = Vector2(0, 7)
+	nav.add_theme_stylebox_override("panel", style)
