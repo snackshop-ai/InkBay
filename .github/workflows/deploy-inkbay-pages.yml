@@ -140,7 +140,8 @@ jobs:
             try {
               $response = Invoke-RestMethod -Method Post -Uri $uri -Headers $headers -Body $body
               if (-not $response.success) {
-                throw "Cloudflare domain API rejected $domain: $($response.errors | ConvertTo-Json -Compress)"
+                $errorJson = $response.errors | ConvertTo-Json -Compress
+                throw "Cloudflare domain API rejected ${domain}: $errorJson"
               }
               Write-Output "Attached custom domain: $domain"
             } catch {
