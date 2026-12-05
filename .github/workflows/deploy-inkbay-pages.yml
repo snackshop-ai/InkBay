@@ -24,30 +24,36 @@ jobs:
         with:
           node-version: 22
 
-      - name: Install Summer Engine
+      - name: Install Godot 4.7.2 non-Mono
         shell: pwsh
         run: |
-          npx.cmd -y summer-engine@4.8.0 dev "${{ github.workspace }}" --yes
+          $engineZip = "Godot_v4.7.2-stable_win64.exe.zip"
+          Invoke-WebRequest -Uri "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$engineZip" -OutFile $engineZip
+          Expand-Archive -LiteralPath $engineZip -DestinationPath godot -Force
+          $engine = Get-ChildItem godot -Filter "Godot*.exe" -Recurse | Select-Object -First 1
+          if ($null -eq $engine) { throw "Godot engine executable was not extracted" }
+          "GODOT_ENGINE=$($engine.FullName)" >> $env:GITHUB_ENV
 
-      - name: Install Summer Web template
+      - name: Install Godot Web export templates
         shell: pwsh
         run: |
-          npx.cmd -y summer-engine@4.8.0 tool export-templates --args '{\"action\":\"install\",\"platforms\":[\"web\"],\"summerVersion\":\"0.8.8\",\"includeDebug\":false}'
+          $templateUrl = "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_export_templates.tpz"
+          Invoke-WebRequest -Uri $templateUrl -OutFile "Godot_templates.tpz"
+          $templateDir = Join-Path $env:APPDATA "Godot/export_templates/4.7.2.stable"
+          New-Item -ItemType Directory -Force $templateDir | Out-Null
+          $templateTemp = "Godot_templates"
+          Remove-Item -Recurse -Force $templateTemp -ErrorAction SilentlyContinue
+          Expand-Archive -LiteralPath "Godot_templates.tpz" -DestinationPath $templateTemp -Force
+          Get-ChildItem $templateTemp -Recurse -Filter "*.zip" | ForEach-Object {
+            Copy-Item $_.FullName $templateDir -Force
+          }
 
-      - name: Export Web download
+      - name: Export and patch Web build
         shell: pwsh
         run: |
-          npx.cmd -y summer-engine@4.8.0 tool export-game --args '{\"project\":\"D:/a/InkBay/InkBay\",\"out\":\"D:/a/InkBay/InkBay/inkbay-web.zip\",\"targets\":[\"web\"],\"format\":\"download\",\"debug\":false,\"timeoutSeconds\":7200}'
-
-      - name: Extract and patch export
-        shell: pwsh
-        run: |
-          Remove-Item -Recurse -Force export\web -ErrorAction SilentlyContinue
-          Expand-Archive -LiteralPath inkbay-web.zip -DestinationPath export\web -Force
-          $html = Get-ChildItem export\web -Filter index.html -Recurse | Select-Object -First 1
-          if ($null -eq $html) { throw "Export archive does not contain index.html" }
-          New-Item -ItemType Directory -Force build\web | Out-Null
-          Copy-Item (Join-Path $html.DirectoryName "*") build\web -Recurse -Force
+          New-Item -ItemType Directory -Force build/web | Out-Null
+          & $env:GODOT_ENGINE --headless --path "${{ github.workspace }}" --export-release "Web" "${{ github.workspace }}/build/web/index.html"
+          if ($LASTEXITCODE -ne 0) { throw "Godot Web export failed with exit code $LASTEXITCODE" }
           $env:INKBAY_PI_API_BASE_URL = "/api/pi"
           node tools/pi_web_patch.mjs build/web
 
