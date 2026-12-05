@@ -22,12 +22,12 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Install Summer Engine
         shell: pwsh
         run: |
-          npx.cmd -y summer-engine@4.8.0 dev "${{ github.workspace }}" --yes --headless
+          npx.cmd -y summer-engine@4.8.0 dev "${{ github.workspace }}" --yes
 
       - name: Install Summer Web template
         shell: pwsh
