@@ -52,7 +52,11 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force build/web | Out-Null
-          & $env:GODOT_ENGINE --headless --path "${{ github.workspace }}" --export-release "Web" "${{ github.workspace }}/build/web/index.html"
+          $exportOutput = (& $env:GODOT_ENGINE --headless --path "${{ github.workspace }}" --export-release "Web" "${{ github.workspace }}/build/web/index.html" 2>&1 | Out-String)
+          Write-Output $exportOutput
+          if ($exportOutput -match "SCRIPT ERROR|Parse Error|Failed to load script") {
+            throw "Godot export contains script errors"
+          }
           if ($LASTEXITCODE -ne 0) { throw "Godot Web export failed with exit code $LASTEXITCODE" }
           $env:INKBAY_PI_API_BASE_URL = "/api/pi"
           node tools/pi_web_patch.mjs build/web

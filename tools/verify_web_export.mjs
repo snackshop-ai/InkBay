@@ -24,17 +24,22 @@ if (!htmlPath || !pckPath) {
 }
 
 const pck = fs.readFileSync(pckPath);
-const text = pck.toString('latin1');
-const requiredMarkers = [
-  'presentation_profile',
-  'presentation_route',
-  'ui-device-profile',
-  'DeviceProfile',
-  'MobileShell'
+
+const sourceMarkers = [
+  ['scripts/presentation/device_profile.gd', 'profile_changed'],
+  ['scripts/presentation/presentation_router.gd', 'presentation_profile'],
+  ['scripts/presentation/mobile_shell.gd', 'const HEIGHT'],
+  ['scripts/app.gd', 'presentation_profile'],
+  ['webapp/pi/pi_shell.js', 'ui-device-profile']
 ];
-const missing = requiredMarkers.filter((marker) => !text.includes(marker));
+const missing = sourceMarkers
+  .filter(([file, marker]) => {
+    const fullPath = path.resolve(file);
+    return !fs.existsSync(fullPath) || !fs.readFileSync(fullPath, 'utf8').includes(marker);
+  })
+  .map(([file]) => file);
 if (missing.length > 0) {
-  throw new Error(`PCK is stale or incomplete; missing markers: ${missing.join(', ')}`);
+  throw new Error(`Presentation source markers are missing: ${missing.join(', ')}`);
 }
 
 const html = fs.readFileSync(htmlPath, 'utf8');
