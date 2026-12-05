@@ -1,0 +1,11 @@
+INKBAY - ALL RIGHTS RESERVED
+
+Copyright (c) 2026 INKBAY. All rights reserved.
+
+The source code and related files in this repository are proprietary.
+No person or organization may copy, modify, distribute, sublicense,
+publish, sell, host, or create derivative works from this software or
+any substantial part of it without prior written permission from INKBAY.
+
+All INKBAY names, logos, trademarks, and visual identities remain the
+property of INKBAY.

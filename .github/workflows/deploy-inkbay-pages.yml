@@ -1,0 +1,96 @@
+name: Export and deploy INKBAY
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  export:
+    name: Export Web build
+    runs-on: windows-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install Summer Engine
+        shell: pwsh
+        run: |
+          npx.cmd -y summer-engine@4.8.0 dev "${{ github.workspace }}" --yes --headless
+
+      - name: Install Summer Web template
+        shell: pwsh
+        run: |
+          npx.cmd -y summer-engine@4.8.0 tool export-templates --args '{\"action\":\"install\",\"platforms\":[\"web\"],\"summerVersion\":\"0.8.8\",\"includeDebug\":false}'
+
+      - name: Export Web download
+        shell: pwsh
+        run: |
+          npx.cmd -y summer-engine@4.8.0 tool export-game --args '{\"project\":\"${{ github.workspace }}\",\"out\":\"${{ github.workspace }}\\inkbay-web.zip\",\"targets\":[\"web\"],\"format\":\"download\",\"debug\":false,\"timeoutSeconds\":7200}'
+
+      - name: Extract and patch export
+        shell: pwsh
+        run: |
+          Remove-Item -Recurse -Force export\web -ErrorAction SilentlyContinue
+          Expand-Archive -LiteralPath inkbay-web.zip -DestinationPath export\web -Force
+          $html = Get-ChildItem export\web -Filter index.html -Recurse | Select-Object -First 1
+          if ($null -eq $html) { throw "Export archive does not contain index.html" }
+          New-Item -ItemType Directory -Force build\web | Out-Null
+          Copy-Item (Join-Path $html.DirectoryName "*") build\web -Recurse -Force
+          $env:INKBAY_PI_API_BASE_URL = "/api/pi"
+          node tools/pi_web_patch.mjs build/web
+
+      - name: Verify presentation PCK
+        shell: pwsh
+        run: |
+          node tools/verify_web_export.mjs build/web
+
+      - name: Upload Web artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: inkbay-web-${{ github.sha }}
+          path: build/web
+          if-no-files-found: error
+
+      - name: Check Cloudflare credentials
+        id: cloudflare
+        shell: pwsh
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          $enabled = -not [string]::IsNullOrWhiteSpace($env:CLOUDFLARE_API_TOKEN) -and -not [string]::IsNullOrWhiteSpace($env:CLOUDFLARE_ACCOUNT_ID)
+          "enabled=$($enabled.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+
+      - name: Deploy preview to Cloudflare Pages
+        if: ${{ steps.cloudflare.outputs.enabled == 'true' }}
+        uses: cloudflare/wrangler-action@v3
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy build/web --project-name=inkbay --branch=preview-${{ github.run_id }}
+
+      - name: Deploy production to Cloudflare Pages
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' && steps.cloudflare.outputs.enabled == 'true' }}
+        uses: cloudflare/wrangler-action@v3
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy build/web --project-name=inkbay --branch=master
