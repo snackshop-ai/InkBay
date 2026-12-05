@@ -37,7 +37,15 @@ jobs:
       - name: Export Web download
         shell: pwsh
         run: |
-          npx.cmd -y summer-engine@4.8.0 tool export-game --args '{\"project\":\"${{ github.workspace }}\",\"out\":\"${{ github.workspace }}\\inkbay-web.zip\",\"targets\":[\"web\"],\"format\":\"download\",\"debug\":false,\"timeoutSeconds\":7200}'
+          $exportArgs = @{
+            project = "${{ github.workspace }}"
+            out = (Join-Path "${{ github.workspace }}" "inkbay-web.zip")
+            targets = @("web")
+            format = "download"
+            debug = $false
+            timeoutSeconds = 7200
+          } | ConvertTo-Json -Compress
+          npx.cmd -y summer-engine@4.8.0 tool export-game --args $exportArgs
 
       - name: Extract and patch export
         shell: pwsh
