@@ -9,26 +9,30 @@ extends RefCounted
 const REASON_CONTENT_POLICY := "CONTENT_POLICY_VIOLATION"
 const REASON_COPYRIGHT := "COPYRIGHT_PLAGIARISM"
 const REASON_FAKE_SOURCE := "FAKE_WEB2_IMPERSONATION"
+const REASON_OTHER := "OTHER_CUSTOM"
 
 const REASON_LABELS := {
 	REASON_CONTENT_POLICY: "Vi phạm quy chuẩn nội dung",
 	REASON_COPYRIGHT: "Vi phạm bản quyền / Sao chép trái phép",
-	REASON_FAKE_SOURCE: "Khai man nguồn giả / Mạo danh chủ sở hữu Web2"
+	REASON_FAKE_SOURCE: "Khai man nguồn giả / Mạo danh chủ sở hữu Web2",
+	REASON_OTHER: "Lý do khác (tự nhập)"
 }
 
 const REASON_SHORT_LABELS := {
 	REASON_CONTENT_POLICY: "Quy chuẩn nội dung",
 	REASON_COPYRIGHT: "Bản quyền / sao chép",
-	REASON_FAKE_SOURCE: "Nguồn giả / mạo danh"
+	REASON_FAKE_SOURCE: "Nguồn giả / mạo danh",
+	REASON_OTHER: "Khác"
 }
 
 const REASON_FILTER_LABELS := {
 	REASON_CONTENT_POLICY: "Nội dung cấm",
 	REASON_COPYRIGHT: "Vi phạm bản quyền",
-	REASON_FAKE_SOURCE: "Nguồn giả / mạo danh"
+	REASON_FAKE_SOURCE: "Nguồn giả / mạo danh",
+	REASON_OTHER: "Lý do khác"
 }
 
-const REASON_ORDER := [REASON_CONTENT_POLICY, REASON_COPYRIGHT, REASON_FAKE_SOURCE]
+const REASON_ORDER := [REASON_CONTENT_POLICY, REASON_COPYRIGHT, REASON_FAKE_SOURCE, REASON_OTHER]
 
 const LEGACY_REASON_MAP := {
 	"Nội dung cấm": REASON_CONTENT_POLICY,
@@ -37,7 +41,10 @@ const LEGACY_REASON_MAP := {
 	"Vi phạm bản quyền": REASON_COPYRIGHT,
 	"Bản quyền / sao chép": REASON_COPYRIGHT,
 	"Khai man nguồn giả / mạo danh chủ sở hữu Web2": REASON_FAKE_SOURCE,
-	"Khai man nguon gia": REASON_FAKE_SOURCE
+	"Khai man nguon gia": REASON_FAKE_SOURCE,
+	"Khác": REASON_OTHER,
+	"Lý do khác": REASON_OTHER,
+	"Lý do khác (tự nhập)": REASON_OTHER
 }
 
 const WEB2_BLOCKED_COPYRIGHT_TEXT := "Tác phẩm đã công khai nguồn Web2 minh bạch nên không áp dụng tố cáo bản quyền thông thường"
@@ -101,8 +108,8 @@ static func source_of_story(story: Dictionary) -> Dictionary:
 
 static func reasons_for_origin(origin: Variant) -> Array:
 	if AuthorPublishTypes.normalize_origin(origin) == AuthorPublishTypes.WEB2_SOURCE:
-		return [REASON_CONTENT_POLICY, REASON_FAKE_SOURCE]
-	return [REASON_CONTENT_POLICY, REASON_COPYRIGHT]
+		return [REASON_CONTENT_POLICY, REASON_FAKE_SOURCE, REASON_OTHER]
+	return [REASON_CONTENT_POLICY, REASON_COPYRIGHT, REASON_OTHER]
 
 
 static func reasons_for_story(story: Dictionary) -> Array:

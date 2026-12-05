@@ -34,7 +34,7 @@ func build(p_app: Control, p_slug: String) -> void:
 	var back := UiKit.ghost_button("‹  Quay lại", 11)
 	back.custom_minimum_size = Vector2(0, 36)
 	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	back.pressed.connect(func() -> void: app.back_to_tab())
+	back.pressed.connect(func() -> void: app.go_back())
 	col.add_child(back)
 
 	col.add_child(_build_header(story))
@@ -66,7 +66,6 @@ func _build_header(story: Dictionary) -> Control:
 	var badges := HFlowContainer.new()
 	badges.add_theme_constant_override("h_separation", 6)
 	badges.add_theme_constant_override("v_separation", 6)
-	badges.add_child(UiKit.badge(str(story.get("genre", "")), UiKit.ACCENT_LIGHT, UiKit.ACCENT_SOFT))
 	badges.add_child(UiKit.badge(str(story.get("status", "")), UiKit.OK, UiKit.OK_SOFT))
 	info.add_child(badges)
 
@@ -76,6 +75,8 @@ func _build_header(story: Dictionary) -> Control:
 
 	var author := HBoxContainer.new()
 	author.add_theme_constant_override("separation", 8)
+	var story_id := str(story.get("id", ""))
+	var total_reads: int = app.read_stats.total_of(story_id)
 	var profile: Dictionary = app.store.author_profile(str(story.get("author", "")))
 	var dot := PanelContainer.new()
 	dot.custom_minimum_size = Vector2(26, 26)
@@ -89,13 +90,12 @@ func _build_header(story: Dictionary) -> Control:
 	author.add_child(UiKit.label(str(story.get("author", "")), 12, UiKit.INK))
 	if bool(profile.get("verified", false)):
 		author.add_child(MobileUi.verified_badge("XÁC THỰC", 6))
-	author.add_child(UiKit.label("%s lượt đọc" % _compact(int(story.get("reads", 0))), 10, UiKit.MUTED))
+	author.add_child(UiKit.label("%s lượt đọc" % ReadStatsEngine.format_reads(total_reads), 10, UiKit.MUTED))
 	info.add_child(author)
 
-	var chapters: Array = app.store.chapters_of(str(story.get("id", "")))
 	var stats := HBoxContainer.new()
 	stats.add_theme_constant_override("separation", 18)
-	for pair in [[str(chapters.size()), "chương"], [_compact(int(story.get("reads", 0))), "lượt đọc"], ["%.1f ★" % float(story.get("rating", 0.0)), "đánh giá"]]:
+	for pair in [[ReadStatsEngine.format_reads(total_reads), "lượt đọc"], ["%.1f ★" % float(story.get("rating", 0.0)), "đánh giá"]]:
 		var item := VBoxContainer.new()
 		item.add_theme_constant_override("separation", 0)
 		item.add_child(UiKit.label(str(pair[0]), 14, UiKit.INK, true))
@@ -221,12 +221,6 @@ func _build_report(story: Dictionary) -> Control:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
 	box.add_child(UiKit.vline(1, UiKit.LINE))
-	if app.store.is_reported(str(story.get("id", ""))):
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 6)
-		row.add_child(UiKit.dot(UiKit.WARN_INK, 7))
-		row.add_child(UiKit.label("Bạn đã báo cáo truyện này · đang được xem xét", 10, UiKit.WARN_INK))
-		box.add_child(row)
 	var report := UiKit.ghost_button("Báo cáo vi phạm bản quyền / nội dung", 10)
 	report.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	report.pressed.connect(func() -> void: _open_report(story))
@@ -360,7 +354,8 @@ func _apply_step_sample(sheet: Dictionary, story: Dictionary, form: Dictionary) 
 	_clear(footer)
 	box.add_child(UiKit.tracked("BƯỚC 2 / 2 · BẢN DỊCH THỬ CHƯƠNG 1", 7, UiKit.ACCENT, 1))
 	box.add_child(UiKit.wrap("Dịch 500–800 từ đầu tiên sang %s. Bảng Story Glossary bên dưới là bắt buộc." % str({"en": "English", "ja": "日本語", "ko": "한국어", "es": "Español", "fr": "Français", "zh": "中文"}.get(str(form["code"]), str(form["code"]))), 9, UiKit.MUTED))
-	var glossary: Array = app.store.translator_demo.get("glossary", [])
+	var glossary_raw: Variant = story.get("glossary", [])
+	var glossary: Array = glossary_raw if typeof(glossary_raw) == TYPE_ARRAY else []
 	var glossary_strip := MobileUi.strip(30, 5)
 	var glossary_row: HBoxContainer = glossary_strip["box"]
 	for entry in glossary:
@@ -392,7 +387,12 @@ func _apply_step_sample(sheet: Dictionary, story: Dictionary, form: Dictionary) 
 	source_text.add_theme_font_override("normal_font", UiKit.serif_font())
 	source_text.add_theme_font_size_override("normal_font_size", 10)
 	source_text.add_theme_color_override("default_color", UiKit.INK_2)
-	source_text.text = str(app.store.translator_demo.get("sample_source", ""))
+	var source_lines: Variant = story.get("body", [])
+	var source_sample := ""
+	if typeof(source_lines) == TYPE_ARRAY:
+		for line in source_lines:
+			source_sample += str(line) + "\n\n"
+	source_text.text = source_sample.strip_edges()
 	source_scroll.add_child(source_text)
 	box.add_child(source_panel)
 
@@ -435,17 +435,7 @@ func _apply_step_sample(sheet: Dictionary, story: Dictionary, form: Dictionary) 
 			flag_label.add_theme_color_override("font_color", UiKit.WARN_INK)
 	)
 
-	var demo := UiKit.ghost_button("Điền bản mẫu demo", 9)
-	demo.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	demo.pressed.connect(func() -> void:
-		draft.text = str(app.store.translator_demo.get("sample_target", ""))
-		form["paste_flag"] = true
-		flag_label.text = "⚠ Đã ghi nhận dán nhanh"
-		flag_label.add_theme_color_override("font_color", UiKit.WARN_INK)
-		app.toast("Đã điền bản mẫu · hệ thống gắn cờ thao tác dán nhanh")
-	)
-	box.add_child(demo)
-	box.add_child(UiKit.wrap("Bản demo nhận từ 60 từ để thử nhanh. Hệ thống ghi nhận tốc độ nhập và tỷ lệ khớp mẫu dịch máy; dán cả khối trong vài giây sẽ bị gắn cờ.", 8, UiKit.MUTED))
+	box.add_child(UiKit.wrap("Hệ thống ghi nhận tốc độ nhập và tỷ lệ khớp mẫu dịch máy; dán cả khối trong vài giây sẽ bị gắn cờ.", 8, UiKit.MUTED))
 
 	var submit := UiKit.button("Gửi hồ sơ & bản dịch thử", true, 11)
 	submit.custom_minimum_size = Vector2(0, 40)
@@ -462,9 +452,10 @@ func _apply_step_sample(sheet: Dictionary, story: Dictionary, form: Dictionary) 
 func _apply_submit(sheet: Dictionary, story: Dictionary, form: Dictionary, text: String) -> void:
 	var words: int = app.store.translator_word_count(text)
 	if words < 60:
-		app.toast("Bản demo cần tối thiểu 60 từ để gửi")
+		app.toast("Bản dịch thử cần tối thiểu 60 từ để gửi")
 		return
-	var glossary: Array = app.store.translator_demo.get("glossary", [])
+	var glossary_raw: Variant = story.get("glossary", [])
+	var glossary: Array = glossary_raw if typeof(glossary_raw) == TYPE_ARRAY else []
 	var hits := 0
 	for entry in glossary:
 		var term := str(entry.get("target", "")).to_lower()
@@ -639,8 +630,20 @@ func _open_report(story: Dictionary) -> void:
 	col.add_child(UiKit.label("Tố cáo bản gốc · cọc 20 INK", 17, UiKit.INK, true))
 	col.add_child(StoryOriginComponents.source_card(story, true))
 	col.add_child(UiKit.label("Nhóm lỗi bản gốc", 9, UiKit.MUTED))
-	var picker := StoryOriginComponents.origin_reason_picker(StoryOriginEngine.origin_of_story(story), str(StoryOriginEngine.reasons_for_story(story)[0]), func(_code: String) -> void: pass)
+	var custom_holder := VBoxContainer.new()
+	var picker := StoryOriginComponents.origin_reason_picker(StoryOriginEngine.origin_of_story(story), str(StoryOriginEngine.reasons_for_story(story)[0]), func(code: String) -> void:
+		custom_holder.visible = code == StoryOriginEngine.REASON_OTHER
+	)
 	col.add_child(picker["root"])
+	var custom_input := LineEdit.new()
+	custom_input.placeholder_text = "Nêu rõ hành vi vi phạm mà các nhóm lỗi trên chưa bao quát…"
+	custom_input.custom_minimum_size = Vector2(0, 36)
+	custom_input.add_theme_font_override("font", UiKit.ui_font())
+	custom_input.add_theme_font_size_override("font_size", 10)
+	custom_holder.add_child(UiKit.label("Lý do khác · tối thiểu 8 ký tự", 9, UiKit.MUTED))
+	custom_holder.add_child(custom_input)
+	custom_holder.visible = str((picker["state"] as Dictionary).get("reason", "")) == StoryOriginEngine.REASON_OTHER
+	col.add_child(custom_holder)
 	var evidence := TextEdit.new()
 	evidence.custom_minimum_size = Vector2(0, 88)
 	evidence.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
@@ -649,7 +652,7 @@ func _open_report(story: Dictionary) -> void:
 	evidence.add_theme_font_size_override("font_size", 10)
 	evidence.add_theme_stylebox_override("normal", UiKit.box(UiKit.SURFACE, 9, UiKit.LINE, 1, Vector4(10, 8, 10, 8)))
 	col.add_child(evidence)
-	col.add_child(UiKit.wrap("Đủ 5 độc giả trong 30 ngày mới mở phễu 48h. Tố cáo đúng hoàn 20 INK và chia 20% từ 1.100 INK; tố cáo sai mất cọc.", 9, UiKit.MUTED))
+	col.add_child(UiKit.wrap("Gom trọn 30 ngày; hết hạn nếu có từ 5 độc giả khác nhau trở lên mới mở phễu 48h. Tố cáo đúng hoàn 20 INK và chia 20% từ 1.100 INK; tố cáo sai mất cọc.", 9, UiKit.MUTED))
 
 	var actions := HBoxContainer.new()
 	actions.add_theme_constant_override("separation", 8)
@@ -660,7 +663,7 @@ func _open_report(story: Dictionary) -> void:
 	var send := UiKit.button("Gửi báo cáo", true, 12)
 	send.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	send.pressed.connect(func() -> void:
-		var result: Dictionary = app.report_center.submit_report(story, str(picker["state"].get("reason", "")), evidence.text, "Cả bộ truyện", "story", str(app.current_user_label()))
+		var result: Dictionary = app.report_center.submit_report(story, str(picker["state"].get("reason", "")), evidence.text, "Cả bộ truyện", "story", str(app.current_user_label()), "", "", custom_input.text)
 		if not bool(result.get("ok", false)):
 			app.toast(str(result.get("message", "Chưa gửi được tố cáo.")))
 			return
@@ -674,11 +677,3 @@ func _open_report(story: Dictionary) -> void:
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 			overlay.queue_free()
 	)
-
-
-func _compact(n: int) -> String:
-	if n >= 1000000:
-		return "%.1ftr" % (float(n) / 1000000.0)
-	if n >= 1000:
-		return "%dk" % int(float(n) / 1000.0)
-	return str(n)

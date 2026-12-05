@@ -19,28 +19,9 @@ const ERROR_REPLY_MISSING := "REPLY_TARGET_MISSING"
 const ERROR_MESSAGE_MISSING := "MESSAGE_MISSING"
 const ERROR_NOT_AUTHOR := "PIN_AUTHOR_ONLY"
 
-const KNOWN_IDS := {
-	"Hạ Vũ": "author_havu",
-	"Trần Mộc": "author_tranmoc",
-	"Linh San": "author_linhsan",
-	"Đỗ Nam": "author_donam",
-	"Minh Anh": "translator_minhanh",
-	"Ngọc Hân": "reader_demo",
-	"Bảo Trân": "reader_tier2",
-	"Quốc Huy": "reader_tier3"
-}
+const KNOWN_IDS := {}
 
-const DISPLAY_NAMES := {
-	"reader_demo": "Ngọc Hân",
-	"reader_tier2": "Bảo Trân",
-	"reader_tier3": "Quốc Huy",
-	"author_havu": "Hạ Vũ",
-	"author_tranmoc": "Trần Mộc",
-	"author_linhsan": "Linh San",
-	"author_donam": "Đỗ Nam",
-	"translator_minhanh": "Minh Anh"
-}
-
+const DISPLAY_NAMES := {}
 
 static func normalize_role(raw: Variant) -> String:
 	var value := str(raw).strip_edges()

@@ -37,6 +37,10 @@ func publish(draft: Dictionary) -> Dictionary:
 	var check := validate(draft)
 	if not bool(check.get("ok", false)):
 		return check
+	if author_publish != null:
+		var penalty: Dictionary = ViolationPenaltyEngine.can_publish_new(author_publish.escrows(), int(Time.get_unix_time_from_system()))
+		if not bool(penalty.get("ok", true)):
+			return {"ok": false, "code": "ban", "message": str(penalty.get("message", "Đang trong thời hạn phạt đăng truyện mới.")), "ban": penalty.get("ban", {})}
 	if str(draft.get("format", ENGINE.NOVEL)) == ENGINE.COMIC:
 		return _publish_comic(draft)
 	return _publish_novel(draft)
@@ -85,6 +89,8 @@ func _publish_comic(draft: Dictionary) -> Dictionary:
 func _published(story_id: String, story: Dictionary, funded: Dictionary, draft: Dictionary, prefix: String) -> Dictionary:
 	var escrow: Dictionary = funded.get("escrow", {})
 	var message := "%s, khóa %s INK ký quỹ %d ngày. %s." % [prefix, UiKit.token(ENGINE.ESCROW_INK), ENGINE.ESCROW_DAYS, ENGINE.chapter_pricing_label(draft)]
+	if bool(funded.get("already_funded", false)):
+		message = "%s. %s" % [prefix, str(funded.get("message", "Ký quỹ 1.000 INK đã thu một lần; không đặt cọc lại."))]
 	if bool(funded.get("badge_activated", false)):
 		message += " Huy hiệu Tác giả đã bật."
 	return {

@@ -2,6 +2,8 @@ class_name AuthorTranslationTypes
 extends RefCounted
 
 const PLATFORM_PERCENT := 10.0
+const MIN_TRANSLATOR_PCT := 10.0
+const MAX_TRANSLATOR_PCT := 80.0
 const RATE_INK_PER_PI := 100.0
 const JOB_OPEN := "Đang mở tuyển"
 const JOB_CLOSED := "Đã đóng"

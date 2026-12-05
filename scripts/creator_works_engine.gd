@@ -14,7 +14,7 @@ const PUBLISH_ENGINE := preload("res://scripts/author_publish_engine.gd")
 const INK_PER_PI := 100.0
 const FILTER_ALL := "all"
 const STORY_DEPOSIT_INK := 1000.0
-const STORY_DEPOSIT_DAYS := 90
+const STORY_DEPOSIT_DAYS := 365
 const REPORT_DEPOSIT_INK := 20.0
 const APPEAL_DEPOSIT_INK := 100.0
 
@@ -102,16 +102,17 @@ static func refundable_report_ink(cases: Array) -> float:
 	return snappedf(total, 0.01)
 
 
-static func active_case(cases: Array) -> Dictionary:
+## Chỉ vụ việc đã được kiểm duyệt xác nhận vi phạm mới được coi là "đang bị tố cáo"
+## ở giao diện tác giả. Vụ còn gom (chưa đủ 5 độc giả), vụ quá hạn hoặc đã hoàn cọc
+## không được hiển thị như một lời tố cáo đã được xác nhận.
+static func confirmed_violation_case(cases: Array) -> Dictionary:
 	for raw in cases:
 		if typeof(raw) != TYPE_DICTIONARY:
 			continue
 		var case_data: Dictionary = raw
-		if not REPORT_TYPES.is_resolved(case_data):
+		if REPORT_TYPES.is_confirmed_violation(case_data):
 			return case_data
-	if cases.is_empty():
-		return {}
-	return cases[0] if typeof(cases[0]) == TYPE_DICTIONARY else {}
+	return {}
 
 
 static func rows(store: Variant, staking: Variant, read_stats: Variant, author: String, escrows: Array = [], report_center: Variant = null, available_ink: float = 0.0) -> Array:
@@ -134,7 +135,7 @@ static func rows(store: Variant, staking: Variant, read_stats: Variant, author: 
 		var escrow: Dictionary = escrow_by_story.get(story_id, {})
 		var escrow_active := false
 		var escrow_short := "Chưa ký quỹ"
-		var escrow_label := "Chưa ghi nhận ký quỹ 90 ngày"
+		var escrow_label := "Chưa ghi nhận ký quỹ 365 ngày"
 		var escrow_days_left := -1
 		var escrow_refund_date := ""
 		if not escrow.is_empty():
@@ -146,7 +147,7 @@ static func rows(store: Variant, staking: Variant, read_stats: Variant, author: 
 				escrow_days_left = PUBLISH_ENGINE.remaining_days(escrow, now)
 				escrow_refund_date = PUBLISH_ENGINE.refund_date_label(escrow, now)
 		var cases: Array = report_cases(report_center, story_id)
-		var case_data: Dictionary = active_case(cases)
+		var case_data: Dictionary = confirmed_violation_case(cases)
 		var reporter_count := 0
 		var refund_ink := 0.0
 		var can_appeal := false
@@ -224,26 +225,32 @@ static func visible(rows_in: Array, filters: Dictionary) -> Array:
 
 
 static func summary(rows_in: Array) -> Dictionary:
-	var stake := 0.0
 	var reads := 0
-	var chapters := 0
-	var reported := 0
+	var drafts := 0
 	for raw in rows_in:
 		if typeof(raw) != TYPE_DICTIONARY:
 			continue
 		var row: Dictionary = raw
-		stake += float(row.get("stake_ink", 0.0))
 		reads += int(row.get("reads", 0))
-		chapters += int(row.get("chapters", 0))
-		if bool(row.get("reported", false)):
-			reported += 1
+		if str(row.get("status", "")) == STATUS_DRAFT:
+			drafts += 1
 	return {
 		"story_count": rows_in.size(),
-		"chapter_count": chapters,
-		"total_stake_ink": snappedf(stake, 0.01),
-		"total_stake_pi": maxf(0.0, stake) / INK_PER_PI,
-		"total_reads": reads,
-		"reported_count": reported
+		"draft_count": drafts,
+		"total_reads": reads
+	}
+
+
+## Tổng INK độc giả đã trả để mở khóa chương, gộp mọi bộ truyện của tác giả
+## (100 INK = 1 Pi). Store ghi nhận đúng tổng gross tại thời điểm mở khóa, kể
+## cả chương gốc chia 90/10 và bản dịch chia theo tỷ lệ tác giả đặt trong tin tuyển,
+## nên chỉ cần quy đổi
+## sang Pi. Hàm thuần: không đọc/ghi state, không in thêm INK.
+static func unlock_ink_total(gross_ink_total: float) -> Dictionary:
+	var gross := snappedf(maxf(0.0, gross_ink_total), 0.01)
+	return {
+		"gross_ink": gross,
+		"gross_pi": snappedf(gross / INK_PER_PI, 0.01)
 	}
 
 
@@ -257,10 +264,17 @@ static func delete_preview(store: Variant, report_center: Variant, story: Dictio
 	var refund_ink := 0.0
 	var open_cases := 0
 	var appeal_ink := 0.0
+	var violation_cases := 0
+	var forfeit_appeal_ink := 0.0
 	for raw in cases:
 		if typeof(raw) != TYPE_DICTIONARY:
 			continue
 		var case_data: Dictionary = raw
+		var violation_established := false
+		if report_center != null and report_center.has_method("violation_verdict_for_deletion"):
+			violation_established = str(report_center.violation_verdict_for_deletion(case_data, at)) == REPORT_TYPES.VERDICT_VIOLATION
+		if violation_established:
+			violation_cases += 1
 		reporter_count += locked_reporters(case_data).size()
 		refund_ink += refundable_report_ink([case_data])
 		if not REPORT_TYPES.is_resolved(case_data):
@@ -269,7 +283,10 @@ static func delete_preview(store: Variant, report_center: Variant, story: Dictio
 		if typeof(appeal_raw) == TYPE_DICTIONARY:
 			var appeal: Dictionary = appeal_raw
 			if bool(appeal.get("deposit_paid", false)) and not bool(appeal.get("settled", false)):
-				appeal_ink += float(appeal.get("deposit_ink", APPEAL_DEPOSIT_INK))
+				if violation_established:
+					forfeit_appeal_ink += float(appeal.get("deposit_ink", APPEAL_DEPOSIT_INK))
+				else:
+					appeal_ink += float(appeal.get("deposit_ink", APPEAL_DEPOSIT_INK))
 	var escrow_active := false
 	var escrow_days_left := -1
 	var escrow_refund_date := ""
@@ -292,6 +309,9 @@ static func delete_preview(store: Variant, report_center: Variant, story: Dictio
 		"reporter_count": reporter_count,
 		"reporter_refund_ink": snappedf(refund_ink, 0.01),
 		"appeal_deposit_ink": snappedf(appeal_ink, 0.01),
+		"violation_case_count": violation_cases,
+		"violation_established": violation_cases > 0,
+		"forfeit_appeal_ink": snappedf(forfeit_appeal_ink, 0.01),
 		"escrow_active": escrow_active,
 		"escrow_ink": snappedf(escrow_ink, 0.01),
 		"escrow_days_left": escrow_days_left,
@@ -301,6 +321,7 @@ static func delete_preview(store: Variant, report_center: Variant, story: Dictio
 
 static func delete_warning(preview: Dictionary) -> Array:
 	var lines: Array = []
+	var violation := bool(preview.get("violation_established", false))
 	if int(preview.get("reporter_count", 0)) > 0:
 		lines.append("Tác phẩm đang có %d vụ tố cáo với %d người tố cáo. Khi xóa, hoàn trả nguyên vẹn %s INK cọc tố cáo (100%% cho từng người) — không in INK ảo." % [
 			int(preview.get("case_count", 0)),
@@ -309,17 +330,25 @@ static func delete_warning(preview: Dictionary) -> Array:
 		])
 	else:
 		lines.append("Tác phẩm hiện không có cọc tố cáo nào đang giữ.")
+	if violation:
+		var forfeit := float(preview.get("forfeit_appeal_ink", 0.0))
+		if bool(preview.get("escrow_active", false)):
+			forfeit += float(preview.get("escrow_ink", STORY_DEPOSIT_INK))
+		lines.append("Vụ đã có kết luận VI PHẠM: xóa tác phẩm không xóa được án phạt. Tịch thu %s INK (ký quỹ + cọc khiếu nại) lập quỹ chia 20%% người tố cáo / 80%% kiểm duyệt; tài khoản bị cấm đăng mới 10 ngày." % UiKit.token(forfeit))
 	if float(preview.get("appeal_deposit_ink", 0.0)) > 0.0:
 		lines.append("Cọc khiếu nại %s INK còn đang giữ cũng được hoàn 100%% vì vụ việc đóng theo tác phẩm." % UiKit.token(float(preview.get("appeal_deposit_ink", 0.0))))
 	if bool(preview.get("escrow_active", false)):
-		lines.append("Ký quỹ %s INK vẫn bị khóa đủ %d ngày: còn %d ngày, hoàn ngày %s. Xóa truyện không giải phóng sớm và không in thêm INK." % [
-			UiKit.token(float(preview.get("escrow_ink", STORY_DEPOSIT_INK))),
-			STORY_DEPOSIT_DAYS,
-			int(preview.get("escrow_days_left", 0)),
-			str(preview.get("escrow_refund_date", ""))
-		])
+		if violation:
+			lines.append("Ký quỹ %s INK sẽ bị tịch thu thay vì hoàn sau 90 ngày vì vụ đã chốt VI PHẠM." % UiKit.token(float(preview.get("escrow_ink", STORY_DEPOSIT_INK))))
+		else:
+			lines.append("Ký quỹ %s INK vẫn bị khóa đủ %d ngày: còn %d ngày, hoàn ngày %s. Xóa truyện không giải phóng sớm và không in thêm INK." % [
+				UiKit.token(float(preview.get("escrow_ink", STORY_DEPOSIT_INK))),
+				STORY_DEPOSIT_DAYS,
+				int(preview.get("escrow_days_left", 0)),
+				str(preview.get("escrow_refund_date", ""))
+			])
 	else:
-		lines.append("Tác phẩm không còn ký quỹ 90 ngày đang hoạt động.")
+		lines.append("Tác phẩm không còn ký quỹ 365 ngày đang hoạt động.")
 	lines.append("%d chương, bình luận, tiến độ đọc, lượt lưu, lượt đọc và số liệu của tác phẩm sẽ bị gỡ khỏi InkBay. Định dạng đã xuất bản không thể khôi phục." % int(preview.get("chapters", 0)))
 	return lines
 
@@ -328,6 +357,18 @@ static func delete_result_text(result: Dictionary) -> String:
 	var text := "Đã xóa “%s” khỏi danh sách tác phẩm." % str(result.get("title", "Tác phẩm"))
 	var reporters := int(result.get("reporter_count", 0))
 	var refund_ink := float(result.get("refund_ink", 0.0))
+	if bool(result.get("violation_settled", false)):
+		var forfeit := float(result.get("forfeit_fund_ink", 0.0))
+		if forfeit > 0.005:
+			text = "Đã xóa “%s” · vụ đã chốt VI PHẠM: tịch thu %s INK (ký quỹ + cọc khiếu nại) chia quỹ 20%% người tố cáo / 80%% kiểm duyệt; cấm đăng tác phẩm mới 10 ngày." % [
+				str(result.get("title", "Tác phẩm")),
+				UiKit.token(forfeit)
+			]
+		else:
+			text = "Đã xóa “%s” · vụ đã chốt VI PHẠM: khoản tịch thu đang ghi nợ đối soát theo hồ sơ vụ việc; cấm đăng tác phẩm mới 10 ngày." % str(result.get("title", "Tác phẩm"))
+		if reporters > 0:
+			text += " Đã hoàn %s INK cọc tố cáo cho %d người." % [UiKit.token(refund_ink), reporters]
+		return text
 	if reporters > 0:
 		text += " Đã hoàn đủ %s INK cọc tố cáo cho %d người tố cáo." % [UiKit.token(refund_ink), reporters]
 	if float(result.get("appeal_refund_ink", 0.0)) > 0.0:

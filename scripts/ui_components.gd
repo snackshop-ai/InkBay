@@ -17,12 +17,14 @@ static func card_title(title: String, tag: String = "", tint: Color = UITokens.B
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", UITokens.S_SM)
 	var head := UiKit.label(title, UITokens.T_SECTION, UITokens.TEXT, true)
+	head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(head)
-	row.add_child(UiKit.spacer())
 	if not tag.is_empty():
 		var label := UiKit.tracked(tag.to_upper(), UITokens.T_MICRO, tint, 1)
 		label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		label.size_flags_horizontal = Control.SIZE_SHRINK_END
 		row.add_child(label)
 	return row
 
@@ -31,13 +33,15 @@ static func section(title: String, meta: String = "", action: String = "", callb
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", UITokens.S_SM)
 	var head := UiKit.label(title, UITokens.T_SECTION, UITokens.TEXT, true)
+	head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(head)
 	if not meta.is_empty():
 		var meta_label := UiKit.label(meta, UITokens.T_MICRO + 1, UITokens.TEXT_MUTED)
+		meta_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		meta_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(meta_label)
-	row.add_child(UiKit.spacer())
 	if not action.is_empty():
 		var go := UiKit.ghost_button(action, UITokens.T_META)
 		go.add_theme_color_override("font_color", UITokens.BRAND)
@@ -103,17 +107,21 @@ static func currency(ink: float, opts: Dictionary = {}) -> Control:
 
 static func stat(value: String, caption: String, tone_name: String = "neutral", size: int = 15) -> Control:
 	var box := VBoxContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_theme_constant_override("separation", 1)
-	box.add_child(UiKit.label(value, size, UITokens.tone_fg(tone_name), true))
-	box.add_child(UiKit.label(caption, UITokens.T_MICRO + 1, UITokens.TEXT_MUTED))
+	box.add_child(UiKit.wrap(value, size, UITokens.tone_fg(tone_name), true))
+	box.add_child(UiKit.wrap(caption, UITokens.T_MICRO + 1, UITokens.TEXT_MUTED))
 	return box
 
 
 static func dark_stat(value: String, caption: String, tint: Color = UITokens.TEXT_ON_DARK) -> Control:
 	var box := VBoxContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_theme_constant_override("separation", 1)
-	box.add_child(UiKit.label(value, 13, tint, true))
-	box.add_child(UiKit.tracked(caption.to_upper(), UITokens.T_MICRO, Color(0.96, 0.92, 0.85, 0.55), 1))
+	box.add_child(UiKit.wrap(value, 13, tint, true))
+	var caption_label := UiKit.tracked(caption.to_upper(), UITokens.T_MICRO, Color(0.96, 0.92, 0.85, 0.55), 1)
+	caption_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(caption_label)
 	return box
 
 
@@ -208,7 +216,7 @@ static func confirm(app: Control, opts: Dictionary) -> void:
 	var footer: VBoxContainer = sheet["footer"]
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", UITokens.S_SM)
-	var cancel := UiKit.button("Hủy", false, UITokens.T_META + 1)
+	var cancel := UiKit.button(str(opts.get("cancel", "Hủy")), false, UITokens.T_META + 1)
 	cancel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cancel.pressed.connect(func() -> void: app.close_sheet())
 	row.add_child(cancel)

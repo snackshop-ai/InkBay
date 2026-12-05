@@ -3,29 +3,35 @@ extends RefCounted
 
 const CURRENT_ACCOUNT := StoryStakingData.CURRENT_ACCOUNT
 const MIN_DURATION_DAYS := 1
-const MAX_DURATION_DAYS := 90
+const MAX_DURATION_DAYS := 180
 const AUTHOR_SCORE_SHARE_CAP := 0.40
+const CHAT_TYPES := preload("res://scripts/story_chat_types.gd")
+
+## Ghi chú minh bạch cho luật chống tự stake. Chuỗi gốc tiếng Việt được
+## AppLanguage.t() chuyển sang tiếng Anh (mặc định) hoặc ngôn ngữ đang chọn.
+const STAKE_NOTE_AUTHOR := "Tác giả không được tự stake vào tác phẩm của chính mình để đảm bảo tính khách quan cho bảng xếp hạng Nổi bật từ Stake INK"
+const STAKE_NOTE_TRANSLATOR := "Dịch giả của bộ truyện không được tự stake vào tác phẩm mình đang dịch để đảm bảo tính khách quan cho bảng xếp hạng Nổi bật từ Stake INK"
 
 var store: Variant
 var wallet: WalletState
 var simulated_now := 0
+var stake_positions_provider := Callable()
 
-func initialize(p_store: Variant, p_wallet: WalletState) -> void:
+func initialize(p_store: Variant, p_wallet: WalletState, run_startup_reconciliation: bool = true) -> void:
 	store = p_store
 	wallet = p_wallet
 	simulated_now = maxi(int(Time.get_unix_time_from_system()), int(wallet.story_staking_time))
-	if not wallet.story_staking_seeded:
-		_seed_positions()
-	_refund_ineligible_current_positions()
-	process_due()
+	if run_startup_reconciliation:
+		_refund_ineligible_current_positions()
+		process_due()
 
 func duration_multiplier(duration_days: int) -> float:
-	if duration_days >= 30:
+	if duration_days >= 180:
+		return 3.0
+	if duration_days >= 90:
 		return 2.0
-	if duration_days >= 14:
+	if duration_days >= 60:
 		return 1.5
-	if duration_days >= 7:
-		return 1.2
 	return 1.0
 
 func boost_score(amount_leaf: float, duration_days: int) -> float:
@@ -37,13 +43,39 @@ func normalize_amount(amount_leaf: float) -> float:
 func _position_score(position: Dictionary) -> float:
 	return boost_score(float(position.get("amount_leaf", 0.0)), int(position.get("duration_days", 1)))
 
+
+func _positions_for_ranking() -> Array:
+	var raw_positions: Variant = wallet.story_staking_positions
+	if stake_positions_provider.is_valid():
+		var provided: Variant = stake_positions_provider.call()
+		if typeof(provided) == TYPE_ARRAY:
+			raw_positions = provided
+	var out: Array = []
+	if typeof(raw_positions) != TYPE_ARRAY:
+		return out
+	for raw in raw_positions:
+		if typeof(raw) != TYPE_DICTIONARY:
+			continue
+		var position: Dictionary = raw
+		if str(position.get("status", "")) != "active":
+			continue
+		var unlock_at := int(position.get("unlock_at", 0))
+		if unlock_at > 0 and unlock_at <= simulated_now:
+			continue
+		out.append(position)
+	return out
+
 func _seed_positions() -> void:
 	var fixtures: Array = StoryStakingData.sample_positions(store.stories, simulated_now)
 	wallet.story_staking_seeded = true
 	wallet.story_staking_positions = []
 	for fixture in fixtures:
 		var position: Dictionary = fixture.duplicate(true)
-		if str(position.get("actor_id", "")) == CURRENT_ACCOUNT:
+		var actor_id := str(position.get("actor_id", ""))
+		## Dữ liệu mẫu cũng phải tuân luật: bỏ mọi vị thế tự stake của tác giả/dịch giả.
+		if not bool(can_stake_story(str(position.get("story_id", "")), actor_id).get("ok", false)):
+			continue
+		if actor_id == CURRENT_ACCOUNT:
 			var amount := float(position.get("amount_leaf", 0.0))
 			if amount > wallet.available_leaf:
 				continue
@@ -54,65 +86,238 @@ func _seed_positions() -> void:
 	wallet.story_staking_time = simulated_now
 	wallet._save()
 
+## Quyền stake của một tài khoản cụ thể. Trả thêm `reason` ("author" /
+## "translator") và `note` để mọi giao diện hiển thị cùng một lý do minh bạch.
 func can_stake_story(story_id: String, current_user_id: String = "") -> Dictionary:
 	if store == null:
-		return {"ok": false, "message": "Không thể kiểm tra quyền stake lúc này."}
+		return {"ok": false, "reason": "unavailable", "message": "Không thể kiểm tra quyền stake lúc này."}
 	var story: Dictionary = store.story_by_id(story_id)
 	if story.is_empty():
-		return {"ok": false, "message": "Không tìm thấy bộ truyện."}
-	if not current_user_id.is_empty():
-		if current_user_id == "reader_demo":
-			return {"ok": true, "message": "Đủ điều kiện stake với vai trò Độc giả.", "role": "reader"}
-		if _is_context_author(story, current_user_id) or _is_context_translator(story_id, story, current_user_id):
-			return {"ok": false, "message": "Tác giả và dịch giả phụ trách của truyện không thể tự stake; chỉ người đọc mới có thể stake để đảm bảo tính khách quan."}
-		return {"ok": true, "message": "Đủ điều kiện stake với vai trò Độc giả.", "role": "reader"}
-	if str(story.get("author", "")) == str(store.creator_author) or str(story.get("author_account_id", "")) == CURRENT_ACCOUNT:
-		return {"ok": false, "message": "Tác giả không được stake vào truyện mình phát hành."}
-	if _is_current_account_translator(story_id, story):
-		return {"ok": false, "message": "Dịch giả không được stake vào truyện mình đang phát hành bản dịch."}
-	return {"ok": true, "message": "Đủ điều kiện stake với vai trò Độc giả.", "role": "reader"}
+		return {"ok": false, "reason": "missing", "message": "Không tìm thấy bộ truyện."}
+	var staker_id := resolve_staker_id(current_user_id)
+	if is_story_author(story, staker_id):
+		return {
+			"ok": false,
+			"reason": "author",
+			"role": "author",
+			"staker_id": staker_id,
+			"message": "Tác giả không được stake vào truyện mình phát hành.",
+			"note": STAKE_NOTE_AUTHOR
+		}
+	if is_story_translator(story_id, story, staker_id):
+		return {
+			"ok": false,
+			"reason": "translator",
+			"role": "translator",
+			"staker_id": staker_id,
+			"message": "Dịch giả không được stake vào truyện mình đang phát hành bản dịch.",
+			"note": STAKE_NOTE_TRANSLATOR
+		}
+	return {
+		"ok": true,
+		"reason": "ok",
+		"role": "reader",
+		"staker_id": staker_id,
+		"message": "Đủ điều kiện stake với vai trò Độc giả."
+	}
 
-func _is_context_author(story: Dictionary, current_user_id: String) -> bool:
-	if str(story.get("author_account_id", "")) == current_user_id:
-		return true
-	return current_user_id == "author_havu" and str(story.get("author", "")) == "Hạ Vũ"
 
-func _is_context_translator(story_id: String, story: Dictionary, current_user_id: String) -> bool:
-	var translator_ids: Array = story.get("translator_ids", [])
-	if translator_ids.has(current_user_id):
-		return true
-	var expected_name := "Minh Anh" if current_user_id == "translator_minhanh" else ""
-	if expected_name.is_empty():
+## Mã tài khoản của người đang thao tác: mã truyền vào, rồi tài khoản đang đăng
+## nhập, cuối cùng mới rơi về mã tài khoản mô phỏng của ví.
+func resolve_staker_id(current_user_id: String = "") -> String:
+	var value := current_user_id.strip_edges()
+	## `current_account` chỉ là mã ví mô phỏng: quy về đúng tài khoản đang đăng nhập.
+	if not value.is_empty() and value != CURRENT_ACCOUNT:
+		return value
+	if store != null and store.has_method("current_author_account_id"):
+		var current := str(store.current_author_account_id()).strip_edges()
+		if not current.is_empty():
+			return current
+	return value if not value.is_empty() else CURRENT_ACCOUNT
+
+
+## Chuỗi lý do hiển thị thống nhất ở mọi giao diện: ưu tiên ghi chú chống tự stake.
+static func reason_text(eligibility: Dictionary) -> String:
+	var note := str(eligibility.get("note", "")).strip_edges()
+	if not note.is_empty():
+		return note
+	return str(eligibility.get("message", "Không đủ điều kiện stake."))
+
+
+## Mọi mã có thể đại diện cho tác giả của truyện: mã gán trên dữ liệu và mã suy
+## ra từ bút danh, để phép so `stakerId !== story.authorId` không phụ thuộc một
+## trường hay một tài khoản demo.
+func story_author_ids(story: Dictionary) -> Array:
+	var ids: Array = []
+	for key in ["author_account_id", "author_id", "authorId"]:
+		var value := str(story.get(key, "")).strip_edges()
+		if not value.is_empty() and not ids.has(value):
+			ids.append(value)
+	var author_id := _account_id_for_name(str(story.get("author", "")))
+	if not author_id.is_empty() and not ids.has(author_id):
+		ids.append(author_id)
+	return ids
+
+
+func is_story_author(story: Dictionary, staker_id: String) -> bool:
+	var target := staker_id.strip_edges()
+	if target.is_empty():
 		return false
-	for language in store.translator_languages_for_story(story_id):
-		if str(language.get("translator", "")) == expected_name:
+	return story_author_ids(story).has(target)
+
+
+## Danh sách dịch giả đang hợp tác của bộ truyện: mã gán trên truyện, bản dịch
+## đã công bố và bản dịch tác giả đã duyệt.
+func story_translator_ids(story_id: String, story: Dictionary) -> Array:
+	var ids: Array = []
+	for key in ["translator_ids", "translator_account_ids"]:
+		var raw: Variant = story.get(key, [])
+		if typeof(raw) != TYPE_ARRAY:
+			continue
+		for value in raw:
+			var item := str(value).strip_edges()
+			if not item.is_empty() and not ids.has(item):
+				ids.append(item)
+	if store == null:
+		return ids
+	if store.has_method("translator_languages_for_story"):
+		for language in store.translator_languages_for_story(story_id):
+			if typeof(language) != TYPE_DICTIONARY:
+				continue
+			_add_translator_name(ids, str((language as Dictionary).get("translator", "")))
+	if store.has_method("translator_author_translations"):
+		for translation in store.translator_author_translations():
+			if typeof(translation) != TYPE_DICTIONARY:
+				continue
+			var row: Dictionary = translation as Dictionary
+			if str(row.get("story_id", "")) != story_id:
+				continue
+			_add_translator_name(ids, str(row.get("translator", row.get("name", ""))))
+	if store.has_method("translator_contracts"):
+		for contract in store.translator_contracts():
+			if typeof(contract) != TYPE_DICTIONARY:
+				continue
+			var contract_row: Dictionary = contract as Dictionary
+			if str(contract_row.get("status", "")) != "ACCEPTED_ACTIVE_CONTRACT":
+				continue
+			if str(contract_row.get("story_id", "")) != story_id:
+				continue
+			_add_translator_name(ids, str(contract_row.get("translator", "")))
+	if store.has_method("translator_projects"):
+		for project in store.translator_projects():
+			if typeof(project) != TYPE_DICTIONARY:
+				continue
+			var project_row: Dictionary = project as Dictionary
+			var same_story := str(project_row.get("story_id", "")) == story_id
+			if not same_story:
+				same_story = str(project_row.get("story", project_row.get("story_title", ""))) == str(story.get("title", ""))
+			if not same_story:
+				continue
+			_add_translator_name(ids, str(project_row.get("translator", "")))
+			var team: Variant = project_row.get("team", [])
+			if typeof(team) == TYPE_ARRAY:
+				for member in team:
+					_add_translator_name(ids, str(member))
+	return ids
+
+
+func is_story_translator(story_id: String, story: Dictionary, staker_id: String) -> bool:
+	var target := staker_id.strip_edges()
+	if target.is_empty():
+		return false
+	if story_translator_ids(story_id, story).has(target):
+		return true
+	return _is_current_account_translator(story_id, story, target)
+
+
+func _add_translator_name(ids: Array, raw_name: String) -> void:
+	var name := raw_name.strip_edges()
+	if name.is_empty() or name == "Ẩn danh" or name == "Bản gốc" or name == "Cộng tác viên":
+		return
+	var account_id := _account_id_for_name(name)
+	if account_id.is_empty() or ids.has(account_id):
+		return
+	ids.append(account_id)
+
+
+func _account_id_for_name(raw_name: String) -> String:
+	var name := raw_name.strip_edges()
+	if name.is_empty():
+		return ""
+	var resolved := ""
+	if store != null and store.has_method("author_account_id"):
+		resolved = str(store.author_account_id(name)).strip_edges()
+	if resolved.is_empty() and CHAT_TYPES.KNOWN_IDS.has(name):
+		resolved = str(CHAT_TYPES.KNOWN_IDS[name])
+	return resolved
+
+
+## Hợp đồng đang hiệu lực, dự án đang dịch và đơn đã duyệt của chính tài khoản
+## đang đăng nhập cũng là "đang hợp tác" với bộ truyện đó.
+func _is_current_account_translator(story_id: String, story: Dictionary, staker_id: String) -> bool:
+	if store == null:
+		return false
+	var current := ""
+	if store.has_method("current_author_account_id"):
+		current = str(store.current_author_account_id()).strip_edges()
+	if not current.is_empty() and staker_id != current:
+		return false
+	for contract in _store_rows("translator_contracts"):
+		if typeof(contract) != TYPE_DICTIONARY:
+			continue
+		var contract_row: Dictionary = contract as Dictionary
+		if str(contract_row.get("status", "")) != "ACCEPTED_ACTIVE_CONTRACT":
+			continue
+		if str(contract_row.get("story_id", "")) == story_id:
 			return true
-	for translation in store.translator_author_translations():
-		if str(translation.get("story_id", "")) == story_id and str(translation.get("translator", translation.get("name", ""))) == expected_name:
+	for project in _store_rows("translator_projects"):
+		if typeof(project) != TYPE_DICTIONARY:
+			continue
+		var project_row: Dictionary = project as Dictionary
+		if str(project_row.get("story_id", "")) == story_id:
+			return true
+		var project_title := str(project_row.get("story", project_row.get("story_title", "")))
+		if not project_title.is_empty() and project_title == str(story.get("title", "")):
+			return true
+	var translator: Variant = _store_property("translator")
+	if typeof(translator) != TYPE_DICTIONARY:
+		return false
+	var applications: Variant = (translator as Dictionary).get("my_applications", [])
+	if typeof(applications) != TYPE_ARRAY:
+		return false
+	for application in applications:
+		if typeof(application) != TYPE_DICTIONARY:
+			continue
+		var application_row: Dictionary = application as Dictionary
+		if str(application_row.get("status", "")) not in ["approved", "Đã duyệt", "Đang dịch", "Hoàn thành"]:
+			continue
+		if str(application_row.get("story_id", "")) == story_id:
+			return true
+		if str(application_row.get("story", application_row.get("story_title", ""))) == str(story.get("title", "")):
 			return true
 	return false
 
-func _is_current_account_translator(story_id: String, story: Dictionary) -> bool:
-	if typeof(store.translator) == TYPE_DICTIONARY:
-		for contract in store.translator.get("translator_contracts", []):
-			if str(contract.get("status", "")) != "ACCEPTED_ACTIVE_CONTRACT":
-				continue
-			if str(contract.get("story_id", "")) == story_id:
-				return true
-		for project in store.translator.get("projects", []):
-			if str(project.get("story_id", "")) == story_id:
-				return true
-			var project_title := str(project.get("story", project.get("story_title", "")))
-			if not project_title.is_empty() and project_title == str(story.get("title", "")):
-				return true
-		for application in store.translator.get("my_applications", []):
-			if str(application.get("status", "")) not in ["approved", "Đã duyệt", "Đang dịch", "Hoàn thành"]:
-				continue
-			if str(application.get("story_id", "")) == story_id:
-				return true
-			if str(application.get("story", application.get("story_title", ""))) == str(story.get("title", "")):
-				return true
-	return false
+
+func _store_rows(method_name: String) -> Array:
+	if store == null or not store.has_method(method_name):
+		return []
+	var rows: Variant = store.call(method_name)
+	if typeof(rows) != TYPE_ARRAY:
+		return []
+	return rows
+
+
+func _store_property(property_name: String) -> Variant:
+	if store == null:
+		return null
+	if typeof(store) == TYPE_DICTIONARY:
+		return (store as Dictionary).get(property_name)
+	if typeof(store) != TYPE_OBJECT:
+		return null
+	for property in store.get_property_list():
+		if str(property.get("name", "")) == property_name:
+			return store.get(property_name)
+	return null
 
 func _refund_ineligible_current_positions() -> Array:
 	var refunds: Array = []
@@ -154,7 +359,7 @@ func create_stake(story_id: String, amount_leaf: float, duration_days: int, role
 	if stake_amount <= 0.0:
 		return {"ok": false, "message": "Số INK stake phải lớn hơn 0."}
 	if duration_days < MIN_DURATION_DAYS or duration_days > MAX_DURATION_DAYS:
-		return {"ok": false, "message": "Kỳ hạn stake hợp lệ từ 1 đến 90 ngày."}
+		return {"ok": false, "message": "Kỳ hạn stake hợp lệ từ 1 đến 180 ngày."}
 	if stake_amount > wallet.available_leaf:
 		return {"ok": false, "message": "Số dư INK khả dụng không đủ."}
 	var current_positions: Array = wallet.story_staking_positions
@@ -193,8 +398,51 @@ func _has_position_id(positions: Array, position_id: String) -> bool:
 
 func rankings() -> Array:
 	var result: Array = []
+	var totals_by_story: Dictionary = {}
 	for story in store.stories:
-		result.append(ranking_for(str(story.get("id", ""))))
+		var seed_story_id := str(story.get("id", ""))
+		totals_by_story[seed_story_id] = {
+			"community_staked_leaf": 0.0,
+			"author_staked_leaf": 0.0,
+			"community_raw_score": 0.0,
+			"author_raw_score": 0.0
+		}
+	for position in _positions_for_ranking():
+		var position_story_id := str(position.get("story_id", ""))
+		if not totals_by_story.has(position_story_id):
+			continue
+		var totals: Dictionary = totals_by_story[position_story_id]
+		var amount := float(position.get("amount_leaf", 0.0))
+		var score := _position_score(position)
+		if str(position.get("role", "reader")) == "author":
+			totals["author_staked_leaf"] = float(totals.get("author_staked_leaf", 0.0)) + amount
+			totals["author_raw_score"] = float(totals.get("author_raw_score", 0.0)) + score
+		else:
+			totals["community_staked_leaf"] = float(totals.get("community_staked_leaf", 0.0)) + amount
+			totals["community_raw_score"] = float(totals.get("community_raw_score", 0.0)) + score
+		# Dictionary values are reference types; write-back keeps this explicit for typed runtimes.
+		totals_by_story[position_story_id] = totals
+	for story in store.stories:
+		var result_story_id := str(story.get("id", ""))
+		var totals: Dictionary = totals_by_story.get(result_story_id, {})
+		var community_score := float(totals.get("community_raw_score", 0.0))
+		var author_score := float(totals.get("author_raw_score", 0.0))
+		var community_leaf := float(totals.get("community_staked_leaf", 0.0))
+		var author_leaf := float(totals.get("author_staked_leaf", 0.0))
+		var author_cap := community_score * (AUTHOR_SCORE_SHARE_CAP / (1.0 - AUTHOR_SCORE_SHARE_CAP))
+		var effective_author_score := minf(author_score, author_cap)
+		result.append({
+			"story": story,
+			"story_id": result_story_id,
+			"community_staked_leaf": community_leaf,
+			"author_staked_leaf": author_leaf,
+			"community_raw_score": community_score,
+			"author_raw_score": author_score,
+			"author_effective_score": effective_author_score,
+			"author_score_capped": author_score > author_cap,
+			"effective_boost_score": community_score + effective_author_score,
+			"total_staked_leaf": community_leaf + author_leaf
+		})
 	result.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		var score_a := float(a.get("effective_boost_score", 0.0))
 		var score_b := float(b.get("effective_boost_score", 0.0))
@@ -212,8 +460,8 @@ func ranking_for(story_id: String) -> Dictionary:
 	var author_score := 0.0
 	var community_leaf := 0.0
 	var author_leaf := 0.0
-	for position in wallet.story_staking_positions:
-		if str(position.get("story_id", "")) != story_id or str(position.get("status", "")) != "active":
+	for position in _positions_for_ranking():
+		if str(position.get("story_id", "")) != story_id:
 			continue
 		var score := _position_score(position)
 		var amount := float(position.get("amount_leaf", 0.0))

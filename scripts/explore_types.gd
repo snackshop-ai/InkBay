@@ -25,11 +25,25 @@ const LANGUAGE_LABELS := {
 	"ko": "Tiếng Hàn",
 	"fr": "Tiếng Pháp",
 	"es": "Tiếng Tây Ban Nha",
+	"de": "Tiếng Đức",
 	"th": "Tiếng Thái"
 }
 
+## Tên bản địa của từng ngôn ngữ, dùng cho chip lọc bản dịch.
+const LANGUAGE_NATIVE_LABELS := {
+	"vi": "Tiếng Việt",
+	"en": "English",
+	"zh": "中文",
+	"ja": "日本語",
+	"ko": "한국어",
+	"fr": "Français",
+	"es": "Español",
+	"de": "Deutsch",
+	"th": "ไทย"
+}
+
 ## Thứ tự hiển thị ổn định của bộ lọc ngôn ngữ bản dịch.
-const TRANSLATION_LANGUAGE_ORDER := ["en", "zh", "ja", "ko", "fr", "es", "th"]
+const TRANSLATION_LANGUAGE_ORDER := ["en", "vi", "zh", "ko", "ja", "es", "fr", "de", "th"]
 
 const GENRES := [
 	"Tiên Hiệp / Huyền Huyễn",
@@ -129,6 +143,13 @@ static func language_label(code: String) -> String:
 	if key.is_empty():
 		return str(LANGUAGE_LABELS[LANGUAGE_ORIGINAL])
 	return str(LANGUAGE_LABELS[key])
+
+
+static func native_language_label(code: String) -> String:
+	var key := normalize_language(code)
+	if key.is_empty():
+		return str(LANGUAGE_LABELS[LANGUAGE_ORIGINAL])
+	return str(LANGUAGE_NATIVE_LABELS.get(key, LANGUAGE_LABELS[key]))
 
 
 ## Bộ lọc "Tất cả ngôn ngữ" (rỗng hoặc all) luôn khớp; ngôn ngữ cụ thể chỉ khớp

@@ -10,7 +10,7 @@ const MEDIA_COMIC := "COMIC"
 
 const INK_PER_PI := 100.0
 const STORY_DEPOSIT_INK := 1000.0
-const STORY_DEPOSIT_DAYS := 90
+const STORY_DEPOSIT_DAYS := 365
 const STORY_DEPOSIT_SECONDS := STORY_DEPOSIT_DAYS * 86400
 const APPLICANT_STAKE_INK := 200.0
 const WAITLIST_DAYS := 30
@@ -46,6 +46,7 @@ const STATUS_ACCEPTED := "Được nhận · Đã dùng 200 INK"
 const STATUS_WAITLISTED := "Trong hàng chờ"
 const STATUS_EXPIRED := "Hết 30 ngày · Đã hoàn 200 INK"
 const STATUS_EXPIRED_UNSTAKED := "Hết 30 ngày · Đã xóa khỏi hàng chờ"
+const STATUS_TERMINATED := "Đã chấm dứt · vi phạm chất lượng bản dịch"
 const SELF_TRANSLATION_MESSAGE := "Không thể đăng ký làm dịch giả cho chính bộ truyện tranh của mình."
 
 const ECONOMY_NOTE := "100 INK = 1 Pi · không phát sinh INK thưởng ở bất kỳ bước truyện tranh nào."

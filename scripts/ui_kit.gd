@@ -28,11 +28,48 @@ const CREAM := Color("#f8f1e4")
 static var _ui: SystemFont
 static var _serif_base: Font
 static var _serif_cache := {}
+static var _script_fallback: SystemFont
+static var _fallbacks: Array[Font] = []
+
+
+## Literata chỉ có chữ Latin: tiêu đề tiếng Trung/Nhật/Hàn/Arabic/Hindi sẽ hiện
+## ô vuông nếu không khai báo font dự phòng cho từng hệ chữ.
+static func script_fallback() -> SystemFont:
+	if _script_fallback == null:
+		_script_fallback = SystemFont.new()
+		_script_fallback.font_names = PackedStringArray([
+			"Segoe UI", "Nirmala UI", "Microsoft YaHei UI", "Microsoft YaHei",
+			"Malgun Gothic", "Yu Gothic UI", "Noto Sans", "Noto Sans CJK SC",
+			"Noto Sans Arabic", "Noto Sans Devanagari", "Leelawadee UI", "Tahoma",
+			"Noto Sans Thai", "Arial Unicode MS", "sans-serif"
+		])
+	return _script_fallback
+
+
+## Font hệ thống theo tên không phủ hết chữ Hán/Hangul/Devanagari khi vẽ, nên nạp
+## thẳng tệp font của Windows (có thì dùng, thiếu thì bỏ qua) rồi mới tới
+## SystemFont. Nhờ vậy tiếng Trung/Nhật/Hàn/Hindi không thành ô vuông.
+static func script_fallbacks() -> Array[Font]:
+	if _fallbacks.is_empty():
+		for path in [
+			"C:/Windows/Fonts/msyh.ttc", "C:/Windows/Fonts/malgun.ttf",
+			"C:/Windows/Fonts/Nirmala.ttc", "C:/Windows/Fonts/YuGothR.ttc",
+			"C:/Windows/Fonts/leelawui.ttf", "C:/Windows/Fonts/tahoma.ttf"
+		]:
+			if not FileAccess.file_exists(str(path)):
+				continue
+			var file := FontFile.new()
+			# UiKit.OK là màu trạng thái, nên so với 0 (ERR_OK) thay vì hằng OK.
+			if int(file.load_dynamic_font(str(path))) == 0:
+				_fallbacks.append(file)
+		_fallbacks.append(script_fallback())
+	return _fallbacks
 
 static func ui_font() -> Font:
 	if _ui == null:
 		_ui = SystemFont.new()
 		_ui.font_names = PackedStringArray(["Segoe UI", "Arial", "Inter", "sans-serif"])
+		_ui.fallbacks = script_fallbacks()
 	return _ui
 
 static func serif_font(weight: int = 0) -> Font:
@@ -40,9 +77,8 @@ static func serif_font(weight: int = 0) -> Font:
 		if ResourceLoader.exists("res://fonts/Literata.ttf"):
 			_serif_base = load("res://fonts/Literata.ttf")
 		else:
-			var fallback := SystemFont.new()
-			fallback.font_names = PackedStringArray(["Georgia", "Times New Roman", "serif"])
-			_serif_base = fallback
+			_serif_base = script_fallback()
+		_serif_base.fallbacks = script_fallbacks()
 	if weight <= 0:
 		return _serif_base
 	if _serif_cache.has(weight):
@@ -50,12 +86,13 @@ static func serif_font(weight: int = 0) -> Font:
 	var variation := FontVariation.new()
 	variation.base_font = _serif_base
 	variation.variation_opentype = {"wght": weight}
+	variation.fallbacks = script_fallbacks()
 	_serif_cache[weight] = variation
 	return variation
 
 static func label(text: String, size: int = 15, color: Color = INK, is_serif: bool = false) -> Label:
 	var l := Label.new()
-	l.text = text
+	l.text = AppLanguage.t(text)
 	if is_serif:
 		l.add_theme_font_override("font", serif_font(600 if size >= 22 else 500))
 	else:
@@ -66,7 +103,8 @@ static func label(text: String, size: int = 15, color: Color = INK, is_serif: bo
 
 
 static func tracked(text: String, size: int = 9, color: Color = MUTED, tracking: int = 2) -> Label:
-	var l := label(text, size, color)
+	# Nhãn tiêu đề in hoa: tối thiểu 10 px để đọc được trên máy 390x844 thật.
+	var l := label(text, maxi(size, 10), color)
 	var variation := FontVariation.new()
 	variation.base_font = ui_font()
 	variation.spacing_glyph = tracking
@@ -101,7 +139,7 @@ static func box(bg: Color, radius: int = 10, border: Color = Color(0, 0, 0, 0), 
 
 static func button(text: String, primary: bool = false, font_size: int = 14) -> Button:
 	var b := Button.new()
-	b.text = text
+	b.text = AppLanguage.t(text)
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_override("font", ui_font())
 	b.add_theme_font_size_override("font_size", font_size)
@@ -128,7 +166,7 @@ static func button(text: String, primary: bool = false, font_size: int = 14) -> 
 
 static func ghost_button(text: String, font_size: int = 14) -> Button:
 	var b := Button.new()
-	b.text = text
+	b.text = AppLanguage.t(text)
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_override("font", ui_font())
 	b.add_theme_font_size_override("font_size", font_size)
@@ -144,9 +182,20 @@ static func ghost_button(text: String, font_size: int = 14) -> Button:
 	return b
 
 
+## Nút có chữ tự xuống dòng mà không bị phình chiều cao.
+## Godot tính minimum size của Button autowrap theo bề ngang hiện tại, nên nếu
+## custom_minimum_size.x = 0 và nút nằm trong HBox (bị ép còn vài pixel), nút sẽ
+## cao hàng trăm pixel. Luôn đặt bề ngang tối thiểu thật khi bật autowrap.
+static func wrap_button(text: String, primary: bool = false, font_size: int = 12, min_width: float = 140.0) -> Button:
+	var b := button(text, primary, font_size)
+	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	b.custom_minimum_size = Vector2(min_width, 42)
+	return b
+
+
 static func cream_button(text: String, font_size: int = 13) -> Button:
 	var b := Button.new()
-	b.text = text
+	b.text = AppLanguage.t(text)
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_override("font", ui_font())
 	b.add_theme_font_size_override("font_size", font_size)
@@ -160,9 +209,27 @@ static func cream_button(text: String, font_size: int = 13) -> Button:
 	return b
 
 
+static func white_button(text: String, font_size: int = 13) -> Button:
+	var b := Button.new()
+	b.text = AppLanguage.t(text)
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_override("font", ui_font())
+	b.add_theme_font_size_override("font_size", font_size)
+	b.add_theme_stylebox_override("normal", box(Color("#ffffff"), 10, Color(0, 0, 0, 0), 0, Vector4(16, 9, 16, 9)))
+	b.add_theme_stylebox_override("hover", box(Color("#f2ece1"), 10, Color(0, 0, 0, 0), 0, Vector4(16, 9, 16, 9)))
+	b.add_theme_stylebox_override("pressed", box(Color("#e8dfd0"), 10, Color(0, 0, 0, 0), 0, Vector4(16, 9, 16, 9)))
+	b.add_theme_stylebox_override("focus", box(Color(0, 0, 0, 0), 10))
+	b.add_theme_color_override("font_color", PINE)
+	b.add_theme_color_override("font_hover_color", PINE)
+	b.add_theme_color_override("font_pressed_color", PINE)
+	b.add_theme_color_override("font_disabled_color", MUTED)
+	b.add_theme_stylebox_override("disabled", box(Color(1, 1, 1, 0.35), 10, LINE, 1, Vector4(16, 9, 16, 9)))
+	return b
+
+
 static func ghost_light(text: String, font_size: int = 12) -> Button:
 	var b := Button.new()
-	b.text = text
+	b.text = AppLanguage.t(text)
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_override("font", ui_font())
 	b.add_theme_font_size_override("font_size", font_size)
@@ -181,12 +248,16 @@ static func panel(bg: Color = SURFACE, radius: int = 16, border: Color = LINE, b
 	p.add_theme_stylebox_override("panel", sb)
 	return p
 
-static func badge(text: String, fg: Color, bg: Color) -> PanelContainer:
+static func badge(text: String, fg: Color, bg: Color, wrap: bool = false) -> PanelContainer:
 	var p := PanelContainer.new()
-	p.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL if wrap else Control.SIZE_SHRINK_BEGIN
 	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	p.add_theme_stylebox_override("panel", box(bg, 6, Color(0, 0, 0, 0), 0, Vector4(8, 3, 8, 3)))
 	var l := label(text, 11, fg)
+	if wrap:
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size = Vector2(0, 0)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	p.add_child(l)
 	return p
 
@@ -196,6 +267,22 @@ static func spacer(min_width: float = 0, expand: bool = true) -> Control:
 	if expand:
 		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	return c
+
+## Flow row that wraps instead of clipping: tags, status badges and
+## title + badge pairs stay fully readable in every language.
+static func flow(separation: int = 6) -> HFlowContainer:
+	var row := HFlowContainer.new()
+	row.add_theme_constant_override("h_separation", separation)
+	row.add_theme_constant_override("v_separation", 4)
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return row
+
+## Label that may wrap for long text (titles, amounts, instructions).
+static func fit_label(text: String, size: int = 15, color: Color = INK, is_serif: bool = false) -> Label:
+	var l := label(text, size, color, is_serif)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return l
 
 static func vline(h: float = 1, color: Color = LINE) -> ColorRect:
 	var r := ColorRect.new()
@@ -263,10 +350,10 @@ static func token(v: float) -> String:
 
 static func chip(text: String, active: bool = false, font_size: int = 12) -> Button:
 	var b := Button.new()
-	b.text = text
+	b.text = AppLanguage.t(text)
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_override("font", ui_font())
-	b.add_theme_font_size_override("font_size", font_size)
+	b.add_theme_font_size_override("font_size", maxi(font_size, 10))
 	set_chip_state(b, active)
 	return b
 

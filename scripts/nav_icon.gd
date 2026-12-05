@@ -58,5 +58,9 @@ func _draw() -> void:
 		"search":
 			draw_arc(c + Vector2(-1.5, -1.5), 6.2, 0.0, TAU, 32, color, w, true)
 			draw_line(c + Vector2(3.4, 3.4), c + Vector2(8.5, 8.5), color, w, true)
+		"bell":
+			draw_arc(c + Vector2(0, -2), 6.0, PI, TAU, 24, color, w, true)
+			draw_polyline(PackedVector2Array([c + Vector2(-6, -2), c + Vector2(-6, 3), c + Vector2(-8, 5), c + Vector2(8, 5), c + Vector2(6, 3), c + Vector2(6, -2)]), color, w, true)
+			draw_arc(c + Vector2(0, 6), 2.0, 0.0, PI, 12, color, w, true)
 		_:
 			draw_arc(c, 8.0, 0.0, TAU, 32, color, w, true)

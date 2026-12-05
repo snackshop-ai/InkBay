@@ -38,7 +38,7 @@ func build(p_app: Control) -> void:
 	back.add_theme_font_size_override("font_size", 11)
 	back.custom_minimum_size = Vector2(0, 36)
 	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	back.pressed.connect(func() -> void: app.back_to_tab())
+	back.pressed.connect(func() -> void: app.go_back())
 	col.add_child(back)
 	col.add_child(UiKit.label("Cài đặt", 28, UiKit.INK, true))
 	col.add_child(_reading_card())
@@ -122,14 +122,14 @@ func _reading_card() -> Control:
 	size_row.add_child(plus)
 	box.add_child(size_row)
 
-	var spacing_row := HBoxContainer.new()
-	spacing_row.add_theme_constant_override("separation", 8)
-	var spacing_row_label := UiKit.label("Giãn dòng", 12, UiKit.INK_2)
-	spacing_row_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	spacing_row.add_child(spacing_row_label)
-	var spacing_fill := Control.new()
-	spacing_fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	spacing_row.add_child(spacing_fill)
+	# Nhãn "Giãn dòng" đứng riêng một hàng: tiếng Tây Ban Nha/Đức có nhãn nút dài
+	# ("Compacto", "Amplio"…) nên hàng chung sẽ rộng hơn khung thẻ.
+	var spacing_row := VBoxContainer.new()
+	spacing_row.add_theme_constant_override("separation", 6)
+	spacing_row.add_child(UiKit.label("Giãn dòng", 12, UiKit.INK_2))
+	var spacing_buttons := HFlowContainer.new()
+	spacing_buttons.add_theme_constant_override("h_separation", 8)
+	spacing_buttons.add_theme_constant_override("v_separation", 6)
 	for option in [[1.6, "Gọn"], [1.9, "Vừa"], [2.2, "Rộng"]]:
 		var value: float = option[0]
 		var b := UiKit.button(str(option[1]), false, 11)
@@ -139,9 +139,10 @@ func _reading_card() -> Control:
 			app.store.save_settings()
 			app.show_settings()
 		)
-		spacing_row.add_child(b)
+		spacing_buttons.add_child(b)
+	spacing_row.add_child(spacing_buttons)
 	box.add_child(spacing_row)
-	box.add_child(UiKit.label("Áp dụng ngay cho mọi chương bạn mở.", 10, UiKit.MUTED))
+	box.add_child(UiKit.wrap("Áp dụng ngay cho mọi chương bạn mở.", 10, UiKit.MUTED))
 	return parts[0]
 
 
@@ -154,7 +155,18 @@ func _account_card() -> Control:
 	var avatar := PanelContainer.new()
 	avatar.custom_minimum_size = Vector2(40, 40)
 	avatar.add_theme_stylebox_override("panel", UiKit.box(Color("#5a6f63"), 20, Color(0, 0, 0, 0), 0, Vector4(0, 0, 0, 0)))
-	var initials := UiKit.label("MA", 12, Color("#f7f3ea"))
+	var account_name := str(app.store.creator_author)
+	var account_id := str(app.store.current_account_id)
+	var role_key := str(app.store.account_role())
+	var role_label := "Độc giả"
+	if role_key == "author":
+		role_label = "Tác giả"
+	elif role_key == "translator":
+		role_label = "Dịch giả"
+	var initials_text := ""
+	for word in account_name.split(" ", false):
+		initials_text += str(word).substr(0, 1)
+	var initials := UiKit.label(initials_text.substr(0, 2).to_upper(), 12, Color("#f7f3ea"))
 	initials.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	initials.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	avatar.add_child(initials)
@@ -162,8 +174,8 @@ func _account_card() -> Control:
 	var text := VBoxContainer.new()
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	text.add_child(UiKit.label("Minh Anh", 14, UiKit.INK))
-	text.add_child(UiKit.label("Độc giả · minhanh", 10, UiKit.MUTED))
+	text.add_child(UiKit.label(account_name, 14, UiKit.INK))
+	text.add_child(UiKit.label("%s · %s" % [role_label, account_id], 10, UiKit.MUTED))
 	row.add_child(text)
 	box.add_child(row)
 
@@ -174,10 +186,7 @@ func _account_card() -> Control:
 	wallet_text.add_child(UiKit.label("Ví của bạn", 11, UiKit.MUTED))
 	wallet_text.add_child(UiKit.label(UiKit.money(app.store.wallet), 16, UiKit.INK, true))
 	wallet_row.add_child(wallet_text)
-	var topup := UiKit.button("Nạp tiền", true, 12)
-	topup.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	topup.pressed.connect(func() -> void: app.open_wallet())
-	wallet_row.add_child(topup)
+	wallet_row.add_child(UiKit.wrap("Cổng Pi chưa được kết nối", 8, UiKit.MUTED))
 	box.add_child(UiKit.vline(1, UiKit.LINE))
 	box.add_child(wallet_row)
 	return parts[0]
@@ -186,17 +195,7 @@ func _account_card() -> Control:
 func _data_card() -> Control:
 	var parts := _card("Dữ liệu")
 	var box: VBoxContainer = parts[1]
-	box.add_child(UiKit.label("Dữ liệu demo lưu trên máy này: tiến độ, chương đã mở và bình luận.", 11, UiKit.MUTED))
-	reset_button = UiKit.button("Xoá tiến độ và chương đã mở")
-	reset_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	reset_button.pressed.connect(func() -> void:
-		if not reset_armed:
-			reset_armed = true
-			reset_button.text = "Bấm lần nữa để xoá hết"
-			return
-		app.reset_demo()
-	)
-	box.add_child(reset_button)
+	box.add_child(UiKit.wrap("Tiến độ đọc, chương đã mở và bình luận được lưu theo tài khoản của bạn.", 11, UiKit.MUTED))
 	return parts[0]
 
 
@@ -204,5 +203,9 @@ func _about_card() -> Control:
 	var parts := _card("Về InkBay")
 	var box: VBoxContainer = parts[1]
 	box.add_child(UiKit.wrap("Nền tảng đọc truyện Web3 của tác giả Việt. Tác giả nhận 90% doanh thu mở khóa bản gốc, nền tảng 10%; XP và số dư INK hiển thị minh bạch.", 11, UiKit.INK_2))
-	box.add_child(UiKit.label("Phiên bản 0.2 · bản dựng Godot · 4 tab di động", 10, UiKit.MUTED))
+	# Bản dịch đã có sẵn ở cả 30 ngôn ngữ dưới dạng "Phiên bản 0.2 …"; chỉ thay số
+	# phiên bản thật từ project.godot để nhãn không lệch với application/config/version.
+	var version := str(ProjectSettings.get_setting("application/config/version", "1.0.0"))
+	var about := AppLanguage.t("Phiên bản 0.2 · bản dựng Godot · 4 tab di động").replace("0.2", version)
+	box.add_child(UiKit.wrap(about, 10, UiKit.MUTED))
 	return parts[0]

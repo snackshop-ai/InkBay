@@ -13,6 +13,7 @@ const MESSAGE_EMPTY := "Nhập số INK lớn hơn 0."
 const MESSAGE_MIN := "Ngưỡng rút tối thiểu là 10 INK"
 const MESSAGE_OVER := "Số INK rút vượt quá số dư INK khả dụng (INK đang bị khóa không thể rút)"
 const MESSAGE_WALLET := "Chỉ có thể gửi Pi về ví đang liên kết với tài khoản này."
+const MESSAGE_NO_WALLET := "Chưa liên kết ví Pi cho tài khoản này. Hãy liên kết ví Pi trước khi rút."
 
 const STATUS_COMPLETED := "Hoàn thành"
 const STATUS_PENDING := "Đang chờ xử lý"
@@ -65,6 +66,8 @@ static func validate(ink_amount: float, available_ink: float) -> String:
 
 
 static func destination_error(destination: String) -> String:
+	if WalletTypes.PI_WALLET_ADDRESS.strip_edges().is_empty():
+		return MESSAGE_NO_WALLET
 	if destination.strip_edges() != WalletTypes.PI_WALLET_ADDRESS:
 		return MESSAGE_WALLET
 	return ""

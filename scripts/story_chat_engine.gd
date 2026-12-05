@@ -25,16 +25,29 @@ static func create_room(story: Dictionary, seed_room_data: Dictionary, author_id
 	room["story_author"] = str(story.get("author", room.get("story_author", "Tác giả")))
 	room["author_id"] = author_id
 	room["translator_ids"] = translator_ids.duplicate()
-	if not room.has("messages"):
-		room["messages"] = []
-	if not room.has("members"):
-		room["members"] = []
-	if not room.has("member_count"):
-		room["member_count"] = (room.get("members", []) as Array).size()
+	var messages: Array = []
+	var raw_messages: Variant = room.get("messages", [])
+	if typeof(raw_messages) == TYPE_ARRAY:
+		for raw_message in raw_messages:
+			if typeof(raw_message) == TYPE_DICTIONARY:
+				messages.append(raw_message)
+	room["messages"] = messages
+	var members: Array = []
+	var raw_members: Variant = room.get("members", [])
+	if typeof(raw_members) == TYPE_ARRAY:
+		for raw_member in raw_members:
+			if typeof(raw_member) == TYPE_DICTIONARY:
+				members.append(raw_member)
+	room["members"] = members
+	room["member_count"] = maxi(int(room.get("member_count", 0)), members.size())
 	if not room.has("active_today"):
 		room["active_today"] = 0
-	if not room.has("next_seq"):
-		room["next_seq"] = (room.get("messages", []) as Array).size() + 1
+	var next_seq := maxi(1, int(room.get("next_seq", 1)))
+	for message in messages:
+		var pieces := str((message as Dictionary).get("id", "")).split("-msg-")
+		if pieces.size() > 1:
+			next_seq = maxi(next_seq, int(pieces[pieces.size() - 1]) + 1)
+	room["next_seq"] = maxi(next_seq, messages.size() + 1)
 	return room
 
 
@@ -43,6 +56,8 @@ static func normalize_text(raw: String) -> String:
 
 
 static func validate_message(room: Dictionary, text: String, reply_to: String = "") -> Dictionary:
+	if room.is_empty() or str(room.get("story_id", "")).strip_edges().is_empty():
+		return {"ok": false, "code": "ROOM_UNAVAILABLE", "message": "Không tìm thấy phòng cộng đồng của truyện này."}
 	var clean := normalize_text(text)
 	if clean.is_empty():
 		return {"ok": false, "code": TYPES.ERROR_EMPTY, "message": "Tin nhắn đang trống."}
@@ -62,7 +77,9 @@ static func send_message(room: Dictionary, sender: Dictionary, text: String, rep
 	if not bool(check.get("ok", false)):
 		return check
 	var role := TYPES.normalize_role(sender.get("role", TYPES.ROLE_READER))
-	var sender_id := str(sender.get("id", ""))
+	var sender_id := str(sender.get("id", "")).strip_edges()
+	if sender_id.is_empty():
+		return {"ok": false, "code": "SENDER_MISSING", "message": "Không xác định được tài khoản gửi tin nhắn."}
 	var sender_name := str(sender.get("name", "Bạn đọc")).strip_edges()
 	if sender_name.is_empty():
 		sender_name = "Bạn đọc"
@@ -84,12 +101,6 @@ static func send_message(room: Dictionary, sender: Dictionary, text: String, rep
 	_add_member(room, entry)
 	_touch_activity(room, now_min)
 	return {"ok": true, "code": "", "message": "Đã gửi tin nhắn.", "entry": entry}
-
-
-static func simulate_incoming(room: Dictionary, sender: Dictionary, text: String, now_min: int) -> Dictionary:
-	var member: Dictionary = sender.duplicate(true)
-	member["role"] = TYPES.ROLE_READER
-	return send_message(room, member, text, "", now_min)
 
 
 static func set_pinned(room: Dictionary, viewer_id: String, author_id: String, message_id: String, pinned: bool) -> Dictionary:

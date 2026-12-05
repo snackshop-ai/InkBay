@@ -63,7 +63,9 @@ static func spec_line(text: String) -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
 	row.add_child(UiKit.label("◆", 7, UiKit.GOLD))
-	row.add_child(UiKit.label(text, 8, UiKit.INK_2))
+	var body := UiKit.wrap(text, 8, UiKit.INK_2)
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(body)
 	return row
 
 
@@ -81,13 +83,13 @@ static func image_row(image: Dictionary, row: Dictionary, screen: Control) -> Co
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.add_theme_constant_override("separation", 1)
 	row_box.add_child(col)
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 5)
+	var head := HFlowContainer.new()
+	head.add_theme_constant_override("h_separation", 5)
+	head.add_theme_constant_override("v_separation", 4)
 	head.add_child(UiKit.label(str(row.get("label", "Ảnh")), 9, UiKit.INK, true))
-	head.add_child(UiKit.spacer())
 	head.add_child(UiKit.badge("Đạt chuẩn kích thước" if ok else "Không đạt chuẩn kích thước", UiKit.OK if ok else UiKit.WARN_INK, UiKit.OK_SOFT if ok else UiKit.WARN_BG))
 	col.add_child(head)
-	col.add_child(UiKit.label(str(row.get("summary", "")), 7, UiKit.MUTED))
+	col.add_child(UiKit.wrap(str(row.get("summary", "")), 7, UiKit.MUTED))
 	if not ok:
 		col.add_child(UiKit.wrap(str(row.get("message", "")), 7, UiKit.WARN_INK))
 	var remove := UiKit.ghost_button("✕", 9)
@@ -149,7 +151,9 @@ static func option_button(options: Array, selected: String, callback: Callable) 
 
 
 static func field_label(text: String) -> Label:
-	return UiKit.label(text, 8, UiKit.MUTED)
+	var label := UiKit.label(text, 8, UiKit.MUTED)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return label
 
 
 static func web2_form(state: ComicState, screen: Control) -> Control:
@@ -214,15 +218,17 @@ static func upload_panel(app: Control, state: ComicState, screen: Control) -> Co
 	actions.add_theme_constant_override("v_separation", 6)
 	actions.add_child(UI.tone_button("Kiểm tra ảnh", "info", func() -> void: screen.check_upload(), 9))
 	actions.add_child(UI.tone_button("Sửa ảnh lỗi", "ok", func() -> void: screen.fix_upload(), 9))
-	actions.add_child(UI.tone_button("Thêm ảnh sai", "warn", func() -> void: screen.add_bad_image(), 9))
 	col.add_child(actions)
 
 	var rights := CheckBox.new()
-	rights.text = "Tôi xác nhận quyền đăng và khai báo nguồn gốc đúng sự thật."
+	rights.text = AppLanguage.t("Tôi xác nhận quyền đăng và khai báo nguồn gốc đúng sự thật.")
 	rights.button_pressed = state.rights_confirmed
 	rights.add_theme_font_override("font", UiKit.ui_font())
 	rights.add_theme_font_size_override("font_size", 9)
 	rights.add_theme_color_override("font_color", UiKit.INK_2)
+	rights.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if rights.has_method("set_autowrap_mode"):
+		rights.call("set_autowrap_mode", TextServer.AUTOWRAP_WORD_SMART)
 	rights.toggled.connect(func(pressed: bool) -> void:
 		state.rights_confirmed = pressed
 		screen.refresh()
@@ -238,10 +244,7 @@ static func upload_panel(app: Control, state: ComicState, screen: Control) -> Co
 	if not bool(publish_check.get("ok", false)):
 		col.add_child(UiKit.wrap(str(publish_check.get("message", "")), 8, UiKit.MUTED))
 	if app.wallet_state.available_leaf < TYPES.STORY_DEPOSIT_INK:
-		var deposit := UiKit.ghost_button("Nạp thử 5 Pi → 500 INK", 9)
-		deposit.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		deposit.pressed.connect(func() -> void: screen.sim_deposit())
-		col.add_child(deposit)
+		col.add_child(UiKit.wrap("Ví chưa đủ 1.000 INK để ký quỹ. Hãy nạp Pi qua cổng nạp của Ví.", 8, UiKit.WARN_INK))
 	box.add_child(card)
 	box.add_child(published_card(app, state, screen))
 	return box
@@ -300,7 +303,7 @@ static func test_panel(app: Control, state: ComicState, screen: Control) -> Cont
 	intro.add_child(intro_col)
 	intro_col.add_child(UI.card_title("Bài test dịch 10 ảnh", "BẮT BUỘC", UiKit.ACCENT))
 	intro_col.add_child(UiKit.wrap("Tác giả chọn một chương của bộ truyện tranh và tích đúng 10 ảnh trong chương đó. Bài test chỉ được phát cho dịch giả khi đủ 10/10 ảnh; chọn 9 hoặc 11 ảnh đều bị chặn.", 9, UiKit.INK_2))
-	intro_col.add_child(UI.rule_note("Dịch giả nộp bản dịch cho đúng 10 ảnh, cọc 200 INK; hội đồng bản ngữ chấm 4 tiêu chí trong 3 ngày và tác giả chốt tối đa 1 người mỗi ngôn ngữ.", "gold"))
+	intro_col.add_child(UI.rule_note("Dịch giả nộp bản dịch cho đúng 10 ảnh, cọc 200 INK; hội đồng bản ngữ chấm 4 tiêu chí trong 10 ngày và tác giả chốt tối đa 1 người mỗi ngôn ngữ.", "gold"))
 	box.add_child(intro)
 
 	var comics := state.comics()
@@ -326,7 +329,7 @@ static func test_panel(app: Control, state: ComicState, screen: Control) -> Cont
 	for comic_data in comics:
 		var id := str(comic_data.get("id", ""))
 		var own := str(comic_data.get("author_id", "")) == str(app.store.current_author_account_id())
-		var chip := UiKit.chip("%s%s" % [str(comic_data.get("title", id)), "" if own else " · mô phỏng"], id == story_id, 8)
+		var chip := UiKit.chip("%s%s" % [str(comic_data.get("title", id)), ""], id == story_id, 8)
 		chip.pressed.connect(func() -> void: screen.select_comic(id, 1))
 		story_flow.add_child(chip)
 	pick_col.add_child(story_flow)
@@ -400,7 +403,7 @@ static func test_panel(app: Control, state: ComicState, screen: Control) -> Cont
 	box.add_child(grid_card)
 	var stored: Variant = state.selections.get(story_id, {})
 	if typeof(stored) == TYPE_DICTIONARY and int((stored as Dictionary).get("chapter_index", 0)) == screen.test_chapter and int(((stored as Dictionary).get("image_ids", []) as Array).size()) == TYPES.TEST_IMAGE_COUNT:
-		box.add_child(UI.rule_note("Bài test đã lưu cho %s · %s. Dịch giả khớp chứng chỉ thấy đúng 10 ảnh này trong Trung tâm Dịch giả." % [str(picked.get("title", "")), chapter_label(picked, screen.test_chapter)], "ok"))
+		box.add_child(UI.rule_note("Bài test đã lưu cho %s · %s. Dịch giả khớp chứng chỉ thấy đúng 10 ảnh này trong Trung tâm dịch thuật." % [str(picked.get("title", "")), chapter_label(picked, screen.test_chapter)], "ok"))
 	return box
 
 
@@ -410,7 +413,7 @@ static func job_feed(app: Control, state: ComicState, screen: Control) -> Contro
 	box.add_child(economy_strip(app, state))
 	var rows := state.visible_posts()
 	if rows.is_empty():
-		var empty := UI.empty_state("Chưa có đơn khớp chứng chỉ", "Đơn tuyển dịch truyện tranh chỉ hiện khi cặp ngôn ngữ trùng với Chứng chỉ Dịch giả ACTIVE của bạn. Đổi chứng chỉ trong ngăn Mô phỏng hoặc thi chứng chỉ để mở đơn tương ứng.", "Thi Chứng chỉ Dịch giả", func() -> void: app.open_translator_cert())
+		var empty := UI.empty_state("Chưa có đơn khớp chứng chỉ", "Đơn tuyển dịch truyện tranh chỉ hiện khi cặp ngôn ngữ trùng với Chứng chỉ Dịch giả ACTIVE của bạn. Thi chứng chỉ với đúng cặp ngôn ngữ để mở đơn tương ứng.", "Thi Chứng chỉ Dịch giả", func() -> void: app.open_translator_cert())
 		box.add_child(empty)
 	else:
 		box.add_child(UiKit.tracked("%d ĐƠN KHỚP CHỨNG CHỈ · BÀI TEST 10 ẢNH" % rows.size(), 7, UiKit.ACCENT, 1))
@@ -447,12 +450,12 @@ static func job_card(app: Control, state: ComicState, screen: Control, entry: Di
 	else:
 		head.add_child(UiKit.badge("ĐANG MỞ", UiKit.OK, UiKit.OK_SOFT))
 	col.add_child(head)
-	col.add_child(UiKit.label(str(post.get("story_title", "")), 13, UiKit.INK, true))
+	col.add_child(UiKit.wrap(str(post.get("story_title", "")), 13, UiKit.INK, true))
 	var images := ENGINE.chapter_images(story, int(post.get("chapter_index", 1)))
 	var chapter := ENGINE.chapter(story, int(post.get("chapter_index", 1)))
-	col.add_child(UiKit.label("Tác giả %s · %s · %d ảnh trong chương" % [str(post.get("author", "")), str(chapter.get("title", "")), images.size()], 8, UiKit.MUTED))
-	col.add_child(UiKit.wrap("Bài test gồm 10 ảnh do tác giả chọn từ chương này. Nộp bản dịch 10 ảnh kèm cọc 200 INK; hội đồng bản ngữ chấm mù 3 ngày.", 8, UiKit.INK_2))
-	col.add_child(UiKit.label("%d ứng viên đã nộp · %d ngày chờ tối đa" % [int(entry.get("applicant_count", 0)), TYPES.WAITLIST_DAYS], 7, UiKit.MUTED))
+	col.add_child(UiKit.wrap("Tác giả %s · %s · %d ảnh trong chương" % [str(post.get("author", "")), str(chapter.get("title", "")), images.size()], 8, UiKit.MUTED))
+	col.add_child(UiKit.wrap("Bài test gồm 10 ảnh do tác giả chọn từ chương này. Nộp bản dịch 10 ảnh kèm cọc 200 INK; hội đồng bản ngữ chấm mù 10 ngày.", 8, UiKit.INK_2))
+	col.add_child(UiKit.wrap("%d ứng viên đã nộp · %d ngày chờ tối đa" % [int(entry.get("applicant_count", 0)), TYPES.WAITLIST_DAYS], 7, UiKit.MUTED))
 	if bool(entry.get("self_owned", false)):
 		col.add_child(UI.notice("Tác phẩm của bạn — Không thể tự ứng tuyển dịch. Khoản cọc 200 INK không bao giờ bị khóa cho đơn này.", "warn"))
 		var locked := UiKit.button("Không thể tự ứng tuyển dịch", false, 9)
@@ -465,7 +468,7 @@ static func job_card(app: Control, state: ComicState, screen: Control, entry: Di
 		var accepted_line := HBoxContainer.new()
 		accepted_line.add_theme_constant_override("separation", 6)
 		accepted_line.add_child(UiKit.label("Dịch giả được nhận", 8, UiKit.MUTED))
-		accepted_line.add_child(UiKit.label(accepted, 10, UiKit.OK, true))
+		accepted_line.add_child(UiKit.wrap(accepted, 10, UiKit.OK, true))
 		col.add_child(accepted_line)
 		col.add_child(UiKit.wrap("Ngôn ngữ này đã khóa ở 1 dịch giả. Các ứng viên còn lại đang ở hàng chờ 30 ngày và sẽ được hoàn đủ 200 INK khi hết hạn.", 7, UiKit.MUTED))
 		return card
@@ -473,7 +476,7 @@ static func job_card(app: Control, state: ComicState, screen: Control, entry: Di
 	if not mine.is_empty():
 		var status := ENGINE.status_label(mine, state.now())
 		col.add_child(UiKit.badge(status, UiKit.WARN_INK, UiKit.WARN_BG))
-		col.add_child(UiKit.label("ESCROW 200 INK đang giữ · hồ sơ %s" % str(mine.get("id", "")), 7, UiKit.MUTED))
+		col.add_child(UiKit.wrap("ESCROW 200 INK đang giữ · hồ sơ %s" % str(mine.get("id", "")), 7, UiKit.MUTED))
 		var go := UiKit.ghost_button("Theo dõi trong Hàng chờ ›", 9)
 		go.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		go.pressed.connect(func() -> void: screen.go("waitlist"))
@@ -508,8 +511,7 @@ static func candidate_card(app: Control, state: ComicState, screen: Control, app
 	var review: Dictionary = application.get("review", {})
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 6)
-	head.add_child(UiKit.label(str(application.get("pen_name", "Ứng viên")), 12, UiKit.INK, true))
-	head.add_child(UiKit.spacer())
+	head.add_child(UiKit.wrap(str(application.get("pen_name", "Ứng viên")), 12, UiKit.INK, true))
 	head.add_child(UiKit.badge("ĐIỂM %d" % state.overall_score(application), UiKit.OK, UiKit.OK_SOFT))
 	var has_stake: bool = app.wallet_state.translator_application_stakes.has(str(application.get("id", "")))
 	head.add_child(UiKit.badge("CỌC THẬT 200 INK" if has_stake else "HỒ SƠ MẪU", UiKit.GOLD if has_stake else UiKit.MUTED, UiKit.WARN_BG if has_stake else UiKit.PAPER_DEEP))
@@ -521,7 +523,7 @@ static func candidate_card(app: Control, state: ComicState, screen: Control, app
 	bars.add_child(score_line("Xưng hô / sắc thái", int(review.get("voice", 0))))
 	bars.add_child(score_line("Không dịch máy", int(review.get("no_machine", 0))))
 	col.add_child(bars)
-	col.add_child(UiKit.label("%d người chấm · thù lao %s INK/người · chấm mù %d ngày" % [int(review.get("reviewers", 0)), UiKit.token(float(review.get("reviewer_payout_ink", 0.0))), int(review.get("review_days", 3))], 7, UiKit.MUTED))
+	col.add_child(UiKit.wrap("%d người chấm · thù lao %s INK/người · chấm mù %d ngày" % [int(review.get("reviewers", 0)), UiKit.token(float(review.get("reviewer_payout_ink", 0.0))), int(review.get("review_days", 10))], 7, UiKit.MUTED))
 	col.add_child(UiKit.wrap("Nhận xét bài test: %s" % str(application.get("note", "")), 7, UiKit.INK_2))
 	var status := str(application.get("status", ""))
 	if status == TYPES.STATUS_ACCEPTED:
@@ -597,7 +599,7 @@ static func review_panel(app: Control, state: ComicState, screen: Control) -> Co
 			var own_story := str(story.get("author_id", "")) == str(app.store.current_author_account_id())
 			own_story = own_story or str(story.get("author", "")) == state.current_author_name()
 			if not own_story:
-				col.add_child(UI.notice("Mô phỏng quyền tác giả: truyện này thuộc %s. Trong ứng dụng thật, chỉ tác giả sở hữu truyện mới được bấm Chấp nhận." % str(story.get("author", sample.get("author", ""))), "info"))
+				col.add_child(UI.notice("Chỉ tác giả sở hữu truyện mới được duyệt ứng viên. Truyện này thuộc %s." % str(story.get("author", sample.get("author", ""))), "info"))
 			var candidates := state.candidates(story_id, language)
 			var decided: Array = []
 			var waitlisted: Array = []
@@ -628,30 +630,38 @@ static func review_panel(app: Control, state: ComicState, screen: Control) -> Co
 				col.add_child(candidate_card(app, state, screen, application, true))
 			box.add_child(card)
 
-	var cases := RECRUIT.author_quality_cases(app.store, app.store.creator_author)
+	var cases: Array = []
+	for raw in app.report_center.translation_quality_rows(str(app.store.creator_author)):
+		if typeof(raw) != TYPE_DICTIONARY:
+			continue
+		var row_case: Dictionary = raw
+		if not bool(row_case.get("can_decide", false)):
+			continue
+		if str(row_case.get("work_format", "")).to_upper() != "COMIC":
+			continue
+		cases.append(row_case)
 	if not cases.is_empty():
 		var case_card := UI.card(Vector4(13, 11, 13, 11), UITokens.WARNING_SOFT, UITokens.R_MD, UITokens.WARNING_LINE)
 		var case_col := VBoxContainer.new()
 		case_col.add_theme_constant_override("separation", 7)
 		case_card.add_child(case_col)
 		case_col.add_child(UI.card_title("Báo cáo chất lượng bản dịch", "%d CHỜ XỬ LÝ" % cases.size(), UiKit.WARN_INK))
-		case_col.add_child(UiKit.wrap("Bản dịch bị báo dịch máy / sơ sài / lệch nghĩa. Không hoàn tiền mở chương cho độc giả; bạn chọn giữ lại kèm cảnh cáo hoặc chấm dứt hợp đồng.", 8, UiKit.INK_2))
-		for item in cases:
+		case_col.add_child(UiKit.wrap("Chỉ vụ việc hội đồng đã kết luận đúng vi phạm và dịch giả chấp nhận (hoặc hết hạn 72 giờ / khiếu nại thất bại) mới về đây. Không hoàn tiền mở chương; tác giả chọn Nhắc nhở hoặc Chấm dứt hợp đồng.", 8, UiKit.INK_2))
+		for raw in cases:
+			var item: Dictionary = raw
 			var row := VBoxContainer.new()
 			row.add_theme_constant_override("separation", 4)
-			row.add_child(UiKit.label("%s · %s · chương %d" % [str(item.get("story_title", "")), str(item.get("translator", "")), int(item.get("chapter_index", 1))], 9, UiKit.INK, true))
+			row.add_child(UiKit.wrap("%s · %s · chương %d" % [str(item.get("story_title", "")), str(item.get("translator", "")), int(item.get("chapter_index", 1))], 9, UiKit.INK, true))
 			row.add_child(UiKit.wrap(str(item.get("note", "")), 8, UiKit.INK_2))
-			row.add_child(UiKit.label("Người báo: %s · không hoàn tiền mở chương" % str(item.get("reporter", "")), 7, UiKit.MUTED))
+			row.add_child(UiKit.wrap("Hồ sơ: %d độc giả · %d phiếu kiểm duyệt · cọc chất lượng 200 INK" % [int(item.get("reporters_count", 0)), int(item.get("vote_count", 0))], 7, UiKit.MUTED))
 			var actions := HBoxContainer.new()
 			actions.add_theme_constant_override("separation", 6)
-			var keep := UiKit.button("Giữ lại + cảnh cáo", false, 9)
-			keep.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			keep.pressed.connect(func() -> void: screen.quality_decision(str(item.get("id", "")), false))
-			actions.add_child(keep)
-			var stop := UiKit.button("Chấm dứt hợp đồng", true, 9)
-			stop.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			stop.pressed.connect(func() -> void: screen.quality_decision(str(item.get("id", "")), true))
-			actions.add_child(stop)
+			var review := UiKit.button("Nhắc nhở / Chấm dứt hợp đồng", true, 9)
+			review.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			review.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			var case_id := str(item.get("case_id", ""))
+			review.pressed.connect(func() -> void: screen.open_quality_case(case_id))
+			actions.add_child(review)
 			row.add_child(actions)
 			case_col.add_child(row)
 		box.add_child(case_card)
@@ -675,8 +685,7 @@ static func _waitlist_row(app: Control, application: Dictionary, state: ComicSta
 	head.add_theme_constant_override("separation", 6)
 	var name_label := UiKit.label(str(application.get("pen_name", "Ứng viên")), 9, UiKit.INK, true)
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	name_label.clip_text = true
-	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	head.add_child(name_label)
 	head.add_child(stake_badge(app, application))
 	box.add_child(head)
@@ -687,7 +696,7 @@ static func _waitlist_row(app: Control, application: Dictionary, state: ComicSta
 		note += " · còn %d ngày" % ENGINE.waitlist_days_left(application, state.now())
 	box.add_child(UiKit.wrap(note, 7, UiKit.MUTED))
 	var review: Dictionary = application.get("review", {})
-	box.add_child(UiKit.label("Điểm %d · Sát nghĩa %d · Tự nhiên %d · Xưng hô %d · Không máy %d" % [state.overall_score(application), int(review.get("meaning", 0)), int(review.get("naturalness", 0)), int(review.get("voice", 0)), int(review.get("no_machine", 0))], 7, UiKit.INK_2))
+	box.add_child(UiKit.wrap("Điểm %d · Sát nghĩa %d · Tự nhiên %d · Xưng hô %d · Không máy %d" % [state.overall_score(application), int(review.get("meaning", 0)), int(review.get("naturalness", 0)), int(review.get("voice", 0)), int(review.get("no_machine", 0))], 7, UiKit.INK_2))
 	box.add_child(UiKit.wrap("Nhận xét giữ nguyên: %s" % str(application.get("note", "")), 7, UiKit.MUTED))
 	var refund := float(application.get("refunded_ink", 0.0))
 	var real_stake: bool = app.wallet_state.translator_application_stakes.has(str(application.get("id", ""))) or refund > 0.0
@@ -698,7 +707,7 @@ static func _waitlist_row(app: Control, application: Dictionary, state: ComicSta
 		refund_text = "Đã hoàn %s INK về số dư khả dụng" % UiKit.token(refund)
 	else:
 		refund_text = "Chờ hoàn 200 INK khi hết hạn"
-	box.add_child(UiKit.label(refund_text, 7, UiKit.OK if refund > 0.0 else UiKit.MUTED))
+	box.add_child(UiKit.wrap(refund_text, 7, UiKit.OK if refund > 0.0 else UiKit.MUTED))
 	if not removed:
 		var story_id := str(application.get("story_id", ""))
 		var language := str(application.get("language", ""))
@@ -810,13 +819,6 @@ static func waitlist_tracker(app: Control, state: ComicState, screen: Control) -
 			var application: Dictionary = raw
 			table_col.add_child(_waitlist_row(app, application, state, true, screen))
 	box.add_child(table)
-	var actions:= HFlowContainer.new()
-	actions.add_theme_constant_override("h_separation", 6)
-	actions.add_theme_constant_override("v_separation", 6)
-	actions.add_child(UI.tone_button("Tua +29 ngày · chưa hoàn", "info", func() -> void: screen.advance_days(29), 9))
-	actions.add_child(UI.tone_button("Tua +1 ngày · chạm hạn", "warn", func() -> void: screen.advance_days(1), 9))
-	actions.add_child(UI.tone_button("Quét hết hạn 30 ngày", "ok", func() -> void: screen.advance_days(30), 9))
-	box.add_child(actions)
 
 	var log_card := UI.card(Vector4(13, 11, 13, 11), UITokens.SURFACE_ALT)
 	var log_col := VBoxContainer.new()
@@ -836,6 +838,30 @@ static func waitlist_tracker(app: Control, state: ComicState, screen: Control) -
 		log_col.add_child(UiKit.label("Chưa có sự kiện hàng chờ.", 8, UiKit.MUTED))
 	box.add_child(log_card)
 	return box
+
+static func comic_page_card(image: Dictionary, state: ComicState) -> Control:
+	var row := ENGINE.validate_image(image, state.image_spec())
+	var ratio := float(maxi(1, int(image.get("width", 1080)))) / float(maxi(1, int(image.get("height", 1620))))
+	var page_height := clampf(268.0 / maxf(0.01, ratio), 150.0, 400.0)
+	var page := UiKit.panel(tone_of(image), 10, UiKit.OK_SOFT.darkened(0.05) if bool(row.get("ok", false)) else UiKit.WARN_LINE, 1, Vector4(10, 8, 10, 8))
+	page.custom_minimum_size = Vector2(0, page_height)
+	var page_col := VBoxContainer.new()
+	page_col.add_theme_constant_override("separation", 4)
+	page.add_child(page_col)
+	var page_head := HBoxContainer.new()
+	page_head.add_theme_constant_override("separation", 6)
+	page_head.add_child(UiKit.label(str(image.get("label", "Trang")), 12, UiKit.CREAM, true))
+	page_head.add_child(UiKit.spacer())
+	page_head.add_child(UiKit.badge("ĐẠT CHUẨN" if bool(row.get("ok", false)) else "SAI KÍCH THƯỚC", UiKit.CREAM, Color(1, 1, 1, 0.16)))
+	page_col.add_child(page_head)
+	var fill := Control.new()
+	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	page_col.add_child(fill)
+	page_col.add_child(UiKit.label(str(row.get("summary", "")), 8, Color(0.96, 0.92, 0.85, 0.82)))
+	if not bool(row.get("ok", false)):
+		page_col.add_child(UiKit.wrap(str(row.get("message", "")), 7, UiKit.CREAM))
+	return page
+
 
 static func reader_view(app: Control, state: ComicState, screen: Control, story: Dictionary, chapter_index: int) -> Control:
 	var box := VBoxContainer.new()
@@ -872,13 +898,17 @@ static func reader_view(app: Control, state: ComicState, screen: Control, story:
 	var stats: Dictionary = app.read_stats.stats_for_story(story_id)
 	var original_reads := int(stats.get("original_reads", 0))
 	var breakdown: Dictionary = stats.get("translation_reads", {})
+	var detail_engine := StoryDetailEngine.new()
+	detail_engine.initialize(app.store, app.wallet_state, app.story_staking)
+	var translation_count := detail_engine.translation_count(story_id)
 	stats_col.add_child(UI.card_title("Lượt đọc bộ truyện", "CHỐNG ĐẾM TRÙNG 120 GIÂY", UiKit.ACCENT))
 	var stat_row := HBoxContainer.new()
 	stat_row.add_theme_constant_override("separation", 8)
 	stat_row.add_child(UI.stat(ReadStatsEngine.format_reads(total_reads), "Tổng lượt đọc", "brand", 18))
 	stat_row.add_child(UI.stat(ReadStatsEngine.format_reads(original_reads), "Bản gốc tiếng Việt", "ok", 15))
-	stat_row.add_child(UI.stat(str(breakdown.size()), "Bản dịch", "info", 15))
+	stat_row.add_child(UI.stat(str(translation_count), "Bản dịch", "info", 15))
 	stats_col.add_child(stat_row)
+	stats_col.add_child(MobileUi.stake_line(app, story_id, 8, UiKit.GOLD_BRIGHT))
 	for code in breakdown.keys():
 		var reads := int(breakdown[code])
 		stats_col.add_child(UiKit.label("Bản dịch %s · %s lượt đọc" % [ReadStatsTypes.language_label(str(code)), ReadStatsEngine.format_reads(reads)], 8, UiKit.MUTED))
@@ -924,29 +954,38 @@ static func reader_view(app: Control, state: ComicState, screen: Control, story:
 		chapter_col.add_child(open)
 	else:
 		var images: Array = state.chapter_images(story_id, chapter_index)
-		for raw in images:
-			var image: Dictionary = raw
-			var row := ENGINE.validate_image(image, state.image_spec())
-			var ratio := float(maxi(1, int(image.get("width", 1080)))) / float(maxi(1, int(image.get("height", 1620))))
-			var page_height := clampf(268.0 / maxf(0.01, ratio), 150.0, 400.0)
-			var page := UiKit.panel(tone_of(image), 10, UiKit.OK_SOFT.darkened(0.05) if bool(row.get("ok", false)) else UiKit.WARN_LINE, 1, Vector4(10, 8, 10, 8))
-			page.custom_minimum_size = Vector2(0, page_height)
-			var page_col := VBoxContainer.new()
-			page_col.add_theme_constant_override("separation", 4)
-			page.add_child(page_col)
-			var page_head := HBoxContainer.new()
-			page_head.add_theme_constant_override("separation", 6)
-			page_head.add_child(UiKit.label(str(image.get("label", "Trang")), 12, UiKit.CREAM, true))
-			page_head.add_child(UiKit.spacer())
-			page_head.add_child(UiKit.badge("ĐẠT CHUẨN" if bool(row.get("ok", false)) else "SAI KÍCH THƯỚC", UiKit.CREAM, Color(1, 1, 1, 0.16)))
-			page_col.add_child(page_head)
-			var fill := Control.new()
-			fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
-			page_col.add_child(fill)
-			page_col.add_child(UiKit.label(str(row.get("summary", "")), 8, Color(0.96, 0.92, 0.85, 0.82)))
-			if not bool(row.get("ok", false)):
-				page_col.add_child(UiKit.wrap(str(row.get("message", "")), 7, UiKit.CREAM))
-			chapter_col.add_child(page)
+		var page_mode := str(app.store.settings.get("comic_reading_mode", "scroll")) == "page"
+		if page_mode and not images.is_empty():
+			var page_index: int = clampi(int(screen.get("reader_page")), 0, images.size() - 1)
+			screen.set("reader_page", page_index)
+			chapter_col.add_child(comic_page_card(images[page_index], state))
+			var nav := HBoxContainer.new()
+			nav.add_theme_constant_override("separation", 6)
+			var prev := UiKit.ghost_button("‹", 11)
+			prev.custom_minimum_size = Vector2(46, 32)
+			prev.disabled = page_index <= 0
+			prev.pressed.connect(func() -> void:
+				screen.set("reader_page", maxi(0, page_index - 1))
+				screen.refresh()
+			)
+			nav.add_child(prev)
+			var counter := UiKit.label("%d / %d" % [page_index + 1, images.size()], 9, UiKit.INK_2)
+			counter.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			counter.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			counter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			nav.add_child(counter)
+			var next := UiKit.ghost_button("›", 11)
+			next.custom_minimum_size = Vector2(46, 32)
+			next.disabled = page_index >= images.size() - 1
+			next.pressed.connect(func() -> void:
+				screen.set("reader_page", mini(images.size() - 1, page_index + 1))
+				screen.refresh()
+			)
+			nav.add_child(next)
+			chapter_col.add_child(nav)
+		else:
+			for raw in images:
+				chapter_col.add_child(comic_page_card(raw, state))
 		chapter_col.add_child(UI.rule_note("Ảnh hiển thị theo chuẩn %dpx, tỷ lệ hợp lý cho trình đọc truyện tranh. Ảnh sai kích thước được đánh dấu thay vì hiển thị mờ.", "info"))
 	box.add_child(chapter_card)
 
@@ -977,81 +1016,3 @@ static func reader_view(app: Control, state: ComicState, screen: Control, story:
 	report_col.add_child(UiKit.wrap("Luồng bản dịch độc lập: tố cáo dịch máy / sơ sài / lệch nghĩa không hoàn tiền mở chương (tôn trọng các chương trước) và gửi kết quả cho tác giả xem xét chấm dứt hợp đồng.", 8, UiKit.MUTED))
 	box.add_child(report_card)
 	return box
-
-# ---------------------------------------------------------------- ngăn mô phỏng nhanh
-
-static func simulator_groups(app: Control, state: ComicState, screen: Control) -> Array:
-	var spec := state.image_spec()
-	var check := state.upload_check()
-	var story_id := str(screen.get("test_story_id"))
-	var chapter_index := int(screen.get("test_chapter"))
-	var ids: Array = selection_ids(state, story_id, chapter_index)
-	var groups: Array = []
-
-	groups.append({
-		"title": "Chuẩn ảnh đăng truyện",
-		"tag": "%d PX" % int(spec.get("target_width", 1080)),
-		"note": "Ảnh phải rộng tối thiểu %dpx và không vượt %.0f MB. Thêm ảnh sai rồi sửa để thấy bộ chặn hoạt động." % [int(spec.get("min_width", 800)), float(spec.get("max_kb", 4096)) / 1024.0],
-		"items": [
-			{"label": "Thêm ảnh sai kích thước", "run": Callable(screen, "add_bad_image"), "tone": "danger"},
-			{"label": "Sửa toàn bộ ảnh lỗi về chuẩn 1080px", "run": Callable(screen, "fix_upload")},
-			{"label": "Kiểm tra ảnh · %s" % ("ĐẠT CHUẨN" if bool(check.get("ok", false)) else "CHƯA ĐẠT"), "run": Callable(screen, "check_upload")},
-			{"label": "Nạp thử 5 Pi → 500 INK", "run": Callable(screen, "sim_deposit")},
-			{"label": "Đăng truyện · ký quỹ 1.000 INK / 90 ngày", "run": Callable(screen, "publish_now"), "tone": "brand"}
-		]
-	})
-
-	groups.append({
-		"title": "Bài test dịch 10 ảnh · %s" % str(story_id).to_upper(),
-		"tag": "%d/%d" % [ids.size(), TYPES.TEST_IMAGE_COUNT],
-		"note": "Chọn 9 hoặc 11 ảnh bị chặn; chỉ đúng 10 ảnh hợp lệ của cùng một chương mới lưu và phát bài cho dịch giả.",
-		"items": [
-			{"label": "Chọn đủ 10 ảnh", "run": Callable(screen, "sim_select_count").bind(10)},
-			{"label": "Thử chọn 9 ảnh", "run": Callable(screen, "sim_select_count").bind(9)},
-			{"label": "Thử chọn 11 ảnh", "run": Callable(screen, "sim_select_count").bind(11), "tone": "danger"},
-			{"label": "Lưu bài test đang chọn", "run": Callable(screen, "save_selection"), "tone": "brand"}
-		]
-	})
-
-	var pairs: Array = state.active_pairs()
-	var cert_items: Array = []
-	for entry in [["en-vi", "Chứng chỉ EN → VI"], ["ja-vi", "Chứng chỉ JA → VI"], ["", "Bỏ chứng chỉ ACTIVE"]]:
-		var code := str(entry[0])
-		cert_items.append({
-			"label": str(entry[1]),
-			"run": Callable(screen, "sim_cert").bind(code),
-			"active": pairs.has(code),
-			"disabled": pairs.has(code) and pairs.size() == 1
-		})
-	groups.append({
-		"title": "Chứng chỉ Dịch giả mô phỏng",
-		"tag": state.cert_label(),
-		"note": "Đổi chứng chỉ để kiểm tra bộ lọc khóa cứng theo ngôn ngữ và chặn tuyệt đối tự dịch truyện của chính mình.",
-		"items": cert_items
-	})
-
-	groups.append({
-		"title": "Tự dịch & chốt 1 dịch giả",
-		"tag": "200 INK",
-		"note": "Tự ứng tuyển vào truyện của mình bị chặn trước khi trừ 200 INK. Chấp nhận 1 người đẩy người còn lại vào hàng chờ 30 ngày.",
-		"items": [
-			{"label": "Thử tự ứng tuyển truyện của mình", "run": Callable(screen, "sim_self_apply"), "tone": "danger"},
-			{"label": "Ứng tuyển truyện tác giả khác · cọc 200 INK", "run": Callable(screen, "sim_apply_other")},
-			{"label": "Chấp nhận hồ sơ của bạn ở c1", "run": Callable(screen, "sim_accept_me_c1")},
-			{"label": "Chấp nhận ứng viên mẫu ở c1", "run": Callable(screen, "sim_accept_competitor_c1")},
-			{"label": "Tua +29 ngày · chưa hoàn cọc", "run": Callable(screen, "advance_days").bind(29)},
-			{"label": "Tua +30 ngày · xóa hàng chờ + hoàn đủ 200 INK", "run": Callable(screen, "advance_days").bind(30), "tone": "warn"}
-		]
-	})
-
-	groups.append({
-		"title": "Lượt đọc & Đọc nhiều nhất",
-		"tag": "KHÔNG INK",
-		"note": "Tăng lượt đọc không phát sinh INK thưởng; bảng Đọc nhiều nhất nằm ngay dưới Top Stake ở Khám phá.",
-		"items": [
-			{"label": "+1.000 lượt đọc bản gốc", "run": Callable(screen, "sim_reads")},
-			{"label": "Mở Khám phá › Top Stake › Đọc nhiều nhất", "run": Callable(screen, "sim_open_discover")}
-		],
-		"footer": {"label": "Đặt lại dữ liệu mẫu truyện tranh", "run": Callable(screen, "reset_demo"), "tone": "brand"}
-	})
-	return groups

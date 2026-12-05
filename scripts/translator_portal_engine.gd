@@ -3,7 +3,7 @@ extends RefCounted
 
 ## Hàm thuần cho Trung tâm Dịch giả ở góc nhìn Độc giả & Dịch giả (INKBAY).
 ## Chỉ đọc dữ liệu đã có: không đọc/ghi user:// và không bao giờ phát sinh INK.
-## Kinh tế khép kín 100 INK = 1 Pi: cọc ứng tuyển 200 INK, cọc khiếu nại 100 INK,
+## Kinh tế khép kín 100 INK = 1 Pi: cọc ứng tuyển 100 INK, cọc khiếu nại 100 INK,
 ## doanh thu bản dịch khóa 90 ngày chỉ chuyển giữa các trạng thái đã ghi nhận.
 
 const MARKET = preload("res://scripts/translator_marketplace_engine.gd")
@@ -11,6 +11,9 @@ const TYPES = preload("res://scripts/recruitment_flow_types.gd")
 const EXPLORE := preload("res://scripts/explore_ranking_engine.gd")
 const VAULT_TYPES = preload("res://scripts/wallet_vault_types.gd")
 const VAULT_ENGINE = preload("res://scripts/wallet_vault_engine.gd")
+const AssessTypes = preload("res://scripts/assessment_types.gd")
+const CertTypes = preload("res://scripts/translator_cert_types.gd")
+const CertBank = preload("res://scripts/cert_question_bank.gd")
 
 const FORMAT_NOVEL := "NOVEL"
 const FORMAT_COMIC := "COMIC"
@@ -88,7 +91,10 @@ static func pi_text(ink: float) -> String:
 static func cert_status(pairs: Array) -> Dictionary:
 	var labels: Array[String] = []
 	for pair in pairs:
-		labels.append(str(pair).to_upper().replace("-", "–"))
+		var key := CertTypes.normalize_direction(pair)
+		if key.is_empty():
+			continue
+		labels.append(CertTypes.direction_short(key))
 	if labels.is_empty():
 		return {
 			"active": false,
@@ -100,6 +106,64 @@ static func cert_status(pairs: Array) -> Dictionary:
 		"label": "Chứng chỉ Dịch giả ACTIVE",
 		"pairs_text": " · ".join(PackedStringArray(labels))
 	}
+
+
+## Trạng thái chứng chỉ theo từng ngôn ngữ: bài đánh giá ngôn ngữ, đề thi và
+## chứng chỉ dịch giả của chính ngôn ngữ đó. Chỉ đọc dữ liệu đầu vào.
+## Trạng thái chứng chỉ Dịch giả của một ngôn ngữ ĐÍCH: bất kỳ chiều ACTIVE nào
+# vào ngôn ngữ đó cũng đủ cho dòng tổng quan; chi tiết vẫn theo đúng chiều.
+static func cert_state_for(active_pairs: Array, pending_pairs: Array, target: String) -> String:
+	var tgt := CertTypes.normalize_language(target)
+	var pend := false
+	for pair in active_pairs:
+		if CertTypes.direction_target(CertTypes.normalize_direction(pair)) == tgt:
+			return CertTypes.STATUS_ACTIVE
+	for pair in pending_pairs:
+		if CertTypes.direction_target(CertTypes.normalize_direction(pair)) == tgt:
+			pend = true
+	return CertTypes.STATUS_PENDING_REVIEW if pend else CertTypes.STATUS_NONE
+
+
+static func language_cert_rows(ctx: Dictionary) -> Array:
+	var ui := AppLanguage.normalize(str(ctx.get("ui_code", "en")))
+	var active: Array = ctx.get("active_pairs", [])
+	var pending: Array = ctx.get("pending_pairs", [])
+	var statuses: Dictionary = ctx.get("assessment_statuses", {})
+	var open_map: Dictionary = ctx.get("exam_open", {})
+	var rows: Array = []
+	for raw in AssessTypes.EXAM_LANGUAGES:
+		var code := str(raw)
+		var pair := CertTypes.pair_code(code)
+		var assessment := AssessTypes.language_status_key(str(statuses.get(code, AssessTypes.LANG_NOT_STARTED)))
+		var cert := cert_state_for(active, pending, code)
+		var exam_open := bool(open_map.get(code, CertBank.is_open(pair)))
+		var action := "take_cert"
+		var reason := ""
+		if assessment == AssessTypes.LANG_PENDING_REVIEW:
+			action = "language_pending"
+			reason = AppLanguage.label(ui, "Bài đánh giá ngôn ngữ đang chờ xét duyệt; tạm khóa mở lại bài thi.", "The language assessment is pending review; the exam stays locked.")
+		elif assessment != AssessTypes.LANG_ACTIVE:
+			action = "start_language_exam"
+			reason = AppLanguage.label(ui, "Cần đạt bài đánh giá ngôn ngữ trước khi thi chứng chỉ dịch giả.", "Pass the language assessment before taking the translator certificate.")
+		elif cert == CertTypes.STATUS_ACTIVE:
+			action = "cert_active"
+		elif not exam_open:
+			action = "cert_closed"
+			reason = AppLanguage.label(ui, "Chưa mở đề chứng chỉ dịch giả cho ngôn ngữ này.", "The certificate exam for this language is not open yet.")
+		elif cert == CertTypes.STATUS_PENDING_REVIEW:
+			action = "cert_pending"
+		rows.append({
+			"language": code,
+			"language_name": AssessTypes.language_name(code, ui),
+			"pair": pair,
+			"assessment_status": assessment,
+			"assessment_label": AssessTypes.language_status_label(assessment, ui),
+			"cert_status": cert,
+			"exam_open": exam_open,
+			"action": action,
+			"locked_reason": reason
+		})
+	return rows
 
 
 static func wallet_rows(totals: Dictionary) -> Dictionary:
@@ -159,6 +223,26 @@ static func filter_rows(rows: Array, query: String, language: String, format: St
 			if not haystack.to_lower().contains(needle):
 				continue
 		out.append(row)
+	return out
+
+
+## Một tin thực sự nhận được: chứng chỉ đúng chiều, không phải truyện của chính
+# mình, ngôn ngữ đích chưa có dịch giả và tài khoản chưa nộp hồ sơ cho tin đó.
+static func row_can_accept(row: Dictionary) -> bool:
+	if bool(row.get("self_owned", false)) or bool(row.get("accepted", false)) or bool(row.get("applied", false)):
+		return false
+	return bool(row.get("cert_ok", false))
+
+
+## Bộ lọc "Có thể nhận": chỉ giữ tin khớp ĐÚNG chiều chứng chỉ Dịch giả ACTIVE
+# (EN→VI không nhận VI→EN) và còn nhận được hồ sơ.
+static func filter_by_cert(rows: Array, mode: String) -> Array:
+	if str(mode).strip_edges() != "match":
+		return rows
+	var out: Array = []
+	for raw in rows:
+		if typeof(raw) == TYPE_DICTIONARY and row_can_accept(raw as Dictionary):
+			out.append(raw)
 	return out
 
 

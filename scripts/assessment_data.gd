@@ -2,10 +2,6 @@ class_name AssessmentData
 extends RefCounted
 
 const SEED_VERSION := 3
-const MEMBER_NAME := "Ngọc Hân"
-const LANGUAGE_LABEL := "Tiếng Việt · ngôn ngữ bản địa"
-
-
 static func bank() -> Array:
 	var rows: Array = []
 	rows.append_array(_style_items())
@@ -554,6 +550,198 @@ static func _compare_items() -> Array:
 					],
 					"answer": 1,
 					"explain": "“Bệ hạ / thần / có tội” giữ đúng nghi thức; các bản còn lại hạ hoặc đổi vai."
+				}
+			]
+		},
+		{
+			"id": "Q-CMP-06",
+			"part": AssessmentTypes.PART_COMPARE,
+			"kind": AssessmentTypes.KIND_MCQ,
+			"topic": "Quỹ phiên và thời hạn 10 ngày",
+			"prompt": "Chọn cách hiểu đúng cơ chế quỹ phiên đánh giá của INKBAY.",
+			"variants": [
+				{
+					"id": "v1",
+					"context": "Phiên đánh giá mở 10 ngày và có N bản dịch cần chấm. Mỗi lượt chấm cọc 2 INK; quỹ phiên gồm 200 INK cọc ứng viên cộng phần cọc của các lượt.",
+					"instruction": "Cách hiểu đúng về quỹ và thời hạn?",
+					"options": [
+						"Quỹ phiên = (200 + 2N) INK, chạy trong 10 ngày; N là số lượt chấm có cọc 2 INK, chia theo trọng số tầng.",
+						"Quỹ phiên = 200 INK cố định, không phụ thuộc số lượt; phiên chạy 30 ngày.",
+						"Mỗi lượt chấm không cần cọc; quỹ do người dịch tự trả.",
+						"Quỹ phiên = 200 × N INK và không giới hạn thời gian."
+					],
+					"answer": 0,
+					"explain": "Quỹ phiên là (200 + 2N) INK trong 10 ngày, với N là số lượt chấm đã cọc 2 INK; phiếu hợp lệ nhận chia theo trọng số tầng (Tầng 1 · 1000‰, Tầng 2 · 1500‰)."
+				},
+				{
+					"id": "v2",
+					"context": "Một phiên có 12 lượt chấm, mỗi lượt cọc 2 INK. Sang ngày thứ mười, hai lượt vẫn chưa nộp phiếu.",
+					"instruction": "Quỹ phiên và hạn chót đúng là?",
+					"options": [
+						"Quỹ 224 INK; phiên đóng sau 10 ngày và hai lượt trễ xử lý theo quy tắc phiếu sơ sài/không hợp tác.",
+						"Quỹ 200 INK; phiên kéo dài đến khi đủ 12 phiếu, không giới hạn ngày.",
+						"Quỹ 1.200 INK; phiên đóng sau 30 ngày.",
+						"Quỹ 224 INK; phiên đóng sau 48 giờ và hoàn toàn bộ cọc."
+					],
+					"answer": 0,
+					"explain": "12 lượt cọc 2 INK cộng 200 INK cọc ứng viên thành 224 INK; phiên 10 ngày đóng đúng hạn và lượt trễ bị xử lý theo quy tắc, không tự hoàn toàn bộ cọc."
+				},
+				{
+					"id": "v3",
+					"context": "Phiên mới mở, chưa có lượt chấm nào. Điều phối viên hỏi quỹ khởi điểm.",
+					"instruction": "Trả lời đúng?",
+					"options": [
+						"200 INK cọc ứng viên; mỗi lượt chấm cọc 2 INK sẽ cộng vào quỹ trong phiên 10 ngày.",
+						"0 INK; quỹ chỉ hình thành sau khi có người khiếu nại.",
+						"200 INK cố định, cọc 2 INK bị tịch thu riêng và không vào quỹ.",
+						"1.000 INK nền; phiên chạy 30 ngày."
+					],
+					"answer": 0,
+					"explain": "Quỹ khởi điểm là 200 INK cọc ứng viên; cọc 2 INK mỗi lượt cộng dần vào quỹ của phiên 10 ngày."
+				}
+			]
+		},
+		{
+			"id": "Q-CMP-07",
+			"part": AssessmentTypes.PART_COMPARE,
+			"kind": AssessmentTypes.KIND_MCQ,
+			"topic": "Cọc 2 INK và phiếu sơ sài",
+			"prompt": "Chọn cách xử lý đúng quy tắc cọc và chất lượng phiếu đánh giá.",
+			"variants": [
+				{
+					"id": "v1",
+					"context": "Một thẩm định viên nộp phiếu chỉ ghi “ổn” hai ký tự, không chấm bốn tiêu chí và không có nhận xét.",
+					"instruction": "Xử lý đúng theo quy tắc phiên?",
+					"options": [
+						"Phiếu sơ sài: không được tính, mất 2 INK cọc của lượt chấm và phải chấm lại nếu còn hạn.",
+						"Vẫn tính phiếu vì đã bấm nộp.",
+						"Trừ 100 INK vì vi phạm lần đầu.",
+						"Hoàn 2 INK và bỏ qua lượt chấm."
+					],
+					"answer": 0,
+					"explain": "Phiếu sơ sài/không hợp tác không được tính và mất 2 INK cọc; mức phạt 100 INK là của khiếu nại, không áp cho lỗi phiếu."
+				},
+				{
+					"id": "v2",
+					"context": "Một thẩm định viên chấm đủ bốn tiêu chí, nhận xét 35 ký tự, nhưng bỏ trống phần so sánh bản dịch bắt buộc.",
+					"instruction": "Phiếu này thế nào?",
+					"options": [
+						"Chưa hợp lệ: thiếu phần bắt buộc, phải bổ sung; nộp sơ sài thì mất 2 INK cọc.",
+						"Hợp lệ vì đã có nhận xét dài.",
+						"Hợp lệ vì đủ bốn tiêu chí, không cần so sánh.",
+						"Bị phạt 100 INK và khóa vĩnh viễn."
+					],
+					"answer": 0,
+					"explain": "Thiếu phần so sánh là thiếu nội dung bắt buộc; chỉ khi bổ sung đủ mới được tính, nếu không thì xử lý như phiếu sơ sài."
+				},
+				{
+					"id": "v3",
+					"context": "Một lượt chấm đúng hạn và đủ tiêu chí, nhưng thẩm định viên tự nhắn riêng cho người dịch để hỏi thêm.",
+					"instruction": "Điều nào đúng?",
+					"options": [
+						"Vi phạm ẩn danh: hủy lượt chấm và xử lý theo quy tắc; không được liên hệ người dịch.",
+						"Bình thường vì chỉ hỏi thêm thông tin.",
+						"Được khen vì chủ động làm rõ.",
+						"Chỉ cần xin lỗi người dịch là đủ."
+					],
+					"answer": 0,
+					"explain": "Phiên đánh giá ẩn danh hoàn toàn; liên hệ riêng người dịch phá vỡ ẩn danh nên lượt chấm phải bị hủy và xử lý."
+				}
+			]
+		},
+		{
+			"id": "Q-CMP-08",
+			"part": AssessmentTypes.PART_COMPARE,
+			"kind": AssessmentTypes.KIND_MCQ,
+			"topic": "Ẩn danh người dịch",
+			"prompt": "Giữ đúng nguyên tắc ẩn danh khi chấm bản dịch.",
+			"variants": [
+				{
+					"id": "v1",
+					"context": "Trong phiếu chấm, hệ thống chỉ hiện mã bản dịch và đoạn trích. Một thẩm định viên đòi biết tên dịch giả để “chấm công bằng hơn”.",
+					"instruction": "Trả lời đúng?",
+					"options": [
+						"Không cung cấp danh tính: phiên đánh giá ẩn danh hoàn toàn, chỉ chấm trên bản dịch và tiêu chí.",
+						"Cung cấp tên nếu thẩm định viên hứa giữ kín.",
+						"Cho xem hồ sơ dịch giả nhưng ẩn ảnh.",
+						"Công khai tên để minh bạch cộng đồng."
+					],
+					"answer": 0,
+					"explain": "Ẩn danh là điều kiện của phiên; biết danh tính sẽ tạo thiên lệch, nên không có ngoại lệ “hứa giữ kín”."
+				},
+				{
+					"id": "v2",
+					"context": "Hai bản dịch giống nhau, một bản của người quen thẩm định viên. Người đó đề nghị “ưu tiên bản quen”.",
+					"instruction": "Cách xử lý đúng?",
+					"options": [
+						"Từ chối; chấm mù theo tiêu chí, khai báo xung đột và xin đổi ca nếu không giữ được khách quan.",
+						"Ưu tiên bản quen nhưng trừ điểm nhẹ.",
+						"Nhờ đồng nghiệp chấm hộ mà không khai báo.",
+						"Bỏ phiếu trắng cho cả hai."
+					],
+					"answer": 0,
+					"explain": "Người quen tạo xung đột lợi ích: phải chấm mù, khai báo và đổi ca nếu cần; ưu tiên hoặc nhờ người khác lén chấm đều sai."
+				},
+				{
+					"id": "v3",
+					"context": "Sau phiên, một thẩm định viên đăng lên diễn đàn: “Bản dịch X yếu, chắc của tay mới vào nghề Y.”",
+					"instruction": "Điều nào đúng?",
+					"options": [
+						"Vi phạm ẩn danh và suy đoán danh tính; phiếu và phát ngôn phải được xem xét.",
+						"Bình thường vì không nêu tên đầy đủ.",
+						"Được phép nếu nhận xét có căn cứ.",
+						"Chỉ cần xóa bài là đủ, không ảnh hưởng phiếu."
+					],
+					"answer": 0,
+					"explain": "Suy đoán danh tính người dịch là vi phạm ẩn danh; xóa bài không xóa trách nhiệm với phiếu đã nộp."
+				}
+			]
+		},
+		{
+			"id": "Q-CMP-09",
+			"part": AssessmentTypes.PART_COMPARE,
+			"kind": AssessmentTypes.KIND_MCQ,
+			"topic": "Chống xung đột vai trò",
+			"prompt": "Chọn điều kiện đúng để nhận ca đánh giá bản dịch.",
+			"variants": [
+				{
+					"id": "v1",
+					"context": "Một độc giả vừa nhận huy hiệu Tác giả, vẫn muốn nhận ca đánh giá bản dịch của truyện cùng thể loại.",
+					"instruction": "Điều kiện đúng?",
+					"options": [
+						"Chỉ người không có huy hiệu Tác giả và không có huy hiệu Dịch giả mới được nhận ca: !hasAuthorBadge && !hasTranslatorBadge.",
+						"Được nhận nếu chưa từng viết truyện cùng thể loại.",
+						"Được nhận nếu không đánh giá truyện của chính mình.",
+						"Được nhận nếu là Bậc 2 trở lên."
+					],
+					"answer": 0,
+					"explain": "Rào chắn là đồng thời không có huy hiệu Tác giả và không có huy hiệu Dịch giả; cấp bậc hay thể loại không thay thế điều kiện này."
+				},
+				{
+					"id": "v2",
+					"context": "Một thẩm định viên đang chấm thì ký hợp đồng dịch cho một truyện khác trong cùng phiên.",
+					"instruction": "Xử lý đúng?",
+					"options": [
+						"Dừng nhận ca mới, hoàn tất ca đang mở, khai báo huy hiệu Dịch giả và không chấm truyện liên quan.",
+						"Tiếp tục nhận ca vì truyện khác nhau.",
+						"Chỉ cần không chấm truyện mình dịch.",
+						"Chuyển sang chấm nặc danh để giữ vai."
+					],
+					"answer": 0,
+					"explain": "Có huy hiệu Dịch giả là mất tư cách nhận ca mới; chỉ được hoàn tất ca đang mở và phải khai báo."
+				},
+				{
+					"id": "v3",
+					"context": "Người từng tố cáo một bản dịch cũng được mời làm thẩm định viên cho chính vụ đó.",
+					"instruction": "Điều nào đúng?",
+					"options": [
+						"Bị loại khỏi vụ: người tố cáo không được chấm vụ mình tố cáo.",
+						"Được chấm vì đã có bằng chứng.",
+						"Được chấm nhưng chỉ tính nửa trọng số.",
+						"Được chấm nếu là Cấp 3."
+					],
+					"answer": 0,
+					"explain": "Người tố cáo không được bỏ phiếu/chấm chính vụ đó, không có ngoại lệ theo cấp bậc hay bằng chứng."
 				}
 			]
 		}
@@ -1115,61 +1303,5 @@ static func _advanced_items() -> Array:
 	]
 
 
-# ---------------------------------------------------------------- dữ liệu mẫu
-
 static func seed_stats() -> Dictionary:
-	return {
-		"Q-STYLE-01": {"exposure": 8, "correct": 6}, "Q-STYLE-02": {"exposure": 9, "correct": 8},
-		"Q-STYLE-03": {"exposure": 7, "correct": 6}, "Q-STYLE-04": {"exposure": 5, "correct": 4},
-		"Q-STYLE-05": {"exposure": 6, "correct": 1}, "Q-STYLE-06": {"exposure": 4, "correct": 3},
-		"Q-CMP-01": {"exposure": 12, "correct": 10}, "Q-CMP-02": {"exposure": 8, "correct": 6},
-		"Q-CMP-03": {"exposure": 7, "correct": 6}, "Q-CMP-04": {"exposure": 6, "correct": 5},
-		"Q-CMP-05": {"exposure": 5, "correct": 4}, "Q-VIO-01": {"exposure": 11, "correct": 9},
-		"Q-VIO-02": {"exposure": 11, "correct": 10}, "Q-ESSAY-01": {"exposure": 6, "correct": 4},
-		"Q-ESSAY-02": {"exposure": 4, "correct": 3}, "Q-ADV-STYLE-01": {"exposure": 3, "correct": 2},
-		"Q-ADV-STYLE-02": {"exposure": 2, "correct": 2}, "Q-ADV-CMP-01": {"exposure": 2, "correct": 1}
-	}
-
-
-static func seed_profiles(now: int) -> Array:
-	return [
-		_profile("reader_demo", "Ngọc Hân", AssessmentTypes.TIER_1, 22, 19, 22, 0, 0, 0, true, false, now,
-			[_history(now - 16 * 86400, "ĐẠT bài đánh giá năng lực", 86.4), _history(now - 62 * 86400, "ĐẠT bài đánh giá năng lực", 81.2)]),
-		_profile("reader_tier2", "Bảo Trân", AssessmentTypes.TIER_2, 46, 42, 24, 0, 0, 0, true, false, now,
-			[_history(now - 9 * 86400, "ĐẠT bài đánh giá năng lực", 91.5), _history(now - 41 * 86400, "ĐẠT bài đánh giá năng lực", 88.7)]),
-		_profile("reader_tier3", "Quốc Huy", AssessmentTypes.TIER_3, 62, 59, 30, 0, 0, 0, true, true, now,
-			[_history(now - 6 * 86400, "ĐẠT bài nâng cao sắc thái", 95.0), _history(now - 28 * 86400, "ĐẠT bài đánh giá năng lực", 93.4)]),
-		_profile("author_havu", "Hạ Vũ", AssessmentTypes.TIER_1, 8, 7, 8, 0, 0, 0, true, false, now,
-			[_history(now - 33 * 86400, "ĐẠT bài đánh giá năng lực", 82.0)]),
-		_profile("translator_minhanh", "Minh Anh", AssessmentTypes.TIER_1, 10, 9, 10, 0, 0, 0, true, false, now,
-			[_history(now - 21 * 86400, "ĐẠT bài đánh giá năng lực", 84.6)])
-	]
-
-
-static func _profile(user_id: String, display_name: String, tier: int, total: int, correct: int, in_tier: int,
-		missed: int, consecutive: int, fail_count: int, exam_passed: bool, advanced: bool, now: int, history: Array) -> Dictionary:
-	return {
-		"user_id": user_id,
-		"name": display_name,
-		"tier": tier,
-		"cases_total": total,
-		"cases_correct": correct,
-		"cases_in_tier": in_tier,
-		"cases_assigned": total + missed,
-		"cases_missed": missed,
-		"consecutive_timeouts": consecutive,
-		"timeout_lock_until": 0,
-		"exam_fail_count": fail_count,
-		"cooldown_until": 0,
-		"exam_passed": exam_passed,
-		"advanced_passed": advanced,
-		"seen": [],
-		"history": history,
-		"last": {},
-		"pending_review": {},
-		"created_at": now
-	}
-
-
-static func _history(at: int, label: String, score: float) -> Dictionary:
-	return {"at": at, "label": label, "score": score}
+	return {}

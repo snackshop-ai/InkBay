@@ -3,77 +3,15 @@ extends RefCounted
 
 const DATA = preload("res://scripts/author_stories_data.gd")
 
-static func ensure_demo(store: NetStore, author: String) -> void:
-	var marker := "author_stories_demo_seeded_%s" % author
-	# Chỉ tài khoản mẫu mới có bản nháp minh hoạ. Độc giả/tác giả thật chỉ thấy
-	# đúng tác phẩm do chính tài khoản đó đăng.
-	if not store.is_seeded_author(author):
-		_cleanup_legacy_draft(store, author)
-		store.translator[marker] = true
-		store._save()
-		return
-	if bool(store.translator.get(marker, false)):
-		return
-	var authored := store.stories_by_author(author)
-	for story in authored:
-		var defaults := {}
-		if not story.has("source_language"):
-			defaults["source_language"] = "vi"
-		if not story.has("author_pen_name"):
-			defaults["author_pen_name"] = author
-		if not story.has("cover_preset_id"):
-			defaults["cover_preset_id"] = "harbor"
-		if not story.has("default_chapter_price_leaf"):
-			defaults["default_chapter_price_leaf"] = 10 if int(story.get("price", 0)) > 0 else 0
-		if not story.has("open_for_translation"):
-			defaults["open_for_translation"] = str(story.get("id", "")) == str(authored[0].get("id", ""))
-		if not story.has("author_pct"):
-			defaults["author_pct"] = 60
-		if not story.has("translator_pct"):
-			defaults["translator_pct"] = 30
-		if not story.has("platform_pct"):
-			defaults["platform_pct"] = 10
-		if not defaults.is_empty():
-			store.update_story(str(story.get("id", "")), defaults)
-	var draft_exists := false
-	for story in authored:
-		if str(story.get("status", "")) == "Bản nháp":
-			draft_exists = true
-			break
-	if not draft_exists:
-		var draft := store.create_author_story(author, {
-			"title": "Thư gửi ngày chưa tới",
-			"synopsis": "Trong căn phòng nhỏ nhìn ra con hẻm đầy nắng, một lá thư chưa gửi khiến An quay lại với những điều mình từng bỏ quên.",
-			"primary_genre": "Đời thường",
-			"secondary_genres": ["Ngôn tình"],
-			"tags": ["Chữa lành", "Trọng sinh"],
-			"source_language": "vi",
-			"author_pen_name": author,
-			"cover_preset_id": "paper",
-			"free_chapters_count": 3,
-			"default_chapter_price_leaf": 8,
-			"open_for_translation": false,
-			"author_pct": 60,
-			"translator_pct": 30,
-			"platform_pct": 10,
-			"rights_confirmed": false
-		}, false)
-		if not draft.is_empty():
-			authored.append(draft)
-	store.translator[marker] = true
-	store._save()
-
-
 ## Dọn bản nháp mẫu "Thư gửi ngày chưa tới" do bản cũ tự tạo cho mọi tài khoản.
-static func _cleanup_legacy_draft(store: NetStore, author: String) -> void:
+static func cleanup_legacy_draft(store: NetStore) -> void:
 	var fake_synopsis := "Trong căn phòng nhỏ nhìn ra con hẻm đầy nắng, một lá thư chưa gửi"
 	var keep: Array = []
 	var removed: Array = []
 	for story in store.stories:
 		var story_id := str(story.get("id", ""))
 		var is_legacy: bool = (
-			str(story.get("author", "")) == author
-			and str(story.get("title", "")) == "Thư gửi ngày chưa tới"
+			str(story.get("title", "")) == "Thư gửi ngày chưa tới"
 			and str(story.get("status", "")) == "Bản nháp"
 			and str(story.get("synopsis", "")).begins_with(fake_synopsis)
 			and store.chapters_of(story_id).is_empty()
@@ -90,6 +28,7 @@ static func _cleanup_legacy_draft(store: NetStore, author: String) -> void:
 		if not (str(story.get("id", "")) in removed):
 			custom.append(story)
 	store.custom_stories = custom
+	store._save()
 
 static func validate(payload: Dictionary, publish_now: bool, deposit_leaf: float, require_deposit: bool = true) -> String:
 	var title := str(payload.get("title", "")).strip_edges()
@@ -120,7 +59,7 @@ static func validate(payload: Dictionary, publish_now: bool, deposit_leaf: float
 		if not source_error.is_empty():
 			return source_error
 	if publish_now and require_deposit and deposit_leaf < DATA.REQUIRED_DEPOSIT_INK:
-		return "Cần đủ %s INK ký quỹ 90 ngày trước khi xuất bản." % UiKit.token(DATA.REQUIRED_DEPOSIT_INK)
+		return "Cần đủ %s INK ký quỹ 365 ngày trước khi xuất bản." % UiKit.token(DATA.REQUIRED_DEPOSIT_INK)
 	return ""
 
 static func save_story(store: NetStore, author: String, payload: Dictionary, publish_now: bool) -> Dictionary:
@@ -128,9 +67,12 @@ static func save_story(store: NetStore, author: String, payload: Dictionary, pub
 	var story_id := str(payload.get("story_id", ""))
 	var current_story := store.story_by_id(story_id) if not story_id.is_empty() else {}
 	var requires_publish_validation := publish_now and (current_story.is_empty() or str(current_story.get("status", "")) == "Bản nháp")
-	var escrow_funded := bool(payload.get("escrow_funded", false))
+	var already_published := not current_story.is_empty() and str(current_story.get("status", "")) != "Bản nháp"
+	# Truyện đã xuất bản không bao giờ bị thu ký quỹ lần hai, kể cả khi bản lưu cũ
+	# chưa có bản ghi ký quỹ hoặc bản ghi đã hoàn cọc.
+	var escrow_funded := bool(payload.get("escrow_funded", false)) or already_published
 	if publish_now and not escrow_funded and float(payload.get("deposit_leaf", 0.0)) < DATA.REQUIRED_DEPOSIT_INK:
-		return {"ok": false, "message": "Cần đủ %s INK ký quỹ 90 ngày trước khi xuất bản." % UiKit.token(DATA.REQUIRED_DEPOSIT_INK)}
+		return {"ok": false, "message": "Cần đủ %s INK ký quỹ 365 ngày trước khi xuất bản." % UiKit.token(DATA.REQUIRED_DEPOSIT_INK)}
 	if not current_story.is_empty() and not requires_publish_validation:
 		validation_payload["rights_confirmed"] = true
 	var error := validate(validation_payload, requires_publish_validation, float(payload.get("deposit_leaf", 0.0)), not escrow_funded)

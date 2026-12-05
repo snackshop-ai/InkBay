@@ -81,23 +81,29 @@ static func published_translation_count(store: Variant, story_id: String) -> int
 	return published_translation_languages(store, story_id).size()
 
 
-## Hợp các ngôn ngữ bản dịch đã xuất bản trong toàn bộ danh mục, theo thứ tự ổn định.
+## Toàn bộ ngôn ngữ bản dịch được hỗ trợ, theo thứ tự ổn định.
+## `count` cho biết số truyện hiện có bản dịch đã xuất bản ở ngôn ngữ đó;
+## người dùng vẫn chọn được ngôn ngữ chưa có bản dịch để thấy trạng thái rỗng rõ ràng.
 static func catalog_translation_languages(store: Variant) -> Array:
-	var present := {}
-	if store == null:
-		return []
-	for story in store.stories:
-		if typeof(story) != TYPE_DICTIONARY:
-			continue
-		var row: Dictionary = story
-		if str(row.get("status", "")) == "Bản nháp":
-			continue
-		for language in published_translation_languages(store, str(row.get("id", ""))):
-			present[str((language as Dictionary).get("code", ""))] = true
+	var counts := {}
+	if store != null and store.get("stories") != null:
+		for story in store.stories:
+			if typeof(story) != TYPE_DICTIONARY:
+				continue
+			var row: Dictionary = story
+			if str(row.get("status", "")) == "Bản nháp":
+				continue
+			for language in published_translation_languages(store, str(row.get("id", ""))):
+				var code := str((language as Dictionary).get("code", ""))
+				counts[code] = int(counts.get(code, 0)) + 1
 	var out: Array = []
 	for code in TYPES.TRANSLATION_LANGUAGE_ORDER:
-		if present.has(code):
-			out.append({"code": code, "label": TYPES.language_label(code)})
+		out.append({
+			"code": code,
+			"label": TYPES.language_label(code),
+			"native_label": TYPES.native_language_label(code),
+			"count": int(counts.get(code, 0))
+		})
 	return out
 
 
@@ -119,6 +125,10 @@ static func build_entry(store: Variant, staking: Variant, read_stats: Variant, s
 	var translation_languages := published_translation_languages(store, story_id)
 	var translations := translation_languages.size()
 	var reads := reads_total(read_stats, story_id, story)
+	var boost_score: float = 0.0
+	if staking != null and staking.has_method("ranking_for"):
+		var ranking: Dictionary = staking.call("ranking_for", story_id)
+		boost_score = float(ranking.get("effective_boost_score", 0.0))
 	var genre := canonical_genre(story)
 	var format_value := format_of(story)
 	var origin_value := origin_of(story)
@@ -140,6 +150,7 @@ static func build_entry(store: Variant, staking: Variant, read_stats: Variant, s
 		"stake_ink": total_stake,
 		"stake_pi": TYPES.pi_from_ink(total_stake),
 		"reads": reads,
+		"boost_score": boost_score,
 		"available_translation_languages": translation_languages,
 		"translation_count": translations,
 		"translation_text": TYPES.translation_label(translations),
@@ -182,15 +193,26 @@ static func _by_stake(a: Dictionary, b: Dictionary) -> bool:
 	return str(a.get("title", "")) < str(b.get("title", ""))
 
 
+# Top Stake ở Khám phá xếp theo boost score (INK × hệ số thời lượng, đã trừ
+# trần 40% điểm tác giả) thay vì INK thô; hòa boost mới tới lượt đọc rồi A–Z.
+static func _by_boost(a: Dictionary, b: Dictionary) -> bool:
+	var left := float(a.get("boost_score", 0.0))
+	var right := float(b.get("boost_score", 0.0))
+	if not is_equal_approx(left, right):
+		return left > right
+	var left_reads := int(a.get("reads", 0))
+	var right_reads := int(b.get("reads", 0))
+	if left_reads != right_reads:
+		return left_reads > right_reads
+	return str(a.get("title", "")) < str(b.get("title", ""))
+
+
 static func _by_reads(a: Dictionary, b: Dictionary) -> bool:
 	var left := int(a.get("reads", 0))
 	var right := int(b.get("reads", 0))
 	if left != right:
 		return left > right
-	var left_stake := float(a.get("stake_ink", 0.0))
-	var right_stake := float(b.get("stake_ink", 0.0))
-	if not is_equal_approx(left_stake, right_stake):
-		return left_stake > right_stake
+	# Hòa lượt đọc: tách bằng tên A–Z thuần, không dùng stake (yêu cầu 2026-12-03).
 	return str(a.get("title", "")) < str(b.get("title", ""))
 
 
@@ -216,7 +238,7 @@ static func _ranked(entries: Array, limit: int, sorter: Callable) -> Array:
 
 static func top_stake_entries(store: Variant, staking: Variant, read_stats: Variant, format_filter: String = TYPES.FORMAT_ALL, genre_filter: String = "", query: String = "", limit: int = 5, translation_filter: String = "") -> Array:
 	var entries := matching_entries(store, staking, read_stats, format_filter, genre_filter, query, translation_filter)
-	return _ranked(entries, limit, func(a: Dictionary, b: Dictionary) -> bool: return _by_stake(a, b))
+	return _ranked(entries, limit, func(a: Dictionary, b: Dictionary) -> bool: return _by_boost(a, b))
 
 
 static func most_read_entries(store: Variant, staking: Variant, read_stats: Variant, format_filter: String = TYPES.FORMAT_ALL, genre_filter: String = "", query: String = "", limit: int = 5, translation_filter: String = "") -> Array:

@@ -134,6 +134,30 @@ const REVIEW_WINDOW_HOURS := 48
 
 const CODE_PREFIX := "LA"
 
+# ---------------------------------------------------------------- chứng chỉ theo từng ngôn ngữ
+
+# Mỗi ngôn ngữ có một bài đánh giá riêng. Chỉ ngôn ngữ ACTIVE mới mở khóa
+# bài thi / chứng chỉ dịch giả của chính ngôn ngữ đó.
+const LANG_NOT_STARTED := "NOT_STARTED"
+const LANG_PENDING_REVIEW := "PENDING_REVIEW"
+const LANG_ACTIVE := "ACTIVE"
+const DEFAULT_EXAM_LANGUAGE := "vi"
+const EXAM_LANGUAGES := ["en", "vi", "zh", "ja", "ko", "es", "fr", "de", "pt", "ru", "id", "th"]
+const LANGUAGE_NAMES := {
+	"en": ["Tiếng Anh", "English"],
+	"vi": ["Tiếng Việt", "Vietnamese"],
+	"ja": ["Tiếng Nhật", "Japanese"],
+	"ko": ["Tiếng Hàn", "Korean"],
+	"zh": ["Tiếng Trung", "Chinese"],
+	"fr": ["Tiếng Pháp", "French"],
+	"es": ["Tiếng Tây Ban Nha", "Spanish"],
+	"de": ["Tiếng Đức", "German"],
+	"pt": ["Tiếng Bồ Đào Nha", "Portuguese"],
+	"ru": ["Tiếng Nga", "Russian"],
+	"id": ["Tiếng Indonesia", "Indonesian"],
+	"th": ["Tiếng Thái", "Thai"]
+}
+
 
 static func tier_label(tier: int) -> String:
 	return str(TIER_LABELS.get(tier, TIER_LABELS[TIER_NONE]))
@@ -153,3 +177,25 @@ static func part_weight(part: String) -> float:
 
 static func part_count(part: String) -> int:
 	return int(PART_COUNTS.get(part, 0))
+
+
+static func language_status_key(raw: String) -> String:
+	var key := str(raw).strip_edges().to_upper()
+	if key == LANG_ACTIVE or key == LANG_PENDING_REVIEW:
+		return key
+	return LANG_NOT_STARTED
+
+
+static func language_name(code: String, ui_code: String = "en") -> String:
+	var key := str(code).strip_edges().to_lower()
+	var pair: Array = LANGUAGE_NAMES.get(key, [key.to_upper(), key.to_upper()])
+	return AppLanguage.label(ui_code, str(pair[0]), str(pair[1]))
+
+
+static func language_status_label(status: String, ui_code: String = "en") -> String:
+	match language_status_key(status):
+		LANG_ACTIVE:
+			return AppLanguage.label(ui_code, "Đã đạt", "Passed")
+		LANG_PENDING_REVIEW:
+			return AppLanguage.label(ui_code, "Đang chờ xét duyệt", "Pending review")
+	return AppLanguage.label(ui_code, "Chưa thi", "Not taken")

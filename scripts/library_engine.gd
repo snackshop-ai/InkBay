@@ -5,7 +5,7 @@ const TYPES := preload("res://scripts/explore_types.gd")
 const RANKING := preload("res://scripts/explore_ranking_engine.gd")
 
 ## Hàm thuần cho Tủ sách InkBay: tab, bộ lọc định dạng/ngôn ngữ/tìm kiếm,
-## thứ tự hiển thị, vị thế stake và phần "Vai trò của tôi".
+## thứ tự hiển thị, vị thế stake và tab "Tác phẩm của tôi".
 ## Chỉ đọc dữ liệu sẵn có; không tạo, không cộng và không in thêm INK.
 
 const TAB_SAVED := "saved"
@@ -25,6 +25,21 @@ const WAITLIST_DAYS := 30
 const STORY_ESCROW_INK := 1000.0
 const STORY_ESCROW_DAYS := 90
 
+## Thẻ truyện trong Tủ sách chỉ có đúng ba thao tác, dùng chung một nguồn nhãn.
+const CARD_ACTION_DETAIL := "Chi tiết"
+const CARD_ACTION_STAKE := "Stake"
+const CARD_ACTION_UNSAVE := "Bỏ lưu"
+const CARD_ACTIONS := [CARD_ACTION_DETAIL, CARD_ACTION_STAKE, CARD_ACTION_UNSAVE]
+
+
+## Nhãn bộ lọc định dạng của Tủ sách: không kèm mã NOVEL/COMIC trên nhãn.
+static func format_filter_options() -> Array:
+	return [
+		["Tất cả", TYPES.FORMAT_ALL],
+		["Truyện chữ", TYPES.FORMAT_NOVEL],
+		["Truyện tranh", TYPES.FORMAT_COMIC]
+	]
+
 
 static func normalize_tab(value: String) -> String:
 	var key := value.strip_edges()
@@ -42,7 +57,7 @@ static func tab_label(tab: String) -> String:
 		TAB_STAKED:
 			return "Đã Stake"
 		TAB_ROLES:
-			return "Vai trò của tôi"
+			return "Tác phẩm của tôi"
 		_:
 			return "Đã lưu"
 
@@ -193,7 +208,7 @@ static func progress_summary(progress: Dictionary, total_chapters: int) -> Dicti
 		"chapter": chapter,
 		"ratio": ratio,
 		"percent": int(round(ratio * 100.0)),
-		"label": "Đang đọc Ch.%d / %d · %d%%" % [chapter, maxi(0, total_chapters), int(round(ratio * 100.0))],
+		"label": AppLanguage.tf("Đang đọc Ch.%d / %d · %d%%", [chapter, maxi(0, total_chapters), int(round(ratio * 100.0))]),
 		"total": maxi(0, total_chapters)
 	}
 
@@ -238,7 +253,7 @@ static func _escrow_for(escrows: Array, story_id: String) -> Dictionary:
 
 ## Tóm tắt "Vai trò của tôi" theo đúng tài khoản đang đăng nhập.
 ## Tác giả: truyện đã đăng + nguồn gốc + ngôn ngữ gốc + ký quỹ 1.000 INK / 90 ngày.
-## Dịch giả: dự án/hợp đồng đang tham gia + ngôn ngữ đích + cọc 200 INK / hàng chờ 30 ngày.
+## Dịch giả: dự án/hợp đồng đang tham gia + ngôn ngữ đích + cọc 100 INK / hàng chờ 30 ngày.
 static func role_summary(store: Variant, author_name: String, escrows: Array = []) -> Dictionary:
 	var out := {
 		"has_author": false,

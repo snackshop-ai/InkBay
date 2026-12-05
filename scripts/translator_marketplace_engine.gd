@@ -6,6 +6,7 @@ extends RefCounted
 # trạng thái hàng chờ 30 ngày. Không đọc, không ghi bản lưu.
 
 const TYPES = preload("res://scripts/recruitment_flow_types.gd")
+const CERT = preload("res://scripts/certified_languages.gd")
 
 const STAKE_INK := 200.0
 const WAITLIST_DAYS := 30
@@ -14,7 +15,8 @@ const REVIEW_DAYS := 3
 
 const LANGUAGE_NAMES := {
 	"vi": "Việt", "en": "Anh", "zh": "Trung", "ja": "Nhật",
-	"ko": "Hàn", "fr": "Pháp", "es": "Tây Ban Nha", "th": "Thái"
+	"ko": "Hàn", "fr": "Pháp", "es": "Tây Ban Nha", "th": "Thái",
+	"de": "Đức", "pt": "Bồ Đào Nha", "ru": "Nga", "id": "Indonesia"
 }
 
 const STATUS_REVIEWING := "Đang đánh giá"
@@ -27,7 +29,7 @@ const SELF_TRANSLATION_MESSAGE := "Không thể đăng ký làm dịch giả cho
 
 
 static func normalize_code(code: String) -> String:
-	return code.strip_edges().to_lower()
+	return CERT.normalize_language(code)
 
 
 ## Khóa song ngữ không phân biệt chiều: VI–EN và EN–VI cùng một khóa.
@@ -40,10 +42,51 @@ static func pair_key(first: String, second: String) -> String:
 
 
 static func pair_key_from_label(pair: String) -> String:
-	var parts := pair.strip_edges().to_lower().split("-", false)
+	var parts := pair.strip_edges().to_lower().replace("\u2013", "-").split("-", false)
+	if parts.size() < 2:
+		parts = pair.strip_edges().to_lower().split("|", false)
 	if parts.size() < 2:
 		return ""
 	return pair_key(str(parts[0]), str(parts[1]))
+
+
+static func oriented_pair_key(first: String, second: String) -> String:
+	var a := normalize_code(first)
+	var b := normalize_code(second)
+	if a.is_empty() or b.is_empty() or a == b:
+		return ""
+	return "%s|%s" % [a, b]
+
+
+## Khóa chiều dịch "nguồn|đích". Nhận "en->vi", "en → vi", "en|vi" và dạng cũ
+# "xx-vi" (chứng chỉ cũ cấp cho ngôn ngữ xx, tức chiều vi->xx). Chỉ một chiều.
+static func oriented_pair_key_from_label(pair: String) -> String:
+	var text := pair.strip_edges().to_lower().replace("\u2192", "->").replace("\u2013", "-").replace("\u2014", "-")
+	if text.contains("->"):
+		var arrow := text.split("->", false)
+		if arrow.size() >= 2:
+			return oriented_pair_key(str(arrow[0]).strip_edges(), str(arrow[1]).strip_edges())
+	var parts := text.replace("|", "-").split("-", false)
+	if parts.size() < 2:
+		var single := normalize_code(text)
+		if single.is_empty():
+			return ""
+		return oriented_pair_key("en", single)
+	var first := normalize_code(str(parts[0]).strip_edges())
+	var second := normalize_code(str(parts[1]).strip_edges())
+	if first.is_empty() or second.is_empty() or first == second:
+		return ""
+	if second == "vi" and first != "vi":
+		return oriented_pair_key("vi", first)
+	return oriented_pair_key(first, second)
+
+
+static func cert_direction_label(pair: String) -> String:
+	var key := oriented_pair_key_from_label(pair)
+	var parts := key.split("|", false)
+	if parts.size() < 2:
+		return str(pair).strip_edges().to_upper()
+	return "%s→%s" % [str(parts[0]).to_upper(), str(parts[1]).to_upper()]
 
 
 static func job_source(job: Dictionary) -> String:
@@ -64,6 +107,26 @@ static func job_pair_key(job: Dictionary) -> String:
 	return pair_key(job_source(job), job_target(job))
 
 
+static func job_oriented_key(job: Dictionary) -> String:
+	return oriented_pair_key(job_source(job), job_target(job))
+
+
+static func oriented_keys(active_pairs: Array) -> Dictionary:
+	var keys: Dictionary = {}
+	for pair in active_pairs:
+		var key := oriented_pair_key_from_label(str(pair))
+		if not key.is_empty():
+			keys[key] = true
+	return keys
+
+
+## Chứng chỉ Dịch giả gắn với ĐÚNG chiều nguồn→đích: "en->vi" chỉ nhận việc
+# dịch từ tiếng Anh sang tiếng Việt, không nhận chiều ngược và không nhận
+# ngôn ngữ đích khác. Không so appLanguage.
+static func job_matches_oriented(job: Dictionary, active_pairs: Array) -> bool:
+	return job_matches_cert(job, active_pairs)
+
+
 static func language_short(code: String) -> String:
 	var key := normalize_code(code)
 	return str(LANGUAGE_NAMES.get(key, key.to_upper()))
@@ -77,29 +140,43 @@ static func job_pair_display(job: Dictionary) -> String:
 	return pair_display(job_source(job), job_target(job))
 
 
-## Bộ khóa chứng chỉ ACTIVE, dựng từ danh sách "en-vi", "ja-vi"…
-static func cert_keys(active_pairs: Array) -> Dictionary:
-	var keys: Dictionary = {}
-	for pair in active_pairs:
-		var key := pair_key_from_label(str(pair))
-		if not key.is_empty():
-			keys[key] = true
-	return keys
+## Tập ngôn ngữ ĐÍCH có ít nhất một chiều ACTIVE (dùng cho bộ lọc giao diện).
+static func cert_languages(active_pairs: Array) -> Dictionary:
+	var languages: Dictionary = {}
+	for key in oriented_keys(active_pairs).keys():
+		var parts := str(key).split("|", false)
+		if parts.size() >= 2:
+			languages[str(parts[1])] = true
+	return languages
 
 
 static func job_matches_keys(job: Dictionary, keys: Dictionary) -> bool:
-	var key := job_pair_key(job)
+	var key := job_oriented_key(job)
 	return not key.is_empty() and keys.has(key)
 
 
+## Tin có ngôn ngữ gốc trùng ngôn ngữ đích không phải việc dịch hợp lệ.
+static func job_same_language(job: Dictionary) -> bool:
+	var source := job_source(job)
+	var target := job_target(job)
+	return not source.is_empty() and source == target
+
+
+## Chứng chỉ phải khớp ĐÚNG chiều nguồn→đích; tin gốc trùng đích luôn bị khóa.
 static func job_matches_cert(job: Dictionary, active_pairs: Array) -> bool:
-	return job_matches_keys(job, cert_keys(active_pairs))
+	if job_same_language(job):
+		return false
+	return job_matches_keys(job, oriented_keys(active_pairs))
+
+
+static func job_direction_display(job: Dictionary) -> String:
+	return "%s → %s" % [language_short(job_source(job)), language_short(job_target(job))]
 
 
 static func locked_reason(job: Dictionary, active_pairs: Array) -> String:
 	if job_matches_cert(job, active_pairs):
 		return ""
-	return "Cần chứng chỉ %s ACTIVE" % job_pair_display(job)
+	return "Cần chứng chỉ Dịch giả ACTIVE cho đúng chiều %s" % job_direction_display(job)
 
 
 static func normalize_name(value: String) -> String:
@@ -156,9 +233,10 @@ static func validate_deposit(job: Dictionary, active_pairs: Array, available_ink
 	if not job_matches_cert(job, active_pairs):
 		return {
 			"ok": false, "code": "cert_mismatch",
-			"message": "Đơn %s không khớp chứng chỉ ACTIVE của bạn (%s)." % [
+			"message": "Đơn %s không khớp chứng chỉ ACTIVE cho đúng chiều %s của bạn (%s)." % [
 				job_pair_display(job),
-				", ".join(PackedStringArray(active_pairs.map(func(p): return pair_key_from_label(str(p))))) if not active_pairs.is_empty() else "chưa có chứng chỉ"
+				job_direction_display(job),
+				", ".join(PackedStringArray(active_pairs.map(func(p): return cert_direction_label(str(p))))) if not active_pairs.is_empty() else "chưa có chứng chỉ"
 			]
 		}
 	if already_applied:
@@ -205,6 +283,7 @@ static func accept_consequences(candidate: Dictionary, other_count: int) -> Dict
 			"Hồ sơ được chọn chốt trừ đúng một lần %s INK cọc đã nằm trong ESCROW từ lúc nộp bài: khoản này chi trả công hội đồng đánh giá bản ngữ, không hoàn lại và không trừ thêm ví tác giả." % UiKit.token(STAKE_INK),
 			"%d hồ sơ còn lại của đúng tác phẩm và ngôn ngữ này chuyển sang hàng chờ %d ngày." % [other_count, WAITLIST_DAYS],
 			"Hết %d ngày, hồ sơ trong hàng chờ tự rời danh sách và được hoàn đủ %s INK về số dư khả dụng." % [WAITLIST_DAYS, UiKit.token(STAKE_INK)],
+			"Sau khi được chọn, dịch giả giữ ký quỹ 1.000 INK cho chính tác phẩm trong 365 ngày; sạch vi phạm hoàn đủ, vi phạm tịch thu và chia 20% / 80% theo cơ chế ký quỹ.",
 			"Người được nhận gắn huy hiệu Dịch giả, khóa kiểm duyệt/thẩm định ngôn ngữ và tự stake vào chính tác phẩm; doanh thu mở khóa bản dịch khóa 90 ngày, tip dùng ngay."
 		]
 	}

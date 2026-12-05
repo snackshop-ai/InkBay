@@ -3,169 +3,51 @@ extends RefCounted
 
 var app: Control
 var state: ReportCenterState
-var wallet: WalletState
 
 
 func _init(p_app: Control) -> void:
 	app = p_app
 	state = p_app.report_center
-	wallet = p_app.wallet_state
-
-
-# ---------------------------------------------------------------- header
-
-func header_card(on_toggle: Callable, on_ledger: Callable) -> Control:
-	var profile := state.profile()
-	var card := UiKit.panel(UiKit.PINE, 20, Color("#3b4c43"), 1, Vector4(14, 13, 14, 13))
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 9)
-	card.add_child(box)
-
-	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 9)
-	top.add_child(MobileUi.avatar(str(profile.get("name", "Đ")), UiKit.ACCENT, 40, 16))
-	var identity := VBoxContainer.new()
-	identity.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	identity.add_theme_constant_override("separation", 2)
-	identity.add_child(UiKit.tracked("VAI HIỆN TẠI · TRUNG TÂM TỐ CÁO", 6, Color(0.96, 0.92, 0.85, 0.55), 1))
-	identity.add_child(UiKit.label(str(profile.get("name", "Độc giả")), 16, UiKit.CREAM, true))
-	var tier_row := HFlowContainer.new()
-	tier_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tier_row.add_theme_constant_override("h_separation", 4)
-	tier_row.add_theme_constant_override("v_separation", 3)
-	var ineligible := state.moderation_status() == ModeratorRankTypes.STATUS_INELIGIBLE_ROLE
-	if ineligible:
-		tier_row.add_child(UiKit.badge("Hồ sơ chưa kích hoạt", UiKit.PINE, UiKit.GOLD_BRIGHT))
-		tier_row.add_child(UiKit.badge("Chỉ độc giả thuần túy", UiKit.CREAM, Color(1, 1, 1, 0.12)))
-	else:
-		tier_row.add_child(UiKit.badge(ReportCenterTypes.tier_label(state.current_tier()), UiKit.PINE, UiKit.GOLD_BRIGHT))
-		tier_row.add_child(UiKit.badge(ReportCenterTypes.weight_x(state.current_tier()), UiKit.PINE, UiKit.GOLD_BRIGHT))
-		if state.moderation_status() == ModeratorRankTypes.STATUS_LOCKED_CONFLICT:
-			tier_row.add_child(UiKit.badge("Đã khóa · xung đột lợi ích", Color("#ffe0d6"), Color(0.72, 0.26, 0.2, 0.55)))
-		tier_row.add_child(UiKit.badge("%d%% chính xác" % state.accuracy_percent(), UiKit.CREAM, Color(1, 1, 1, 0.12)))
-		tier_row.add_child(UiKit.badge("%d ca" % state.completed_votes(), UiKit.CREAM, Color(1, 1, 1, 0.12)))
-	identity.add_child(tier_row)
-	top.add_child(identity)
-	box.add_child(top)
-
-	box.add_child(UiKit.vline(1, Color(1, 1, 1, 0.14)))
-
-	var money_row := HBoxContainer.new()
-	money_row.add_theme_constant_override("separation", 6)
-	money_row.add_child(_dark_stat("INK KHẢ DỤNG", UiKit.token(state.wallet_available()), "dùng cho cọc tố cáo · khiếu nại", UiKit.CREAM))
-	money_row.add_child(_dark_stat("ĐANG KHÓA", UiKit.token(state.wallet_locked()), "cọc tố cáo · khiếu nại · kiểm duyệt", UiKit.GOLD_BRIGHT))
-	box.add_child(money_row)
-
-	var access := HBoxContainer.new()
-	access.add_theme_constant_override("separation", 6)
-	if ineligible:
-		access.add_child(_dark_stat("CẤP BẬC", "Chưa mở", "cần tài khoản độc giả thuần túy", UiKit.CREAM))
-	else:
-		access.add_child(_dark_stat("CẤP BẬC", ReportCenterTypes.tier_short(state.current_tier()), "trọng số %s" % ReportCenterTypes.weight_x(state.current_tier()), UiKit.CREAM))
-	access.add_child(_dark_stat("TRẠNG THÁI DUYỆT", "ĐANG MỞ" if state.accepting() else "TẠM DỪNG", "nhận ca Cấp 1 / xét lại" , UiKit.GOLD_BRIGHT if state.accepting() else Color("#ffd3c6")))
-	box.add_child(access)
-
-	var lock_reason := state.moderation_notice()
-	if not lock_reason.is_empty():
-		var locked := UiKit.panel(Color(0.72, 0.26, 0.2, 0.22), 10, Color(0.9, 0.55, 0.42, 0.4), 1, Vector4(9, 7, 9, 7))
-		var locked_box := VBoxContainer.new()
-		locked_box.add_theme_constant_override("separation", 2)
-		locked.add_child(locked_box)
-		locked_box.add_child(UiKit.tracked("KHÓA KIỂM DUYỆT · XUNG ĐỘT LỢI ÍCH", 6, Color("#ffd3c6"), 1))
-		locked_box.add_child(UiKit.wrap("Không nhận ca mới · ca đang mở vẫn được hoàn tất.", 8, Color("#ffe8e0")))
-		box.add_child(locked)
-	else:
-		var eligible := UiKit.panel(Color(0.35, 0.55, 0.44, 0.2), 10, Color(0.6, 0.78, 0.66, 0.32), 1, Vector4(9, 7, 9, 7))
-		var eligible_box := VBoxContainer.new()
-		eligible_box.add_theme_constant_override("separation", 2)
-		eligible.add_child(eligible_box)
-		eligible_box.add_child(UiKit.tracked("ĐỦ ĐIỀU KIỆN · ĐỘC GIẢ THUẦN TÚY", 6, UiKit.GOLD_BRIGHT, 1))
-		eligible_box.add_child(UiKit.wrap("Chỉ độc giả không có huy hiệu Tác giả/Dịch giả mới được duyệt và xét lên cấp. Mã phiếu luôn ẩn danh.", 8, Color("#edf6ee")))
-		box.add_child(eligible)
-
-	var shift_row := HBoxContainer.new()
-	shift_row.add_theme_constant_override("separation", 8)
-	var shift_text := VBoxContainer.new()
-	shift_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	shift_text.add_theme_constant_override("separation", 1)
-	shift_text.add_child(UiKit.label("Nhận ca ngẫu nhiên", 9, UiKit.CREAM))
-	shift_text.add_child(UiKit.label("Tắt sẽ không nhận ca mới; phiếu đã gửi vẫn được chốt.", 7, Color(0.96, 0.92, 0.85, 0.55)))
-	shift_row.add_child(shift_text)
-	var toggle := UiKit.cream_button("ĐANG BẬT" if state.accepting() else "ĐANG TẮT", 8)
-	if not state.accepting():
-		toggle.add_theme_stylebox_override("normal", UiKit.box(Color(1, 1, 1, 0.1), 10, Color(1, 1, 1, 0.3), 1, Vector4(12, 7, 12, 7)))
-		toggle.add_theme_color_override("font_color", UiKit.CREAM)
-	toggle.pressed.connect(on_toggle)
-	shift_row.add_child(toggle)
-	box.add_child(shift_row)
-
-	box.add_child(UiKit.vline(1, Color(1, 1, 1, 0.14)))
-	var last := state.current_last_result()
-	if last.is_empty():
-		box.add_child(UiKit.wrap("Chưa có kết luận mới. Kết quả chốt và bảng chia 20% / 80% sẽ hiện ngay tại đây.", 7, Color(0.96, 0.92, 0.85, 0.62)))
-	else:
-		var result_row := HBoxContainer.new()
-		result_row.add_theme_constant_override("separation", 7)
-		result_row.add_child(UiKit.dot(UiKit.GOLD_BRIGHT, 7))
-		var result_text := VBoxContainer.new()
-		result_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		result_text.add_theme_constant_override("separation", 1)
-		result_text.add_child(UiKit.tracked("KẾT LUẬN GẦN NHẤT CỦA BẠN", 6, Color(0.96, 0.92, 0.85, 0.55), 1))
-		result_text.add_child(UiKit.wrap("%s · %s" % [str(last.get("story_title", "")), ReportCenterTypes.verdict_label(str(last.get("verdict", "")))], 8, UiKit.CREAM))
-		result_row.add_child(result_text)
-		var payout_ink := float(last.get("user_payout_ink", 0.0))
-		result_row.add_child(UiKit.label("+%s INK" % UiKit.token(payout_ink) if payout_ink > 0.0 else "không có khoản nhận", 9, UiKit.GOLD_BRIGHT if payout_ink > 0.0 else Color(0.96, 0.92, 0.85, 0.62), true))
-		box.add_child(result_row)
-
-	var ledger_link := UiKit.ghost_light("Mở sổ cái INK  ›", 8)
-	ledger_link.pressed.connect(on_ledger)
-	box.add_child(ledger_link)
-	return card
-
-
-func _dark_stat(title: String, value: String, sub: String, value_color: Color) -> Control:
-	var tile := UiKit.panel(Color(1, 1, 1, 0.06), 10, Color(1, 1, 1, 0.08), 1, Vector4(8, 6, 8, 6))
-	tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 1)
-	tile.add_child(box)
-	box.add_child(UiKit.tracked(title, 5, Color(0.96, 0.92, 0.85, 0.55), 1))
-	box.add_child(UiKit.label(value, 13, value_color, true))
-	box.add_child(UiKit.wrap(sub, 6, Color(0.96, 0.92, 0.85, 0.5)))
-	return tile
 
 
 # ---------------------------------------------------------------- navigation
 
-func tab_bar(current: String, on_pick: Callable) -> Control:
+func tab_bar(current: String, on_pick: Callable, entries: Array = []) -> Control:
+	var shell := UiKit.panel(UiKit.PAPER_2, 14, UiKit.LINE, 1, Vector4(3, 3, 3, 3))
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 5)
-	var entries := [
-		["cases", "01", "Vụ việc", "lưu trình & mô phỏng"],
-		["shifts", "02", "Ca của tôi", "đúng cấp bậc"],
-		["rank", "03", "Cấp bậc", "uy tín & trọng số"],
-		["ledger", "04", "Sổ cái", "cọc & chia INK"]
-	]
-	for entry in entries:
+	row.add_theme_constant_override("separation", 2)
+	shell.add_child(row)
+	var tabs: Array = entries
+	if tabs.is_empty():
+		tabs = [
+			["cases", "Tổng quan"],
+			["shifts", "Ca của tôi"],
+			["rank", "Cấp bậc"],
+			["stats", "Thống kê"]
+		]
+	for entry in tabs:
 		var key := str(entry[0])
-		var number := str(entry[1])
-		var title := str(entry[2])
-		var hint := str(entry[3])
 		var active := key == current
-		var panel := UiKit.panel(UiKit.PINE if active else UiKit.SURFACE, 12, UiKit.PINE if active else UiKit.LINE, 1, Vector4(8, 7, 8, 7))
-		panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		panel.mouse_filter = Control.MOUSE_FILTER_STOP
-		panel.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		var box := VBoxContainer.new()
-		box.add_theme_constant_override("separation", 1)
-		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		panel.add_child(box)
-		box.add_child(UiKit.label(number, 7, UiKit.GOLD_BRIGHT if active else UiKit.MUTED))
-		box.add_child(UiKit.label(title, 9, UiKit.CREAM if active else UiKit.INK, true))
-		box.add_child(UiKit.label(hint, 5, Color(0.96, 0.92, 0.85, 0.6) if active else UiKit.MUTED))
-		MobileUi.press(panel, func() -> void: on_pick.call(key))
-		row.add_child(panel)
-	return row
+		var chip := Button.new()
+		chip.text = AppLanguage.t(str(entry[1]))
+		chip.focus_mode = Control.FOCUS_NONE
+		chip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		chip.custom_minimum_size = Vector2(0, 34)
+		chip.add_theme_font_override("font", UiKit.ui_font())
+		chip.add_theme_font_size_override("font_size", 9)
+		chip.add_theme_stylebox_override("normal", UiKit.box(UiKit.ACCENT if active else Color(0, 0, 0, 0), 11, Color(0, 0, 0, 0), 0, Vector4(4, 4, 4, 4)))
+		chip.add_theme_stylebox_override("hover", UiKit.box(UiKit.ACCENT_DARK if active else UiKit.PAPER_DEEP, 11, Color(0, 0, 0, 0), 0, Vector4(4, 4, 4, 4)))
+		chip.add_theme_stylebox_override("pressed", UiKit.box(UiKit.ACCENT_DARK, 11, Color(0, 0, 0, 0), 0, Vector4(4, 4, 4, 4)))
+		chip.add_theme_stylebox_override("focus", UiKit.box(Color(0, 0, 0, 0), 11))
+		chip.add_theme_color_override("font_color", Color("#fff8f2") if active else UiKit.INK_2)
+		chip.add_theme_color_override("font_hover_color", Color("#fff8f2") if active else UiKit.INK)
+		chip.add_theme_color_override("font_pressed_color", Color("#fff8f2"))
+		chip.add_theme_constant_override("outline_size", 0)
+		var target := key
+		chip.pressed.connect(func() -> void: on_pick.call(target))
+		row.add_child(chip)
+	return shell
 
 
 func section_head(title: String, count_text: String = "", action_text: String = "", action: Callable = Callable()) -> Control:
@@ -201,7 +83,7 @@ func section_head(title: String, count_text: String = "", action_text: String = 
 
 func status_badge(case_data: Dictionary) -> Control:
 	var tone := status_tone(state.status_tone_key(case_data))
-	return UiKit.badge(state.status_label(case_data), tone[0], tone[1])
+	return UiKit.badge(state.status_label(case_data), tone[0], tone[1], true)
 
 
 func status_tone(key: String) -> Array:
@@ -210,6 +92,8 @@ func status_tone(key: String) -> Array:
 			return [Color("#fff6f1"), UiKit.ACCENT]
 		"clean":
 			return [UiKit.OK, UiKit.OK_SOFT]
+		"neutral":
+			return [UiKit.WARN_INK, UiKit.WARN_BG]
 		"expired":
 			return [UiKit.MUTED, UiKit.PAPER_DEEP]
 		"appeal":
@@ -236,10 +120,12 @@ func case_card(case_data: Dictionary, main_text: String, on_main: Callable, on_d
 	var story_title := UiKit.label(str(case_data.get("story_title", "Tác phẩm")), 11, UiKit.INK, true)
 	story_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title_col.add_child(story_title)
-	title_col.add_child(UiKit.label("%s · %s" % [str(case_data.get("author", "Tác giả")), ReportCenterTypes.stage_label(state.case_stage(case_data))], 7, UiKit.MUTED))
+	title_col.add_child(UiKit.wrap("%s · %s" % [str(case_data.get("author", "Tác giả")), ReportCenterTypes.stage_label(state.case_stage(case_data))], 7, UiKit.MUTED))
 	top.add_child(title_col)
-	top.add_child(status_badge(case_data))
 	box.add_child(top)
+	var status_row := UiKit.flow()
+	status_row.add_child(status_badge(case_data))
+	box.add_child(status_row)
 
 	var meta := HFlowContainer.new()
 	meta.add_theme_constant_override("h_separation", 4)
@@ -251,7 +137,8 @@ func case_card(case_data: Dictionary, main_text: String, on_main: Callable, on_d
 	meta.add_child(deposit_chip(case_data))
 	var appeal := state.appeal_of(case_data)
 	if bool(appeal.get("deposit_paid", false)):
-		meta.add_child(UiKit.badge("Khiếu nại · cọc 100 INK", UiKit.WARN_INK, UiKit.WARN_BG))
+		var appeal_label := "Dịch giả khiếu nại · cọc 100 INK" if ReportCenterTypes.is_translation(case_data) else "Khiếu nại · cọc 100 INK"
+		meta.add_child(UiKit.badge(appeal_label, UiKit.WARN_INK, UiKit.WARN_BG))
 	if not state.my_vote_in(case_data).is_empty():
 		meta.add_child(UiKit.badge("Đã bỏ phiếu · không sửa", UiKit.OK, UiKit.OK_SOFT))
 	box.add_child(meta)
@@ -263,14 +150,14 @@ func case_card(case_data: Dictionary, main_text: String, on_main: Callable, on_d
 	var collect_stage := str(case_data.get("stage", "")) == ReportCenterTypes.STAGE_COLLECT
 	var dismissed := str(case_data.get("status", "")) == ReportCenterTypes.STATUS_DISMISSED or bool(case_data.get("final", {}).get("dismissed", false))
 	var reader_value := "%d/%d" % [int(progress.get("count", 0)), ReportCenterTypes.REPORT_THRESHOLD] if collect_stage else "%d" % int(progress.get("count", 0))
-	metrics.add_child(metric_tile("ĐỘC GIẢ TỐ CÁO", reader_value, "ngưỡng 5 · cửa sổ 30 ngày" if collect_stage else "đã đạt ngưỡng mở phễu"))
+	metrics.add_child(metric_tile("ĐỘC GIẢ TỐ CÁO", reader_value, "ngưỡng 5 · cửa sổ 30 ngày" if collect_stage else "đã chốt cửa sổ 30 ngày"))
 	metrics.add_child(metric_tile("PHIẾU C1", "%d/%d" % [state.l1_votes(case_data).size(), ReportCenterTypes.FUNNEL_MIN_VOTES], "48h · gia hạn %d/%d" % [int(funnel.get("extension_count", 0)), ReportCenterTypes.FUNNEL_MAX_EXTENSIONS]))
-	var agreement_value := "%d%%" % state.approval_percent(case_data)
-	var agreement_note := "mốc ≥ 90% vi phạm"
+	var agreement_value := "%d%%" % state.consensus_percent(case_data)
+	var agreement_note := "mốc ≥ 90% một phía"
 	if dismissed:
 		agreement_value = "—"
 		agreement_note = "gỡ vì thiếu 10 phiếu"
-	elif str(case_data.get("stage", "")) == ReportCenterTypes.STAGE_L1 and state.l1_votes(case_data).size() < ReportCenterTypes.FUNNEL_MIN_VOTES:
+	elif str(case_data.get("stage", "")) == ReportCenterTypes.STAGE_L1 and state.valid_l1_votes(case_data).size() < ReportCenterTypes.FUNNEL_MIN_VOTES:
 		agreement_note = "tạm tính · cần ≥ 10 phiếu"
 	metrics.add_child(metric_tile("ĐỒNG THUẬN", agreement_value, agreement_note))
 	box.add_child(metrics)
@@ -278,9 +165,10 @@ func case_card(case_data: Dictionary, main_text: String, on_main: Callable, on_d
 	if show_pipeline:
 		box.add_child(pipeline_diagram(case_data, true))
 
-	var evidence := str(case_data.get("evidence", "")).strip_edges()
-	if not evidence.is_empty():
-		box.add_child(UiKit.wrap(_excerpt(evidence, 120), 8, UiKit.INK_2))
+	if state.can_view_private_details(case_data):
+		var evidence := str(case_data.get("evidence", "")).strip_edges()
+		if not evidence.is_empty():
+			box.add_child(UiKit.wrap(_excerpt(evidence, 120), 8, UiKit.INK_2))
 	box.add_child(UiKit.wrap(state.countdown_text(case_data), 7, UiKit.MUTED))
 
 	var actions := HBoxContainer.new()
@@ -288,6 +176,7 @@ func case_card(case_data: Dictionary, main_text: String, on_main: Callable, on_d
 	var main := UiKit.button(main_text, true, 9)
 	main.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	main.custom_minimum_size = Vector2(0, 34)
+	main.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	main.pressed.connect(on_main)
 	actions.add_child(main)
 	var detail := UiKit.ghost_button("Chi tiết", 8)
@@ -303,13 +192,19 @@ func metric_tile(title: String, value: String, sub: String) -> Control:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 1)
 	tile.add_child(box)
-	box.add_child(UiKit.tracked(title, 4, UiKit.MUTED, 1))
-	box.add_child(UiKit.label(value, 9, UiKit.INK, true))
+	var title_label := UiKit.tracked(title, 4, UiKit.MUTED, 1)
+	title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(title_label)
+	var value_label := UiKit.label(value, 9, UiKit.INK, true)
+	value_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(value_label)
 	box.add_child(UiKit.wrap(sub, 5, UiKit.MUTED))
 	return tile
 
 
 func deposit_chip(case_data: Dictionary) -> Control:
+	if ReportCenterTypes.is_translation(case_data):
+		return _translation_deposit_chip(case_data)
 	var deposit := float(case_data.get("story_deposit_ink", ReportCenterTypes.STORY_DEPOSIT_INK))
 	var text := "Cọc tác phẩm %s INK" % UiKit.token(deposit)
 	if deposit <= 0.0:
@@ -317,9 +212,53 @@ func deposit_chip(case_data: Dictionary) -> Control:
 	return UiKit.badge(text, UiKit.WARN_INK if deposit > 0.0 else UiKit.ACCENT, UiKit.WARN_BG if deposit > 0.0 else UiKit.ACCENT_SOFT)
 
 
+## Cọc chất lượng 100 INK của bản dịch tách hẳn khỏi cọc tác phẩm 1.000 INK và
+# phí mở chương của độc giả. Nhãn đổi theo đúng trạng thái sổ cái.
+func _translation_deposit_chip(case_data: Dictionary) -> Control:
+	var status := str(case_data.get("status", ""))
+	var stage := state.case_stage(case_data)
+	var held := snappedf(float(case_data.get("quality_deposit_held_ink", 0.0)), 0.01)
+	var text := "Chưa khóa cọc chất lượng 100 INK"
+	var fg := UiKit.WARN_INK
+	var bg := UiKit.WARN_BG
+	if stage == ReportCenterTypes.STAGE_COLLECT or stage == ReportCenterTypes.STAGE_L1:
+		text = "Chưa khóa cọc chất lượng 100 INK"
+		fg = UiKit.MUTED
+		bg = UiKit.PAPER_DEEP
+	elif status == ReportCenterTypes.STATUS_CLEAN or status == ReportCenterTypes.STATUS_DISMISSED or status == ReportCenterTypes.STATUS_EXPIRED:
+		text = "Không phát sinh cọc chất lượng"
+		fg = UiKit.MUTED
+		bg = UiKit.PAPER_DEEP
+	elif status == ReportCenterTypes.STATUS_INCONCLUSIVE:
+		text = "Kết thúc trung lập · không tịch thu cọc chất lượng"
+		fg = UiKit.WARN_INK
+		bg = UiKit.WARN_BG
+	if status == ReportCenterTypes.STATUS_TRANSLATOR_CHOICE:
+		text = "Chưa khóa cọc · Khiếu nại sẽ giữ 100 INK"
+	elif status == ReportCenterTypes.STATUS_TRANSLATION_APPEAL:
+		text = "Cọc khiếu nại 100 INK đang giữ"
+	elif status == ReportCenterTypes.STATUS_TRANSLATION_ROUTED:
+		text = "Cọc chất lượng %s INK đang giữ · chờ tác giả" % UiKit.token(held if held > 0.0 else 100.0)
+	elif status == ReportCenterTypes.STATUS_TRANSLATION_REMINDED:
+		text = "Đã hoàn 100 INK · giữ hợp đồng"
+		fg = UiKit.OK
+		bg = UiKit.OK_SOFT
+	elif status == ReportCenterTypes.STATUS_TRANSLATION_CLEARED:
+		text = "Đã hoàn 100 INK · không vi phạm"
+		fg = UiKit.OK
+		bg = UiKit.OK_SOFT
+	elif status == ReportCenterTypes.STATUS_TRANSLATION_TERMINATED:
+		text = "Đã tịch thu 100 INK · chia 20% / 80%"
+		fg = UiKit.ACCENT
+		bg = UiKit.ACCENT_SOFT
+	return UiKit.badge(text, fg, bg)
+
+
 # ---------------------------------------------------------------- pipeline
 
 func pipeline_diagram(case_data: Dictionary, compact: bool = false) -> Control:
+	if ReportCenterTypes.is_translation(case_data):
+		return _translation_pipeline(case_data, compact)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 4)
 	var stage := state.case_stage(case_data)
@@ -328,13 +267,14 @@ func pipeline_diagram(case_data: Dictionary, compact: bool = false) -> Control:
 	var l1 := state.l1_of(case_data)
 	var funnel := state.funnel_state(case_data)
 	var dismissed := str(case_data.get("status", "")) == ReportCenterTypes.STATUS_DISMISSED or bool(case_data.get("final", {}).get("dismissed", false))
-	var closing_label := "Gỡ vụ · hoàn cọc" if dismissed else "Chốt 20% / 80%"
-	var closing_detail := "Thiếu phiếu sau 48h + gia hạn" if dismissed else "Từ 1.000 INK + 100 INK khiếu nại"
+	var neutral := str(case_data.get("status", "")) == ReportCenterTypes.STATUS_INCONCLUSIVE
+	var closing_label := "Kết thúc trung lập" if neutral else ("Gỡ vụ · hoàn cọc" if dismissed else "Chốt 20% / 80%")
+	var closing_detail := "Hoàn cọc · giữ tác phẩm · thử lại sau 30 ngày với chứng cứ mới" if neutral else ("Thiếu phiếu sau 48h + gia hạn" if dismissed else "Từ 1.000 INK + 100 INK khiếu nại")
 	var steps := [
 		["Gom 30 ngày", "Ngưỡng 5 độc giả · %d/5" % int(progress.get("count", 0)), stage == ReportCenterTypes.STAGE_COLLECT, ReportCenterTypes.STAGE_COLLECT],
-		["Phễu 48h", "%d/10 phiếu · %d%% đồng thuận%s" % [state.l1_votes(case_data).size(), state.approval_percent(case_data), " · đã gia hạn" if int(funnel.get("extension_count", 0)) > 0 else ""], stage == ReportCenterTypes.STAGE_L1, ReportCenterTypes.STAGE_L1],
+		["Phễu 48h", "%d/10 phiếu · vi phạm %d%% / không vi phạm %d%%" % [state.valid_l1_votes(case_data).size(), state.approval_percent(case_data), state.clean_approval_percent(case_data)], stage == ReportCenterTypes.STAGE_L1, ReportCenterTypes.STAGE_L1],
 		["Tác giả", "Nhận hồ sơ · khiếu nại cọc 100 INK", stage == ReportCenterTypes.STAGE_APPEAL, ReportCenterTypes.STAGE_APPEAL],
-		["Xét lại", ReportCenterTypes.route_label(str(appeal.get("route", ""))) if str(appeal.get("route", "")) != "" else "50% C1 hoặc C2 & C3", stage == ReportCenterTypes.STAGE_REVIEW, ReportCenterTypes.STAGE_REVIEW],
+		["Xét lại", "Lượt độc lập · một phía cần ≥ 90%" if str(appeal.get("review_mode", "")) == ReportCenterTypes.REVIEW_MODE_INDEPENDENT else (ReportCenterTypes.route_label(str(appeal.get("route", ""))) if str(appeal.get("route", "")) != "" else "C1 dự phòng hoặc C2 & C3"), stage == ReportCenterTypes.STAGE_REVIEW, ReportCenterTypes.STAGE_REVIEW],
 		[closing_label, closing_detail, stage == ReportCenterTypes.STAGE_DONE, ReportCenterTypes.STAGE_DONE]
 	]
 	for step in steps:
@@ -362,12 +302,12 @@ func pipeline_diagram(case_data: Dictionary, compact: bool = false) -> Control:
 			row.add_child(UiKit.badge("Xong", UiKit.OK, UiKit.OK_SOFT))
 		box.add_child(row)
 	if not compact:
-		var gate := state.approval(case_data)
-		var closing := "vụ đã gỡ · hoàn cọc tố cáo và kiểm duyệt" if dismissed else "kết quả %s" % ReportCenterTypes.verdict_label(str(l1.get("result", "")))
-		var line := "Phễu: %d/%d phiếu · %d%% đồng thuận vi phạm (mốc 90%%) · gia hạn %d/%d · %s" % [
-			state.l1_votes(case_data).size(),
+		var closing := "kết thúc trung lập · hoàn cọc, giữ tác phẩm" if neutral else ("vụ đã gỡ · hoàn cọc tố cáo và kiểm duyệt" if dismissed else "kết quả %s" % ReportCenterTypes.verdict_label(str(l1.get("result", ""))))
+		var line := "Phễu: %d/%d phiếu · vi phạm %d%% / không vi phạm %d%% (một phía cần ≥90%%) · gia hạn %d/%d · %s" % [
+			state.valid_l1_votes(case_data).size(),
 			ReportCenterTypes.FUNNEL_MIN_VOTES,
-			int(gate.get("ratio_permille", 0)) / 10,
+			state.approval_percent(case_data),
+			state.clean_approval_percent(case_data),
 			int(funnel.get("extension_count", 0)),
 			ReportCenterTypes.FUNNEL_MAX_EXTENSIONS,
 			closing
@@ -383,6 +323,95 @@ func _stage_done(current: String, step_stage: String) -> bool:
 	return current_index > step_index and current_index >= 0 and step_index >= 0
 
 
+## Lưu trình riêng cho tố cáo bản dịch: hội đồng kết luận vi phạm -> dịch giả 72h
+## Chấp nhận/Khiếu nại -> tác giả Nhắc nhở/Chấm dứt. Không có nhánh tác giả khiếu nại.
+func _translation_pipeline(case_data: Dictionary, compact: bool) -> Control:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 4)
+	var stage := state.case_stage(case_data)
+	var progress := state.collection_progress(case_data)
+	var funnel := state.funnel_state(case_data)
+	var choice: Dictionary = case_data.get("translator_choice", {})
+	var status := str(case_data.get("status", ""))
+	var dismissed := status == ReportCenterTypes.STATUS_DISMISSED or status == ReportCenterTypes.STATUS_EXPIRED
+	var cleared := status == ReportCenterTypes.STATUS_TRANSLATION_CLEARED
+	var clean := status == ReportCenterTypes.STATUS_CLEAN
+	var neutral := status == ReportCenterTypes.STATUS_INCONCLUSIVE
+	var closing_label := "Chưa phát sinh cọc chất lượng"
+	var closing_detail := "Chưa khóa 100 INK ở bước gom/phễu"
+	if neutral:
+		closing_label = "Kết thúc trung lập"
+		closing_detail = "Hoàn cọc · giữ hợp đồng và tác phẩm · thử lại sau 30 ngày"
+	elif dismissed:
+		closing_label = "Gỡ vụ · hoàn cọc"
+		closing_detail = "Hoàn 20 INK tố cáo & 100% cọc kiểm duyệt"
+	elif clean:
+		closing_label = "Không vi phạm · không chuyển tác giả"
+		closing_detail = "Hoàn cọc tố cáo/kiểm duyệt theo kết luận"
+	elif cleared:
+		closing_label = "Khiếu nại thắng · hoàn 100 INK"
+		closing_detail = "Xóa vi phạm · không chuyển tác giả"
+	elif status == ReportCenterTypes.STATUS_TRANSLATION_REMINDED:
+		closing_label = "Nhắc nhở · giữ hợp đồng"
+		closing_detail = "Hoàn 100 INK · không thu hồi tiền mở chương"
+	elif status == ReportCenterTypes.STATUS_TRANSLATION_TERMINATED:
+		closing_label = "Chấm dứt · mở suất dịch"
+		closing_detail = "Tịch thu 100 INK chia 20% / 80% · không hoàn phí mở chương"
+	elif status == ReportCenterTypes.STATUS_TRANSLATION_ROUTED or stage == ReportCenterTypes.STAGE_AUTHOR_REVIEW:
+		closing_label = "Chờ tác giả quyết định"
+		closing_detail = "Nhắc nhở hoàn 100 INK · Chấm dứt tịch thu/chia 100 INK"
+	var choice_detail := "Chấp nhận / Khiếu nại · cọc 100 INK"
+	var choice_state := str(choice.get("state", ""))
+	if choice_state == "accepted":
+		choice_detail = "Đã chấp nhận tố cáo"
+	elif choice_state == "appealed":
+		choice_detail = "Đã khiếu nại · hội đồng xét"
+	elif choice_state == "timeout":
+		choice_detail = "Quá 72h · tự xác nhận vi phạm"
+	var author_detail := "Nhắc nhở / Chấm dứt hợp đồng"
+	var decision := str(case_data.get("author_decision", ""))
+	if decision == "remind":
+		author_detail = "Đã nhắc nhở · giữ hợp đồng"
+	elif decision == "terminate":
+		author_detail = "Đã chấm dứt · mở suất dịch"
+	var steps := [
+		["Gom 30 ngày", "Ngưỡng 5 độc giả · %d/5" % int(progress.get("count", 0)), stage == ReportCenterTypes.STAGE_COLLECT, ReportCenterTypes.STAGE_COLLECT],
+		["Phễu 48h", "%d/10 phiếu · vi phạm %d%% / không vi phạm %d%%" % [state.valid_l1_votes(case_data).size(), state.approval_percent(case_data), state.clean_approval_percent(case_data)], stage == ReportCenterTypes.STAGE_L1, ReportCenterTypes.STAGE_L1],
+		["Xét độc lập", "Một lượt · ngưỡng ≥90%%" if str(state.appeal_of(case_data).get("review_mode", "")) == ReportCenterTypes.REVIEW_MODE_INDEPENDENT else "Chưa đủ ngưỡng", stage == ReportCenterTypes.STAGE_REVIEW and str(state.appeal_of(case_data).get("review_mode", "")) == ReportCenterTypes.REVIEW_MODE_INDEPENDENT, ReportCenterTypes.STAGE_REVIEW],
+		["Dịch giả 72h", choice_detail, stage == ReportCenterTypes.STAGE_TRANSLATOR_CHOICE, ReportCenterTypes.STAGE_TRANSLATOR_CHOICE],
+		["Tác giả", author_detail, stage == ReportCenterTypes.STAGE_AUTHOR_REVIEW, ReportCenterTypes.STAGE_AUTHOR_REVIEW],
+		[closing_label, closing_detail, stage == ReportCenterTypes.STAGE_DONE, ReportCenterTypes.STAGE_DONE]
+	]
+	var order := [ReportCenterTypes.STAGE_COLLECT, ReportCenterTypes.STAGE_L1, ReportCenterTypes.STAGE_REVIEW, ReportCenterTypes.STAGE_TRANSLATOR_CHOICE, ReportCenterTypes.STAGE_AUTHOR_REVIEW, ReportCenterTypes.STAGE_DONE]
+	var current_index := order.find(stage)
+	for step in steps:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		var active := bool(step[2])
+		var step_index := order.find(str(step[3]))
+		var done := current_index > step_index and current_index >= 0 and step_index >= 0
+		var dot_color := UiKit.PAPER_DEEP
+		if active:
+			dot_color = UiKit.GOLD
+		elif done:
+			dot_color = UiKit.OK
+		row.add_child(UiKit.dot(dot_color, 8))
+		var text := VBoxContainer.new()
+		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		text.add_theme_constant_override("separation", 0)
+		text.add_child(UiKit.label(str(step[0]), 7 if compact else 8, UiKit.INK if active or done else UiKit.MUTED, active))
+		text.add_child(UiKit.label(str(step[1]), 5 if compact else 6, UiKit.MUTED))
+		row.add_child(text)
+		if active:
+			row.add_child(UiKit.badge("Đang ở đây", UiKit.PINE, UiKit.GOLD_BRIGHT))
+		elif done:
+			row.add_child(UiKit.badge("Xong", UiKit.OK, UiKit.OK_SOFT))
+		box.add_child(row)
+	if not compact:
+		box.add_child(UiKit.wrap("Tác giả chỉ nhận vụ việc sau khi hội đồng kết luận ĐÚNG VI PHẠM và dịch giả Chấp nhận, quá hạn 72h hoặc khiếu nại thất bại. Cọc chất lượng 100 INK mới bị chia 20% / 80% theo trọng số cấp bậc; cọc 20 INK của người tố cáo được hoàn khi tố cáo đúng (tách hoàn phí mở chương).", 6, UiKit.MUTED))
+	return box
+
+
 # ---------------------------------------------------------------- votes & appeal
 
 func vote_row(vote: Dictionary, show_note: bool = true) -> Control:
@@ -393,18 +422,16 @@ func vote_row(vote: Dictionary, show_note: bool = true) -> Control:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 2)
 	card.add_child(box)
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 5)
+	var head := UiKit.flow(5)
 	var code := str(vote.get("anon_code", ""))
 	if code.is_empty():
 		code = ModeratorRankEngine.session_code(str(vote.get("case_id", "")), str(vote.get("user_id", "")), tier)
 	head.add_child(UiKit.label(code, 8, UiKit.INK, true))
 	head.add_child(UiKit.badge(ReportCenterTypes.tier_short(tier), UiKit.GOLD if tier < 3 else UiKit.ACCENT, UiKit.PAPER_DEEP))
 	head.add_child(UiKit.badge(ReportCenterTypes.weight_x(tier), UiKit.INK_2, UiKit.PAPER_DEEP))
-	var fill := Control.new()
-	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(fill)
-	head.add_child(UiKit.label(ReportCenterTypes.verdict_label(verdict), 7, tone, true))
+	# Badge tự đo đủ bề ngang chữ và để HFlowContainer xuống dòng khi thiếu chỗ;
+	# nhãn autowrap trong hàng flow từng bị co còn 1 ký tự mỗi dòng.
+	head.add_child(UiKit.badge(ReportCenterTypes.verdict_label(verdict), tone, UiKit.PAPER_DEEP))
 	box.add_child(head)
 	if show_note:
 		box.add_child(UiKit.wrap(str(vote.get("note", "")), 6, UiKit.MUTED))
@@ -416,16 +443,12 @@ func l1_votes_block(case_data: Dictionary) -> Control:
 	box.add_theme_constant_override("separation", 4)
 	var votes := state.l1_votes(case_data)
 	var gate := state.approval(case_data)
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 5)
+	var head := UiKit.flow(5)
 	head.add_child(UiKit.tracked("PHIẾU CẤP 1 · ẨN DANH", 6, UiKit.GOLD, 1))
-	var fill := Control.new()
-	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(fill)
 	head.add_child(UiKit.badge("%d/%d phiếu · %d%%" % [votes.size(), ReportCenterTypes.FUNNEL_MIN_VOTES, int(round(float(gate.get("ratio_permille", 0)) / 10.0))], UiKit.WARN_INK if bool(gate.get("met", false)) else UiKit.MUTED, UiKit.WARN_BG if bool(gate.get("met", false)) else UiKit.PAPER_DEEP))
 	box.add_child(head)
 	if votes.is_empty():
-		box.add_child(UiKit.wrap("Chưa có phiếu Cấp 1. Phễu mở khi vụ đủ 5 độc giả; cần ≥10 phiếu trong 48h, gia hạn tối đa 1 lần.", 6, UiKit.MUTED))
+		box.add_child(UiKit.wrap("Chưa có phiếu Cấp 1. Phễu chỉ mở sau khi hết cửa sổ gom 30 ngày với tối thiểu 5 độc giả tố cáo; cần ≥10 phiếu trong 48h, gia hạn tối đa 1 lần.", 6, UiKit.MUTED))
 		return box
 	for vote in votes:
 		box.add_child(vote_row(vote))
@@ -438,19 +461,19 @@ func appeal_block(case_data: Dictionary) -> Control:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 4)
 	card.add_child(box)
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 5)
+	var head := UiKit.flow(5)
 	head.add_child(UiKit.tracked("KHIẾU NẠI CỦA TÁC GIẢ", 6, UiKit.WARN_INK, 1))
-	var fill := Control.new()
-	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(fill)
 	head.add_child(UiKit.badge(_appeal_state_label(str(appeal.get("state", ""))), UiKit.WARN_INK, UiKit.WARN_BG if str(appeal.get("state", "")) != ReportCenterTypes.APPEAL_NONE else UiKit.PAPER_DEEP))
 	box.add_child(head)
 	if str(appeal.get("state", "")) == ReportCenterTypes.APPEAL_NONE:
 		box.add_child(UiKit.wrap("Vụ việc chưa tới bước gửi hồ sơ cho tác giả.", 7, UiKit.MUTED))
 		return card
+	if not state.can_view_private_details(case_data):
+		box.add_child(UiKit.wrap("Chi tiết khiếu nại chỉ hiển thị cho tác giả và hội đồng được giao.", 7, UiKit.MUTED))
+		return card
 	if str(appeal.get("state", "")) == ReportCenterTypes.APPEAL_OPEN:
 		box.add_child(UiKit.wrap("Hệ thống đã gửi toàn bộ chi tiết tố cáo, nhóm lỗi, bằng chứng và tỷ lệ đồng thuận. Tác giả có thể khiếu nại bằng cọc 100 INK.", 7, UiKit.INK_2))
+		box.add_child(UiKit.wrap(state.countdown_text(case_data), 7, UiKit.WARN_INK, true))
 	if not str(appeal.get("reason", "")).is_empty():
 		box.add_child(UiKit.label("Lý do phản biện", 7, UiKit.MUTED))
 		box.add_child(UiKit.wrap(str(appeal.get("reason", "")), 8, UiKit.INK))
@@ -458,15 +481,15 @@ func appeal_block(case_data: Dictionary) -> Control:
 		box.add_child(UiKit.label("Bằng chứng khiếu nại", 7, UiKit.MUTED))
 		box.add_child(UiKit.wrap(str(appeal.get("evidence", "")), 8, UiKit.INK))
 	if str(appeal.get("route", "")) != "":
-		box.add_child(UiKit.label("Tuyến xét lại: %s · %d phiếu đã nộp" % [ReportCenterTypes.route_label(str(appeal.get("route", ""))), state.review_votes(case_data).size()], 7, UiKit.MUTED))
-	box.add_child(UiKit.label("Cọc khiếu nại 100 INK · hoàn nếu được chấp nhận.", 6, UiKit.MUTED))
+		box.add_child(UiKit.wrap("Tuyến xét lại: %s · %d phiếu hợp lệ" % [ReportCenterTypes.route_label(str(appeal.get("route", ""))), state.valid_review_votes(case_data).size()], 7, UiKit.MUTED))
+	box.add_child(UiKit.wrap("Cọc khiếu nại 100 INK · hoàn nếu được chấp nhận.", 6, UiKit.MUTED))
 	return card
 
 
 func review_votes_block(case_data: Dictionary) -> Control:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 4)
-	var votes := state.review_votes(case_data)
+	var votes := state.valid_review_votes(case_data)
 	if votes.is_empty():
 		return box
 	box.add_child(UiKit.tracked("PHIẾU XÉT LẠI · ẨN DANH", 6, UiKit.GOLD, 1))
@@ -480,24 +503,117 @@ func evidence_block(case_data: Dictionary) -> Control:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 4)
 	card.add_child(box)
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 5)
+	var head := UiKit.flow(5)
 	head.add_child(UiKit.tracked("BẰNG CHỨNG ĐỐI CHIẾU", 6, UiKit.ACCENT, 1))
-	var fill := Control.new()
-	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(fill)
 	head.add_child(UiKit.badge("Ẩn danh", UiKit.OK, UiKit.OK_SOFT))
 	box.add_child(head)
+	if not state.can_view_private_details(case_data):
+		box.add_child(UiKit.wrap("Chi tiết bằng chứng chỉ hiển thị cho tác giả sau khi hồ sơ được chuyển khiếu nại và hội đồng được giao.", 7, UiKit.MUTED))
+		return card
 	box.add_child(UiKit.wrap(str(case_data.get("evidence", "Chưa có mô tả.")), 9, UiKit.INK, true))
 	var chapters := str(case_data.get("chapters", ""))
 	if not chapters.is_empty():
-		box.add_child(UiKit.label("Phạm vi: %s" % chapters, 7, UiKit.INK_2))
+		box.add_child(UiKit.wrap("Phạm vi: %s" % chapters, 7, UiKit.INK_2))
 	var source := str(case_data.get("source", ""))
 	if not source.is_empty():
-		box.add_child(UiKit.label("Nguồn đối chiếu: %s" % source, 7, UiKit.MUTED))
+		box.add_child(UiKit.wrap("Nguồn đối chiếu: %s" % source, 7, UiKit.MUTED))
 	var progress := state.collection_progress(case_data)
-	box.add_child(UiKit.label("%d người tố cáo hợp lệ · cửa sổ gom 30 ngày · gửi lúc %s" % [int(progress.get("count", 0)), _date_text(int(case_data.get("window_started_at", 0)))], 6, UiKit.MUTED))
+	box.add_child(UiKit.wrap("%d người tố cáo hợp lệ · cửa sổ gom 30 ngày · gửi lúc %s" % [int(progress.get("count", 0)), _date_text(int(case_data.get("window_started_at", 0)))], 6, UiKit.MUTED))
+	var story_id := str(case_data.get("story_id", ""))
+	var slug := str(case_data.get("story_slug", ""))
+	if slug.is_empty() and not story_id.is_empty() and app != null:
+		var story: Dictionary = app.store.story_by_id(story_id)
+		slug = str(story.get("slug", ""))
+	if not slug.is_empty():
+		var open_story := UiKit.button("Xem chi tiết truyện", false, 8)
+		open_story.custom_minimum_size = Vector2(0, 32)
+		open_story.pressed.connect(func() -> void: app.show_story(slug))
+		box.add_child(open_story)
 	return card
+
+
+# ------------------------------------------------- chi tiết đơn tố cáo (ẩn danh tuyệt đối)
+
+func reports_detail_button(case_data: Dictionary) -> Button:
+	var count := (case_data.get("reporters", []) as Array).size()
+	var button := UiKit.button("Xem chi tiết %d đơn tố cáo" % maxi(count, 1), false, 9)
+	button.custom_minimum_size = Vector2(0, 36)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.visible = state.can_view_reporter_details(case_data)
+	var case_id := str(case_data.get("id", ""))
+	button.pressed.connect(func() -> void:
+		var fresh := state.get_case(case_id)
+		if fresh.is_empty():
+			app.toast("Không tìm thấy vụ việc.")
+			return
+		if not state.can_view_reporter_details(fresh):
+			app.toast("Chi tiết đơn chỉ dành cho tác giả và hội đồng được giao.")
+			return
+		open_reports_detail(fresh)
+	)
+	return button
+
+
+func open_reports_detail(case_data: Dictionary) -> void:
+	if not state.can_view_reporter_details(case_data):
+		app.toast("Chi tiết đơn chỉ dành cho tác giả và hội đồng được giao.")
+		return
+	var reporters: Array = case_data.get("reporters", [])
+	var height := 260.0 + 150.0 * clampi(reporters.size(), 1, 8)
+	var sheet: Dictionary = app.open_sheet("Toàn bộ đơn tố cáo · %s" % str(case_data.get("story_title", "Vụ việc")), height)
+	var box: VBoxContainer = sheet["box"]
+	box.add_theme_constant_override("separation", 8)
+	box.add_child(UiKit.wrap("Danh tính người tố cáo được ẩn tuyệt đối với Kiểm duyệt viên. Mỗi đơn gồm lý do, bằng chứng, phạm vi và thời điểm gửi.", 8, UiKit.MUTED))
+	if reporters.is_empty():
+		box.add_child(UiKit.wrap("Vụ việc chỉ có đơn khởi tạo: %s" % str(case_data.get("evidence", "Không có mô tả.")), 9, UiKit.INK, true))
+		return
+	for slot_index in reporters.size():
+		var raw: Variant = reporters[slot_index]
+		if typeof(raw) != TYPE_DICTIONARY:
+			continue
+		var reporter: Dictionary = raw
+		var card := UiKit.panel(UiKit.PAPER, 11, UiKit.LINE, 1, Vector4(10, 9, 10, 9))
+		var inner := VBoxContainer.new()
+		inner.add_theme_constant_override("separation", 4)
+		card.add_child(inner)
+		var head := UiKit.flow(5)
+		head.add_child(UiKit.badge("Ẩn danh #%d" % (slot_index + 1), UiKit.ACCENT, UiKit.ACCENT_SOFT))
+		if not bool(reporter.get("valid", true)):
+			head.add_child(UiKit.badge("Suất bị loại", UiKit.ACCENT, UiKit.ACCENT_SOFT))
+		elif bool(reporter.get("locked", false)):
+			head.add_child(UiKit.badge("Đã giữ cọc 20 INK", UiKit.OK, UiKit.OK_SOFT))
+		elif bool(reporter.get("deposit_pending", false)):
+			head.add_child(UiKit.badge("Chờ thu cọc", UiKit.WARN_INK, UiKit.WARN_BG))
+		else:
+			head.add_child(UiKit.badge("Cọc đã tất toán", UiKit.MUTED, UiKit.PAPER_DEEP))
+		inner.add_child(head)
+		var reason_code := str(reporter.get("reason_code", case_data.get("reason_code", "")))
+		var reason_text := str(reporter.get("reason_text", "")).strip_edges()
+		inner.add_child(UiKit.wrap("Lý do: %s" % _reporter_reason_label(reason_code, reason_text), 9, UiKit.INK, true))
+		var evidence_text := str(reporter.get("evidence", ""))
+		if evidence_text.is_empty():
+			evidence_text = str(case_data.get("evidence", case_data.get("note", "")))
+		inner.add_child(UiKit.wrap(evidence_text if not evidence_text.is_empty() else "Không có bằng chứng kèm theo.", 8, UiKit.INK_2, true))
+		var chapters := str(reporter.get("chapters", ""))
+		if chapters.is_empty():
+			chapters = str(case_data.get("chapters", ""))
+		if not chapters.is_empty():
+			inner.add_child(UiKit.wrap("Phạm vi: %s" % chapters, 7, UiKit.MUTED))
+		var sent_at := int(reporter.get("at", 0))
+		if sent_at > 0:
+			inner.add_child(UiKit.wrap("Gửi lúc %s" % _date_text(sent_at), 7, UiKit.MUTED))
+		box.add_child(card)
+
+
+func _reporter_reason_label(code: String, custom_text: String) -> String:
+	if not custom_text.is_empty():
+		return "Lý do khác · %s" % custom_text
+	match code:
+		"translation_quality":
+			return "Chất lượng bản dịch"
+		"translation_other":
+			return "Lý do khác"
+	return StoryOriginEngine.reason_label(code)
 
 
 func _appeal_state_label(appeal_state: String) -> String:
@@ -524,9 +640,15 @@ func allocation_table(plan: Dictionary, verdict: String, with_appeal: bool = fal
 	card.add_child(box)
 	box.add_child(UiKit.tracked("BẢNG KÊ MINH BẠCH · 20% / 80%", 6, UiKit.GOLD, 1))
 	var total := float(plan.get("total_ink", 0.0))
+	var forfeited_reporter_ink := float(plan.get("forfeited_reporter_ink", 0.0))
+	var forfeited_moderator_ink := float(plan.get("forfeited_moderator_ink", 0.0))
 	if verdict == ReportCenterTypes.VERDICT_VIOLATION:
 		var fund_text := "%s INK · 1.000 cọc tác phẩm + 100 cọc khiếu nại" % UiKit.token(total) if with_appeal else "%s INK · 1.000 cọc tác phẩm (không khiếu nại)" % UiKit.token(total)
 		box.add_child(_money_row("Tổng quỹ tịch thu", fund_text, UiKit.ACCENT, "quỹ xử lý của vụ việc"))
+		if forfeited_reporter_ink > 0.0:
+			box.add_child(_money_row("Cọc tố cáo sai nhập quỹ", "%s INK" % UiKit.token(forfeited_reporter_ink), UiKit.ACCENT, "cộng vào phép chia 20% / 80%"))
+		if forfeited_moderator_ink > 0.0:
+			box.add_child(_money_row("Cọc kiểm duyệt sai nhập quỹ", "%s INK" % UiKit.token(forfeited_moderator_ink), UiKit.ACCENT, "cộng vào phép chia 20% / 80%"))
 		var reporter_pool := float(plan.get("reporter_pool_ink", 0.0))
 		var moderator_pool := float(plan.get("moderator_pool_ink", 0.0))
 		var reporter_count := int(plan.get("reporter_count", 0))
@@ -542,7 +664,9 @@ func allocation_table(plan: Dictionary, verdict: String, with_appeal: bool = fal
 		box.add_child(_money_row("Cọc tác phẩm giữ nguyên", "1.000 INK", UiKit.OK, "hoàn đủ sau 90 ngày nếu không vi phạm"))
 		if with_appeal:
 			box.add_child(_money_row("Hoàn cọc khiếu nại", "100 INK", UiKit.OK, "khiếu nại được chấp nhận"))
-		box.add_child(_money_row("Cọc tố cáo không đủ căn cứ", "%s INK" % UiKit.token(float(plan.get("forfeited_reporter_ink", 0.0))), UiKit.ACCENT, "chuyển cho phiếu Không vi phạm theo sổ cái"))
+		box.add_child(_money_row("Cọc tố cáo không đủ căn cứ", "%s INK" % UiKit.token(float(plan.get("forfeited_reporter_ink", 0.0))), UiKit.ACCENT, "100%% chuyển cho phiếu đúng theo trọng số cấp"))
+		if forfeited_moderator_ink > 0.0:
+			box.add_child(_money_row("Cọc kiểm duyệt sai nhập quỹ", "%s INK" % UiKit.token(forfeited_moderator_ink), UiKit.ACCENT, "cộng vào bàn chia cho phiếu đúng"))
 		_add_tier_shares(box, plan)
 		box.add_child(_note("Hoàn 100%% cọc kiểm duyệt cho phiếu đúng (tổng %s INK)." % UiKit.token(float(plan.get("moderator_refund_total_ink", 0.0)))))
 	box.add_child(_money_row("Phần lẻ về quỹ xử lý", "%s INK" % UiKit.token(float(plan.get("system_remainder_ink", 0.0))), UiKit.MUTED, "không in thêm INK"))
@@ -578,26 +702,48 @@ func resolution_block(case_data: Dictionary) -> Control:
 	box.add_theme_constant_override("separation", 7)
 	card.add_child(box)
 	if str(case_data.get("status", "")) == ReportCenterTypes.STATUS_DISMISSED:
-		box.add_child(UiKit.badge("Thiếu phiếu · đã gỡ khỏi trung tâm", UiKit.MUTED, UiKit.PAPER_DEEP))
+		var dismissed_totals: Dictionary = state.case_refund_totals(case_data)
+		var dismissed_pending := float(dismissed_totals.get("pending_ink", 0.0))
+		if dismissed_pending > 0.005:
+			box.add_child(UiKit.badge("Thiếu phiếu · đã gỡ · chờ hoàn %s INK" % UiKit.token(dismissed_pending), UiKit.WARN_INK, UiKit.WARN_BG))
+		else:
+			box.add_child(UiKit.badge("Thiếu phiếu · đã gỡ khỏi trung tâm", UiKit.MUTED, UiKit.PAPER_DEEP))
 		box.add_child(UiKit.wrap("Sau 48h và 1 lần gia hạn vẫn chưa đủ 10 phiếu hợp lệ. Vụ được gỡ khỏi danh sách hoạt động; hoàn 20 INK cọc tố cáo cho từng người gửi và 100% cọc kiểm duyệt cho người đã chấm. Cọc tác phẩm tiếp tục chu kỳ 90 ngày.", 8, UiKit.INK_2))
 		var refund_total := float(resolution.get("refund_total_ink", 0.0))
 		if refund_total > 0.0:
 			box.add_child(_money_row("Tổng hoàn cọc (tố cáo + kiểm duyệt)", _signed(refund_total), UiKit.OK, "hoàn về ví khả dụng"))
+		var dismissed_refunded := float(dismissed_totals.get("refunded_ink", 0.0))
+		if dismissed_refunded > 0.005 or dismissed_pending > 0.005:
+			box.add_child(_money_row("Đã hoàn về ví người tố cáo", "%s INK" % UiKit.token(dismissed_refunded), UiKit.OK, "%d/%d người đã nhận" % [int(dismissed_totals.get("paid_count", 0)), int(dismissed_totals.get("reporter_count", 0))]))
+		if dismissed_pending > 0.005:
+			box.add_child(_money_row("Còn chờ hoàn về ví", "%s INK" % UiKit.token(dismissed_pending), UiKit.WARN_INK, "hệ thống tự đối soát lại khi mở ứng dụng"))
 		return card
 	if str(case_data.get("status", "")) == ReportCenterTypes.STATUS_EXPIRED:
-		box.add_child(UiKit.badge("Quá hạn gom · đã hoàn 20 INK", UiKit.MUTED, UiKit.PAPER_DEEP))
+		var totals: Dictionary = state.case_refund_totals(case_data)
+		var pending_ink := float(totals.get("pending_ink", 0.0))
+		if pending_ink <= 0.005:
+			box.add_child(UiKit.badge("Quá hạn gom · đã hoàn %s INK" % UiKit.token(float(totals.get("refunded_ink", 0.0))), UiKit.MUTED, UiKit.PAPER_DEEP))
+		else:
+			box.add_child(UiKit.badge("Quá hạn gom · chờ hoàn %s INK" % UiKit.token(pending_ink), UiKit.WARN_INK, UiKit.WARN_BG))
 		box.add_child(UiKit.wrap("Cửa sổ 30 ngày kết thúc khi chưa đủ 5 độc giả tố cáo. Không mở phễu kiểm duyệt; cọc tác phẩm tiếp tục chu kỳ 90 ngày.", 8, UiKit.INK_2))
+		box.add_child(_money_row("Đã hoàn về ví người tố cáo", "%s INK" % UiKit.token(float(totals.get("refunded_ink", 0.0))), UiKit.OK, "%d/%d người đã nhận" % [int(totals.get("paid_count", 0)), int(totals.get("reporter_count", 0))]))
+		if pending_ink > 0.005:
+			box.add_child(_money_row("Còn chờ hoàn cọc", "%s INK" % UiKit.token(pending_ink), UiKit.WARN_INK, "hệ thống tự đối soát lại khi mở ứng dụng"))
 		return card
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 6)
+	var head := UiKit.flow(6)
 	var tone := status_tone(state.status_tone_key(case_data))
 	head.add_child(UiKit.badge("Kết luận · %s" % ReportCenterTypes.verdict_label(verdict), tone[0], tone[1]))
-	var fill := Control.new()
-	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(fill)
+	if bool(case_data.get("archived_after_clean", false)):
+		head.add_child(UiKit.badge("Đã xử lý · hồ sơ lưu kiểm toán", UiKit.OK, UiKit.OK_SOFT))
+	elif bool(case_data.get("report_removed", false)):
+		head.add_child(UiKit.badge("Khiếu nại thành công · đã gỡ tố cáo", UiKit.OK, UiKit.OK_SOFT))
 	head.add_child(UiKit.label(_date_text(int(resolution.get("at", 0))), 6, UiKit.MUTED))
 	box.add_child(head)
-	box.add_child(UiKit.label("Cấp 1: %d%% đồng thuận · %s" % [int(resolution.get("agreement_permille", 0)) / 10, "có khiếu nại 100 INK" if bool(resolution.get("with_appeal", false)) else "không khiếu nại"], 7, UiKit.INK_2))
+	if bool(case_data.get("archived_after_clean", false)):
+		box.add_child(UiKit.wrap("Vụ đã chốt không vi phạm, toàn bộ cọc tố cáo và cọc kiểm duyệt sai bị tịch thu, chia cho kiểm duyệt viên có phiếu đúng theo trọng số. Hồ sơ được gỡ khỏi Trung tâm; dữ liệu ẩn danh vẫn lưu cho đối soát.", 8, UiKit.INK_2))
+	elif bool(case_data.get("report_removed", false)):
+		box.add_child(UiKit.wrap("Cọc tác phẩm 1.000 INK được giữ nguyên theo hạn 90 ngày. Bản ghi tố cáo đã gỡ; hồ sơ ẩn danh vẫn lưu tại Trung tâm để theo dõi.", 8, UiKit.INK_2))
+	box.add_child(UiKit.wrap("Cấp 1: %d%% đồng thuận · %s" % [int(resolution.get("agreement_permille", 0)) / 10, "có khiếu nại 100 INK" if bool(resolution.get("with_appeal", false)) else "không khiếu nại"], 7, UiKit.INK_2))
 	var plan: Dictionary = resolution.get("plan", {})
 	if not plan.is_empty():
 		box.add_child(allocation_table(plan, verdict, bool(resolution.get("with_appeal", false))))
@@ -612,6 +758,14 @@ func resolution_block(case_data: Dictionary) -> Control:
 			total += amount
 			box.add_child(_money_row(str(line.get("label", "Khoản chốt")), _signed(amount), UiKit.OK if amount >= 0.0 else UiKit.ACCENT, ""))
 		box.add_child(UiKit.label("Tổng về ví: %s" % _signed(total), 8, UiKit.OK if total >= 0.0 else UiKit.ACCENT, true))
+	var pending_ink := float(case_data.get("reconciliation_pending_ink", 0.0))
+	if pending_ink > 0.0:
+		box.add_child(UiKit.vline(1, UiKit.WARN_LINE))
+		box.add_child(UiKit.badge("Chờ đối soát bổ sung", UiKit.WARN_INK, UiKit.WARN_BG))
+		box.add_child(_money_row("Nguồn còn thiếu", "%s INK" % UiKit.token(pending_ink), UiKit.WARN_INK, "đã ghi nợ theo vụ việc; tự khấu trừ khi có nguồn INK thực, không in thêm"))
+	var reader_pending := float(case_data.get("reader_refund_pending_ink", 0.0))
+	if reader_pending > 0.0:
+		box.add_child(_money_row("Hoàn mở khóa chương còn chờ", "%s INK" % UiKit.token(reader_pending), UiKit.WARN_INK, "tách khỏi quỹ thưởng tố cáo; tiếp tục đối soát trong hạn 90 ngày"))
 	return card
 
 
@@ -628,6 +782,7 @@ func _money_row(title: String, value: String, color: Color, sub: String) -> Cont
 	var right := UiKit.label(value, 8, color, true)
 	right.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	right.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	right.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	row.add_child(right)
 	return row
 
@@ -651,7 +806,7 @@ func ledger_row(entry: Dictionary) -> Control:
 	text.add_theme_constant_override("separation", 1)
 	text.add_child(UiKit.wrap(str(entry.get("label", "Sổ cái")), 8, UiKit.INK, true))
 	text.add_child(UiKit.wrap(str(entry.get("detail", "")), 6, UiKit.MUTED))
-	text.add_child(UiKit.label(_date_text(int(entry.get("at", 0))), 5, UiKit.MUTED))
+	text.add_child(UiKit.wrap(_date_text(int(entry.get("at", 0))), 5, UiKit.MUTED))
 	row.add_child(text)
 	var value_col := VBoxContainer.new()
 	value_col.add_theme_constant_override("separation", 1)
@@ -689,69 +844,6 @@ func _ledger_state_text(kind: String) -> String:
 
 ## Trả về danh sách nhóm hành động cho SimDrawer dùng chung.
 ## Màn hình không còn tự dựng bảng mô phỏng riêng.
-func simulator_groups(case_id: String, open_cases: Array, on_pick: Callable, on_action: Callable, on_reset: Callable) -> Array:
-	var pick_items: Array = []
-	for entry in open_cases:
-		var row: Dictionary = entry
-		var row_id := str(row.get("id", ""))
-		pick_items.append({
-			"label": _excerpt(str(row.get("story_title", "Tác phẩm")), 22),
-			"active": row_id == case_id,
-			"run": func() -> void: on_pick.call(row_id)
-		})
-	return [
-		{
-			"title": "Vụ đang chọn",
-			"tag": "%d vụ mở" % open_cases.size(),
-			"note": "Hồ sơ hiện tại: %s. Chọn vụ khác rồi chạy lại các bước bên dưới." % _case_title(case_id),
-			"items": pick_items
-		},
-		{
-			"title": "Gom tố cáo · 30 ngày",
-			"tag": "cọc 20 INK",
-			"note": "Đủ 5 độc giả khác nhau mới mở phễu. Quá 30 ngày mà thiếu thì hoàn 100% cọc 20 INK.",
-			"items": [
-				{"label": "+1 độc giả tố cáo", "run": func() -> void: on_action.call("add_report")},
-				{"label": "Đủ 5 độc giả", "run": func() -> void: on_action.call("fill_reports")},
-				{"label": "Tua quá 30 ngày", "run": func() -> void: on_action.call("expire")}
-			]
-		},
-		{
-			"title": "Phễu 48h · ≥ 10 phiếu",
-			"tag": "gia hạn 1 lần",
-			"note": "Thiếu 10 phiếu thì tự gia hạn đúng một lần 48h; hết gia hạn vẫn thiếu thì gỡ vụ và hoàn cọc.",
-			"items": [
-				{"label": "Tua 48h phễu", "run": func() -> void: on_action.call("funnel_tick")},
-				{"label": "Thiếu phiếu · gỡ vụ", "run": func() -> void: on_action.call("funnel_dismiss")},
-				{"label": "≥90% vi phạm", "run": func() -> void: on_action.call("l1_violation")},
-				{"label": "≥90% không vi phạm", "run": func() -> void: on_action.call("l1_clean")}
-			]
-		},
-		{
-			"title": "Khiếu nại 100 INK & xét lại",
-			"tag": "Cấp 2 & 3",
-			"note": "Kết quả Cấp 1 chưa chia INK. Tác giả cọc 100 INK để Cấp 2 & 3 xét lại, hoặc 50% Cấp 1 khi chưa có Cấp 2.",
-			"items": [
-				{"label": "Khiếu nại 100 INK", "run": func() -> void: on_action.call("appeal")},
-				{"label": "Khiếu nại · 50% C1", "run": func() -> void: on_action.call("appeal_tier1")},
-				{"label": "Xét lại: VI PHẠM", "run": func() -> void: on_action.call("review_violation")},
-				{"label": "Xét lại: KHÔNG VP", "run": func() -> void: on_action.call("review_clean")}
-			]
-		},
-		{
-			"title": "Kết luận & chia quỹ",
-			"tag": "20% / 80%",
-			"note": "Tịch thu 1.100 INK khi khiếu nại thất bại (hoặc 1.000 INK nếu không khiếu nại): 20% cho người tố cáo đúng, 80% chia theo trọng số cho phiếu đúng.",
-			"items": [
-				{"label": "Chốt VI PHẠM · 20/80", "run": func() -> void: on_action.call("final_violation")},
-				{"label": "Chốt KHÔNG VI PHẠM", "run": func() -> void: on_action.call("final_clean")},
-				{"label": "Chạy toàn bộ kịch bản", "run": func() -> void: on_action.call("scenario")}
-			],
-			"footer": {"label": "Đặt lại dữ liệu mẫu", "tone": "danger", "run": on_reset}
-		}
-	]
-
-
 func _case_title(case_id: String) -> String:
 	var case_data := state.get_case(case_id)
 	if case_data.is_empty():

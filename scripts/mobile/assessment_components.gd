@@ -26,13 +26,13 @@ static func header_card(app: Control) -> Control:
 
 	var name_row := HBoxContainer.new()
 	name_row.add_theme_constant_override("separation", 8)
-	name_row.add_child(UiKit.label(state.profile_name(), 16, UiKit.CREAM, true))
+	name_row.add_child(UiKit.wrap(state.profile_name(), 16, UiKit.CREAM, true))
 	var tier_badge := UiKit.panel(_tier_bg(state.tier()), 999, _tier_fg(state.tier()), 1, Vector4(10, 4, 10, 4))
 	tier_badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	tier_badge.add_child(UiKit.tracked(T.tier_short(state.tier()).to_upper(), 7, _tier_fg(state.tier()), 1))
 	name_row.add_child(tier_badge)
 	box.add_child(name_row)
-	box.add_child(UiKit.wrap(T.tier_label(state.tier()) + " · " + AssessmentData.LANGUAGE_LABEL, 9, Color(1, 1, 1, 0.68)))
+	box.add_child(UiKit.wrap(T.tier_label(state.tier()) + " · " + state.language_label(state.native_language, AppLanguage.code()), 9, Color(1, 1, 1, 0.68)))
 
 	var stats := HBoxContainer.new()
 	stats.add_theme_constant_override("separation", 6)
@@ -106,10 +106,15 @@ static func _dark_promo_row(row: Dictionary) -> Control:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 5)
 	var line := HBoxContainer.new()
-	line.add_child(UiKit.label(str(row.get("label", "")), 8, Color(1, 1, 1, 0.72)))
-	line.add_child(UiKit.spacer())
+	line.add_theme_constant_override("separation", 6)
+	line.add_child(UiKit.wrap(str(row.get("label", "")), 8, Color(1, 1, 1, 0.72)))
 	var met := bool(row.get("met", false))
-	line.add_child(UiKit.label("%s / %s" % [str(row.get("current", "")), str(row.get("target", ""))], 8, UiKit.GOLD_BRIGHT if met else Color(1, 1, 1, 0.55), met))
+	var progress_text := UiKit.label("%s / %s" % [str(row.get("current", "")), str(row.get("target", ""))], 8, UiKit.GOLD_BRIGHT if met else Color(1, 1, 1, 0.55), met)
+	# Cặp "đạt / mục tiêu" luôn một dòng; để autowrap thì nhãn bị anh em mở rộng
+	# chiếm hết bề ngang và chữ tách mỗi dòng một ký tự.
+	progress_text.size_flags_horizontal = Control.SIZE_SHRINK_END
+	progress_text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	line.add_child(progress_text)
 	box.add_child(line)
 	var bar := UiKit.progress(float(row.get("ratio", 0.0)) * 100.0, 100.0, UiKit.GOLD if met else Color(1, 1, 1, 0.3), 4)
 	box.add_child(bar)
@@ -139,7 +144,7 @@ static func bank_card(app: Control) -> Control:
 	col.add_child(grid)
 	col.add_child(UiKit.vline(1, UiKit.LINE))
 	var anomalies := state.bank_anomalies()
-	col.add_child(UiKit.label("Cờ kiểm tra chất lượng đề", 10, UiKit.INK, true))
+	col.add_child(UiKit.wrap("Cờ kiểm tra chất lượng đề", 10, UiKit.INK, true))
 	if anomalies.is_empty():
 		col.add_child(UiKit.wrap("Không có câu nào có tỷ lệ trả lời đúng bất thường trong kỳ này.", 8, UiKit.MUTED))
 	else:
@@ -163,7 +168,7 @@ static func _mini_stat(value: String, caption: String) -> Control:
 	var box := VBoxContainer.new()
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_theme_constant_override("separation", 0)
-	box.add_child(UiKit.label(value, 15, UiKit.INK, true))
+	box.add_child(UiKit.wrap(value, 15, UiKit.INK, true))
 	box.add_child(UiKit.wrap(caption, 7, UiKit.MUTED))
 	return box
 
@@ -173,7 +178,10 @@ static func exam_card(app: Control, view: Control) -> Control:
 	var parts := _card_body()
 	var col: VBoxContainer = parts[1]
 	if state.session.is_empty():
+		var exam_language := str(view.get("exam_language"))
 		col.add_child(_head("Bài đánh giá năng lực", "10 CÂU · 15 PHÚT", UiKit.ACCENT))
+		if not exam_language.is_empty():
+			col.add_child(UiKit.wrap("Ngôn ngữ đánh giá: %s · %s" % [state.language_label(exam_language, "vi"), state.language_status_label(exam_language, "vi")], 10, UiKit.INK, true))
 		col.add_child(UiKit.wrap("Bốc đề động từ ngân hàng %d câu, loại trừ biến thể bạn đã gặp. Ba phần tính điểm 40%% / 35%% / 25%%, kèm 3 câu bắt buộc." % state.bank.size(), 8, UiKit.INK_2))
 		var rules := VBoxContainer.new()
 		rules.add_theme_constant_override("separation", 3)
@@ -181,17 +189,17 @@ static func exam_card(app: Control, view: Control) -> Control:
 			var row := HBoxContainer.new()
 			row.add_theme_constant_override("separation", 6)
 			row.add_child(UiKit.badge("%d%%" % int(T.part_weight(part) * 100.0), UiKit.CREAM, UiKit.ACCENT))
-			row.add_child(UiKit.label(T.part_label(part), 8, UiKit.INK_2))
+			row.add_child(UiKit.wrap(T.part_label(part), 8, UiKit.INK_2))
 			rules.add_child(row)
 		col.add_child(rules)
-		var blocked := state.blocked_reason()
+		var blocked := state.language_lock_reason(exam_language) if not exam_language.is_empty() else state.blocked_reason()
 		if not blocked.is_empty():
 			col.add_child(UiKit.wrap(blocked, 8, UiKit.ACCENT))
 		var buttons := HBoxContainer.new()
 		buttons.add_theme_constant_override("separation", 6)
 		var start := UiKit.button("Bắt đầu bài đánh giá", true, 10)
 		start.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		start.disabled = not state.can_start()
+		start.disabled = not state.language_can_start(exam_language) if not exam_language.is_empty() else not state.can_start()
 		start.pressed.connect(func() -> void: view.call("start_exam", false))
 		buttons.add_child(start)
 		if state.tier() >= T.TIER_2 and state.pure_reader():
@@ -208,8 +216,7 @@ static func exam_card(app: Control, view: Control) -> Control:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 6)
 	head.add_child(UiKit.badge(str(session.get("prefix", "")), UiKit.CREAM, UiKit.PINE))
-	head.add_child(UiKit.label("Câu %d/10 · %s" % [view.answered_count(), T.tier_short(state.tier())], 9, UiKit.INK_2))
-	head.add_child(UiKit.spacer())
+	head.add_child(UiKit.wrap("Câu %d/10 · %s" % [view.answered_count(), state.language_label(str(session.get("language", state.native_language)), "vi")], 9, UiKit.INK_2))
 	var clock_panel := UiKit.panel(UiKit.ACCENT_SOFT, 999, UiKit.ACCENT, 1, Vector4(10, 4, 10, 4))
 	clock_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var clock := UiKit.label(AssessmentEngine.format_clock(state.session_remaining()), 10, UiKit.ACCENT, true)
@@ -383,7 +390,7 @@ static func verdict_card(app: Control, view: Control) -> Control:
 	var badge_col := VBoxContainer.new()
 	badge_col.add_theme_constant_override("separation", 3)
 	badge_col.add_child(UiKit.badge(str(result.get("verdict_label", verdict)), UiKit.CREAM, tone))
-	badge_col.add_child(UiKit.label("Bài %s · %s" % [str(result.get("prefix", "")), AssessmentEngine.format_span(int(result.get("duration_seconds", 0)))], 7, UiKit.MUTED))
+	badge_col.add_child(UiKit.wrap("Bài %s · %s" % [str(result.get("prefix", "")), AssessmentEngine.format_span(int(result.get("duration_seconds", 0)))], 7, UiKit.MUTED))
 	top.add_child(badge_col)
 	col.add_child(top)
 	col.add_child(UiKit.wrap(str(result.get("reason", "")), 8, UiKit.INK_2))
@@ -394,7 +401,7 @@ static func verdict_card(app: Control, view: Control) -> Control:
 			col.add_child(_score_row(T.part_label(part), float(part_scores.get(part, 0.0)), int(T.part_weight(part) * 100.0)))
 	col.add_child(UiKit.vline(1, UiKit.LINE))
 	var gates: Array = result.get("gate_rows", [])
-	col.add_child(UiKit.label("Cổng câu hỏi bắt buộc", 10, UiKit.INK, true))
+	col.add_child(UiKit.wrap("Cổng câu hỏi bắt buộc", 10, UiKit.INK, true))
 	if gates.is_empty():
 		col.add_child(UiKit.wrap("Vòng thẩm định chéo không chấm lại cổng trắc nghiệm.", 8, UiKit.MUTED))
 	else:
@@ -404,7 +411,7 @@ static func verdict_card(app: Control, view: Control) -> Control:
 	col.add_child(UiKit.vline(1, UiKit.LINE))
 	var rubric: Dictionary = result.get("rubric", {})
 	if not rubric.is_empty() and int(rubric.get("words", 0)) > 0:
-		col.add_child(UiKit.label("Rubric bài dịch tự luận", 10, UiKit.INK, true))
+		col.add_child(UiKit.wrap("Rubric bài dịch tự luận", 10, UiKit.INK, true))
 		var grid := GridContainer.new()
 		grid.columns = 2
 		grid.add_theme_constant_override("h_separation", 10)
@@ -415,7 +422,7 @@ static func verdict_card(app: Control, view: Control) -> Control:
 		var notes: Array = rubric.get("notes", [])
 		if not notes.is_empty():
 			col.add_child(UiKit.wrap(" · ".join(PackedStringArray(notes)), 8, UiKit.MUTED))
-		col.add_child(UiKit.label("%d từ · mục tiêu %d từ · tỷ lệ từ tiếng Anh %.0f%%" % [int(rubric.get("words", 0)), int(rubric.get("min_words", 80)), float(rubric.get("english_ratio", 0.0))], 8, UiKit.MUTED))
+		col.add_child(UiKit.wrap("%d từ · mục tiêu %d từ · tỷ lệ từ tiếng Anh %.0f%%" % [int(rubric.get("words", 0)), int(rubric.get("min_words", 80)), float(rubric.get("english_ratio", 0.0))], 8, UiKit.MUTED))
 	var flags: Array = result.get("flags", [])
 	if not flags.is_empty():
 		var labels: Array = []
@@ -425,14 +432,16 @@ static func verdict_card(app: Control, view: Control) -> Control:
 	var review: Dictionary = result.get("review", {})
 	if not review.is_empty():
 		col.add_child(UiKit.vline(1, UiKit.LINE))
-		col.add_child(UiKit.label("Hội đồng thẩm định chéo ẩn danh", 10, UiKit.INK, true))
+		col.add_child(UiKit.wrap("Hội đồng thẩm định chéo ẩn danh", 10, UiKit.INK, true))
 		var reviews: Array = review.get("reviews", review.get("plan", []))
 		for row in reviews:
 			var item: Dictionary = row
 			var line := HBoxContainer.new()
 			line.add_theme_constant_override("separation", 6)
 			line.add_child(UiKit.badge(str(item.get("code", "")), UiKit.INK_2, UiKit.PAPER_2))
-			line.add_child(UiKit.label(T.tier_short(int(item.get("tier", 2))), 8, UiKit.MUTED))
+			var tier_label := UiKit.label(T.tier_short(int(item.get("tier", 2))), 8, UiKit.MUTED)
+			tier_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			line.add_child(tier_label)
 			line.add_child(UiKit.spacer())
 			var vote_ok := str(item.get("vote", "")) == "pass"
 			line.add_child(UiKit.label("%.1f%% · %s" % [float(item.get("score", 0.0)), "ĐẠT" if vote_ok else "TRƯỢT"], 8, UiKit.OK if vote_ok else UiKit.ACCENT, vote_ok))
@@ -466,9 +475,11 @@ static func _score_row(label: String, value: float, weight: int) -> Control:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 2)
 	var line := HBoxContainer.new()
-	line.add_child(UiKit.label(label, 8, UiKit.INK_2))
-	line.add_child(UiKit.spacer())
-	line.add_child(UiKit.label("%.1f%% · trọng số %d%%" % [value, weight], 8, UiKit.INK, true))
+	line.add_theme_constant_override("separation", 6)
+	line.add_child(UiKit.wrap(label, 8, UiKit.INK_2))
+	var score_label := UiKit.label("%.1f%% · trọng số %d%%" % [value, weight], 8, UiKit.INK, true)
+	score_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	line.add_child(score_label)
 	box.add_child(line)
 	box.add_child(UiKit.progress(value, 100.0, UiKit.ACCENT if value < 80.0 else UiKit.OK, 4))
 	return box
@@ -481,8 +492,7 @@ static func _gate_row(gate: Dictionary) -> Control:
 	box.add_theme_constant_override("separation", 2)
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 6)
-	top.add_child(UiKit.label(str(gate.get("label", "")), 8, UiKit.INK, true))
-	top.add_child(UiKit.spacer())
+	top.add_child(UiKit.wrap(str(gate.get("label", "")), 8, UiKit.INK, true))
 	top.add_child(UiKit.badge("ĐẠT" if ok else "TRƯỢT", UiKit.CREAM, UiKit.OK if ok else UiKit.ACCENT))
 	box.add_child(top)
 	if not ok:
@@ -494,61 +504,9 @@ static func _gate_row(gate: Dictionary) -> Control:
 static func _rubric_cell(label: String, value: float) -> Control:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 2)
-	box.add_child(UiKit.label("%s · %.0f" % [label, value], 8, UiKit.INK_2))
+	box.add_child(UiKit.wrap("%s · %.0f" % [label, value], 8, UiKit.INK_2))
 	box.add_child(UiKit.progress(value, 100.0, UiKit.OK if value >= 75.0 else UiKit.GOLD, 4))
 	return box
-
-
-# ---------------------------------------------------------------- mô phỏng
-
-static func simulator_groups(app: Control) -> Array:
-	var state: AssessmentState = app.language_assessment
-	return [
-		{
-			"title": "Bài thi & phán quyết",
-			"tag": "đề",
-			"note": "Bốc đề mới, nộp ĐẠT, trượt bẫy bắt buộc, nộp quá nhanh và vùng biên 75–79%.",
-			"items": [
-				{"label": "Sinh đề mới", "run": func() -> void: _run(app, state.start_exam(false))},
-				{"label": "Nộp bài ĐẠT ≥ 80%", "run": func() -> void: _run(app, state.simulate_pass())},
-				{"label": "Điểm cao nhưng trượt bẫy", "run": func() -> void: _run(app, state.simulate_gate_fail())},
-				{"label": "Nộp quá nhanh 45 giây", "run": func() -> void: _run(app, state.simulate_too_fast())},
-				{"label": "Vùng biên 75–79%", "run": func() -> void: _run(app, state.simulate_borderline())},
-				{"label": "Chấm chéo ẩn danh · ĐẠT", "run": func() -> void: _run(app, state.resolve_pending_review(0))},
-				{"label": "Chấm chéo ẩn danh · TRƯỢT", "run": func() -> void: _run(app, state.resolve_pending_review(-6))}
-			]
-		},
-		{
-			"title": "Lộ trình ba bậc",
-			"tag": "thăng hạng",
-			"note": "Tích lũy ca, bài nâng cao, hạ cấp và khóa 24 giờ khi bỏ hạn.",
-			"items": [
-				{"label": "Tích lũy 25 ca đạt", "run": func() -> void: _run(app, state.simulate_cases(25, 25))},
-				{"label": "Qua bài nâng cao", "run": func() -> void: _run(app, state.pass_advanced_exam())},
-				{"label": "Tích lũy 40 ca đạt", "run": func() -> void: _run(app, state.simulate_cases(40, 40))},
-				{"label": "Hạ cấp do tụt chính xác", "run": func() -> void: _run(app, state.simulate_demote())},
-				{"label": "Bỏ hạn ca (khóa 24h)", "run": func() -> void: _run(app, state.record_timeout())},
-				{"label": "Tua 24 giờ", "run": func() -> void: _run(app, state.advance_hours(24))}
-			]
-		},
-		{
-			"title": "Vai thử nghiệm",
-			"tag": "rào chắn",
-			"note": "Huy hiệu Tác giả/Dịch giả khóa quyền thẩm định chéo; đổi vai để kiểm tra.",
-			"items": [
-				{"label": "Vai Tác giả", "run": func() -> void: app.call("set_language_role", true, false)},
-				{"label": "Vai Dịch giả", "run": func() -> void: app.call("set_language_role", false, true)},
-				{"label": "Về độc giả thuần", "run": func() -> void: app.call("set_language_role", false, false)}
-			],
-			"footer": {"label": "Đặt lại hồ sơ ngôn ngữ mẫu", "tone": "danger", "run": func() -> void: _run(app, state.reset_demo())}
-		}
-	]
-
-
-static func _run(app: Control, result: Dictionary) -> void:
-	var message := str(result.get("message", ""))
-	if not message.is_empty():
-		app.toast(message)
 
 
 # ---------------------------------------------------------------- khung thẻ
@@ -564,7 +522,6 @@ static func _card_body(bg: Color = UiKit.SURFACE) -> Array:
 static func _head(title: String, tag: String, tint: Color) -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
-	row.add_child(UiKit.label(title, 12, UiKit.INK, true))
-	row.add_child(UiKit.spacer())
+	row.add_child(UiKit.wrap(title, 12, UiKit.INK, true))
 	row.add_child(UiKit.badge(tag, tint, UiKit.PAPER_2))
 	return row

@@ -274,64 +274,24 @@ func _requirement_rows(tier: int, m: Dictionary, req: Dictionary, now: int) -> A
 	return rows
 
 
-# ---------------------------------------------------------------- 800 INK pool
-
-func _sample_entries() -> Array:
-	var entries: Array = []
-	for index in 9:
-		entries.append({"id": "preview_l1_%d" % index, "tier": 1, "weight_permille": ModeratorRankTypes.weight_permille(1), "stake_ink": ModeratorRankTypes.DEFAULT_MODERATION_STAKE_INK})
-	for index in 3:
-		entries.append({"id": "preview_l2_%d" % index, "tier": 2, "weight_permille": ModeratorRankTypes.weight_permille(2), "stake_ink": ModeratorRankTypes.DEFAULT_MODERATION_STAKE_INK})
-	entries.append({"id": "preview_l3", "tier": 3, "weight_permille": ModeratorRankTypes.weight_permille(3), "stake_ink": ModeratorRankTypes.DEFAULT_MODERATION_STAKE_INK})
-	return entries
-
-
-func _tier_unit_share(entries: Array, tier: int) -> float:
-	for entry in entries:
-		if int(entry.get("tier", 0)) == tier:
-			return float(entry.get("share_ink", 0.0))
-	return 0.0
-
+# ---------------------------------------------------------------- chia thưởng kiểm duyệt
 
 func _pool_preview(tier: int, compact: bool) -> Control:
-	var entries := _sample_entries()
-	var split := ModeratorRankEngine.split_weighted_cents(ModeratorRankEngine.to_cents(800.0), entries)
-	var shares: Array = split.get("shares", [])
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 3)
-	box.add_child(UiKit.tracked("QUỸ 800 INK · CHIA THEO TRỌNG SỐ", 5, UiKit.GOLD, 1))
+	box.add_child(UiKit.tracked("CHIA THƯỞNG THEO TRỌNG SỐ", 5, UiKit.GOLD, 1))
 	if compact:
-		box.add_child(UiKit.wrap("Mẫu đủ 13 phiếu đúng: Cấp 1 %s · Cấp 2 %s · Cấp 3 %s INK/phiếu. Phần của bạn ở Cấp %d: %s INK." % [
-			UiKit.token(_tier_unit_share(shares, 1)),
-			UiKit.token(_tier_unit_share(shares, 2)),
-			UiKit.token(_tier_unit_share(shares, 3)),
-			tier,
-			UiKit.token(_tier_unit_share(shares, tier)),
-		], 7, UiKit.INK_2))
-		box.add_child(UiKit.label("Tổng chia + phần lẻ = 800 INK · lấy từ 80% cọc 1.000 INK, không in thêm.", 6, UiKit.MUTED))
+		box.add_child(UiKit.wrap("Phần thưởng chỉ hiển thị sau khi một phiên thực tế được quyết toán từ nguồn INK có sẵn.", 7, UiKit.INK_2))
+		box.add_child(UiKit.wrap("Trọng số cấp %d: %s · không tạo INK mới." % [tier, ModeratorRankTypes.weight_x(tier)], 6, UiKit.MUTED))
 		return box
 	for tier_index in [1, 2, 3]:
-		var count := 9 if tier_index == 1 else (3 if tier_index == 2 else 1)
-		var unit := _tier_unit_share(shares, tier_index)
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 5)
 		var active: bool = int(tier_index) == tier
 		row.add_child(UiKit.dot(UiKit.OK if active else UiKit.PAPER_DEEP, 6))
-		row.add_child(UiKit.label("Cấp %d · %d phiếu · %s" % [tier_index, count, ModeratorRankTypes.weight_x(tier_index)], 7, UiKit.INK if active else UiKit.INK_2, active))
-		var fill := Control.new()
-		fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(fill)
-		row.add_child(UiKit.label("%s INK/phiếu" % UiKit.token(unit), 7, UiKit.OK if active else UiKit.INK_2, active))
+		row.add_child(UiKit.wrap("Cấp %d · trọng số %s" % [tier_index, ModeratorRankTypes.weight_x(tier_index)], 7, UiKit.INK if active else UiKit.INK_2, active))
 		box.add_child(row)
-	var sums := HBoxContainer.new()
-	sums.add_theme_constant_override("separation", 5)
-	sums.add_child(UiKit.label("Tổng trọng số %.2f" % (float(int(split.get("total_weight", 0))) / 1000.0), 6, UiKit.MUTED))
-	var fill2 := Control.new()
-	fill2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sums.add_child(fill2)
-	sums.add_child(UiKit.label("Phần lẻ %s INK → quỹ xử lý" % UiKit.token(float(split.get("remainder_ink", 0.0))), 6, UiKit.MUTED))
-	box.add_child(sums)
-	box.add_child(UiKit.wrap("Công thức: Thưởng_i = 800 × W_i / ΣW. Phiếu đúng hoàn 100% cọc kiểm duyệt; phiếu sai mất cọc. 20% còn lại (200 INK) chia đều cho người tố cáo đúng, mỗi người hoàn thêm 20 INK cọc gốc.", 6, UiKit.MUTED))
+	box.add_child(UiKit.wrap("Phiếu đúng/sai và khoản thưởng được đối soát theo hồ sơ thật khi phiên đóng; không dùng hồ sơ hay số dư mẫu.", 6, UiKit.MUTED))
 	return box
 
 
@@ -361,7 +321,7 @@ func rank_change_banner(on_dismiss: Callable = Callable()) -> Control:
 	head.add_child(fill)
 	head.add_child(UiKit.label(_time_text(int(event.get("at", 0))), 6, UiKit.MUTED))
 	box.add_child(head)
-	box.add_child(UiKit.label(str(event.get("title", "")), 11, tone[0], true))
+	box.add_child(UiKit.wrap(str(event.get("title", "")), 11, tone[0], true))
 	box.add_child(UiKit.wrap(str(event.get("body", "")), 7, UiKit.INK_2))
 	var dismiss := UiKit.ghost_button("Đã hiểu", 8)
 	dismiss.size_flags_horizontal = Control.SIZE_SHRINK_END
@@ -400,113 +360,6 @@ func _event_kicker(type: String) -> String:
 		"late_completion":
 			return "HOÀN THÀNH TRỄ HẠN"
 	return "BIẾN ĐỘNG CẤP BẬC"
-
-
-# ---------------------------------------------------------------- simulator
-
-## Nhóm hành động kiểm thử cấp bậc, dùng chung SimDrawer của toàn ứng dụng.
-func simulator_groups(on_refresh: Callable) -> Array:
-	var m := rank.metrics()
-	var status := rank.status()
-	var locked := status == ModeratorRankTypes.STATUS_LOCKED_CONFLICT or status == ModeratorRankTypes.STATUS_INELIGIBLE_ROLE
-	var watch := "Hồ sơ %s · %s · %d ca · chính xác %s · 15 ca gần nhất %s · đúng hạn %s · bỏ lỡ liên tiếp %d/2." % [
-		rank.display_name(),
-		ModeratorRankTypes.status_label(status),
-		int(m.get("totalResolvedCases", 0)),
-		ModeratorRankEngine.percent_text(float(m.get("accuracyRate", 0.0))),
-		ModeratorRankEngine.percent_text(float(m.get("rollingAccuracy15", 0.0))),
-		ModeratorRankEngine.percent_text(float(m.get("onTimeCompletionRate", 0.0))),
-		int(m.get("consecutiveTimeouts", 0)),
-	]
-	var groups := [
-		{
-			"title": "Chấm ca & uy tín",
-			"tag": "Cấp %d · %s" % [rank.tier(), ModeratorRankTypes.weight_x(rank.tier())],
-			"note": watch + (" Hồ sơ đang bị khóa nên không chấm thêm ca." if locked else ""),
-			"items": [
-				{"label": "+1 ca chấm đúng", "run": func() -> void: _run_sim(rank.simulate_correct(), on_refresh), "disabled": locked},
-				{"label": "+1 ca chấm sai", "run": func() -> void: _run_sim(rank.simulate_wrong(), on_refresh), "disabled": locked},
-				{"label": "+1 ca quá hạn", "run": func() -> void: _run_sim(rank.simulate_timeout(), on_refresh), "disabled": locked}
-			],
-			"footer": {"label": "Đặt lại hồ sơ mẫu", "tone": "danger", "run": func() -> void: _run_sim(rank.reset_current(), on_refresh)}
-		},
-		{
-			"title": "Chia quỹ 800 INK",
-			"tag": "trọng số",
-			"note": "Xem bảng chia 80% theo trọng số Cấp 1 / 2 / 3 và phần hoàn cọc kiểm duyệt.",
-			"items": [
-				{"label": "Kiểm tra chia quỹ 800 INK", "run": _open_pool_sheet}
-			]
-		}
-	]
-	return groups
-
-
-func _run_sim(result: Dictionary, on_refresh: Callable) -> void:
-	if not bool(result.get("ok", false)):
-		_toast(str(result.get("message", "Không chạy được mô phỏng.")))
-		return
-	_toast(str(result.get("message", "Đã cập nhật chỉ số uy tín.")))
-	if on_refresh.is_valid():
-		on_refresh.call()
-
-
-func _toast(text: String) -> void:
-	if app != null and app.has_method("toast"):
-		app.toast(text)
-
-
-func _open_pool_sheet() -> void:
-	if app == null or not app.has_method("open_sheet"):
-		return
-	var entries := _sample_entries()
-	var votes: Array = []
-	for entry in entries:
-		var vote: Dictionary = entry.duplicate(true)
-		vote["id"] = str(entry.get("id", ""))
-		vote["correct"] = true
-		votes.append(vote)
-	var plan := ModeratorRankEngine.distribute_violation_pool(3, votes)
-	var sheet: Dictionary = app.open_sheet("Kiểm tra chia quỹ 800 INK", 720.0)
-	var box: VBoxContainer = sheet["box"]
-	var footer: VBoxContainer = sheet["footer"]
-
-	box.add_child(UiKit.label("Một vụ kết luận VI PHẠM", 15, UiKit.INK, true))
-	box.add_child(UiKit.wrap("Tịch thu cọc tác phẩm 1.000 INK (hủy hoàn trả sau 90 ngày). Ví dụ 3 người tố cáo đúng và 13 phiếu kiểm duyệt đúng theo phễu 9 → 3 → 1. Mọi khoản chi đều lấy từ cọc đã khóa.", 8, UiKit.INK_2))
-
-	box.add_child(UiKit.tracked("20% · QUỸ NGƯỜI TỐ CÁO", 6, UiKit.ACCENT, 1))
-	box.add_child(_sheet_row("Tổng cho người tố cáo", "%s INK" % UiKit.token(float(plan.get("reporter_pool_ink", 0.0))), UiKit.ACCENT))
-	box.add_child(UiKit.wrap("%d người × %s INK + hoàn %s INK cọc gốc mỗi người · phần lẻ %s INK về quỹ xử lý." % [
-		int(plan.get("reporter_count", 0)),
-		UiKit.token(float(plan.get("reporter_share_ink", 0.0))),
-		UiKit.token(float(plan.get("reporter_refund_ink", 0.0))),
-		UiKit.token(float(plan.get("reporter_remainder_ink", 0.0))),
-	], 7, UiKit.MUTED))
-
-	box.add_child(UiKit.vline(1, UiKit.LINE))
-	box.add_child(UiKit.tracked("80% · QUỸ KIỂM DUYỆT THEO TRỌNG SỐ", 6, UiKit.OK, 1))
-	box.add_child(_sheet_row("Tổng quỹ chia", "%s INK" % UiKit.token(float(plan.get("moderator_pool_ink", 0.0))), UiKit.OK))
-	var shares: Array = plan.get("moderator_entries", [])
-	var current_tier := rank.tier()
-	for tier_index in [1, 2, 3]:
-		var count := 9 if tier_index == 1 else (3 if tier_index == 2 else 1)
-		var unit := _tier_unit_share(shares, tier_index)
-		var total := unit * float(count)
-		var active: bool = int(tier_index) == current_tier
-		var label := "Cấp %d · %d phiếu · %s" % [tier_index, count, ModeratorRankTypes.weight_x(tier_index)]
-		box.add_child(_sheet_row(label + ("  ← hạng của bạn" if active else ""), "%s INK/phiếu" % UiKit.token(unit), UiKit.OK if active else UiKit.INK_2))
-		box.add_child(UiKit.label("%s INK cho %d phiếu Cấp %d" % [UiKit.token(total), count, tier_index], 6, UiKit.MUTED))
-	box.add_child(UiKit.wrap("Thưởng_i = 800 × W_i / ΣW, với ΣW = %.2f. Phần lẻ %s INK về quỹ xử lý." % [
-		float(int(plan.get("moderator_weight_total", 0))) / 1000.0,
-		UiKit.token(float(plan.get("moderator_remainder_ink", 0.0))),
-	], 7, UiKit.MUTED))
-	box.add_child(UiKit.wrap("Hoàn 100% cọc kiểm duyệt cho phiếu đúng: %s INK. Phiếu sai mất cọc kiểm duyệt ngắn." % UiKit.token(float(plan.get("moderator_refund_total_ink", 0.0))), 7, UiKit.MUTED))
-	box.add_child(_sheet_row("Tổng chi từ cọc tác phẩm", "1.000 INK", UiKit.INK))
-	box.add_child(UiKit.wrap("200 + 800 = 1.000 INK. Không in thêm INK thưởng ảo; cọc kiểm duyệt và cọc tố cáo được hoàn từ chính khoản đã khóa của từng người.", 7, UiKit.OK))
-
-	var close := UiKit.button("Đóng", true, 10)
-	close.pressed.connect(func() -> void: app._close_sheets())
-	footer.add_child(close)
 
 
 func _sheet_row(label: String, value: String, color: Color) -> Control:

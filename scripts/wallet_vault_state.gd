@@ -25,16 +25,20 @@ var role_translator := false
 var last_event := ""
 var _seq := 0
 var persist_enabled := true
+var save_path := SAVE_PATH
 
 
 func initialize(p_wallet: WalletState, p_store: Variant) -> void:
 	wallet = p_wallet
 	store = p_store
-	_seed(_system_now())
-	var had_save := FileAccess.file_exists(SAVE_PATH)
+	translation = []
+	reports = []
+	appeal = {}
+	stakes = []
+	ledger = []
+	member_name = ""
 	_load()
-	if not had_save:
-		_save()
+	_save()
 
 
 func _system_now() -> int:
@@ -48,15 +52,16 @@ func now() -> int:
 
 
 func _seed(at: int) -> void:
-	var data := WalletVaultData.seed(at)
-	translation = data.get("translation", [])
-	reports = data.get("reports", [])
-	appeal = data.get("appeal", {})
-	stakes = data.get("stakes", [])
-	ledger = data.get("ledger", [])
-	last_event = "Dữ liệu mẫu đã sẵn sàng."
+	translation = []
+	reports = []
+	appeal = {}
+	stakes = []
+	ledger = []
+	last_event = "Ví khởi tạo sạch; chưa có giao dịch."
 
 
+## Bổ sung các bản ghi mẫu còn thiếu cho Lịch sử biến động INK.
+# Chỉ thêm bản ghi lịch sử đã đối soát, không đổi số dư và không sinh INK.
 func set_role(has_author: bool, has_translator: bool) -> void:
 	role_author = has_author
 	role_translator = has_translator
@@ -92,6 +97,26 @@ func _base_summary() -> Dictionary:
 	)
 
 
+func invite_commissions(status_filter: String = "") -> Array:
+	if wallet == null:
+		return []
+	var invite_state: Variant = wallet.get("invite_state")
+	if invite_state == null or not invite_state.has_method("commissions_for"):
+		return []
+	var account_id := str(wallet.call("local_user_id")) if wallet.has_method("local_user_id") else ""
+	if account_id.is_empty():
+		return []
+	return invite_state.call("commissions_for", account_id, status_filter)
+
+
+func pending_invite_total() -> float:
+	var total := 0.0
+	for raw in invite_commissions(InviteState.STATUS_PENDING):
+		var item: Dictionary = raw
+		total += float(item.get("commission_ink", 0.0))
+	return snappedf(total, 0.01)
+
+
 ## Từng nhóm INK đang bị khóa. Tổng các dòng luôn khớp locked_total để phần
 # "INK đang bị khóa" trên Ví không bỏ sót cọc ứng tuyển hay khoản nội bộ nào.
 func locked_breakdown() -> Array:
@@ -108,7 +133,7 @@ func locked_breakdown() -> Array:
 	var rows := [
 		{
 			"key": "story",
-			"label": "Ký quỹ tác phẩm · khóa 90 ngày",
+			"label": "Ký quỹ tác phẩm · khóa 365 ngày",
 			"ink": float(summary.get("story_locked", 0.0))
 		},
 		{
@@ -148,6 +173,20 @@ func locked_breakdown() -> Array:
 			"label": "Khoản khóa khác",
 			"ink": other
 		})
+	var author_locked := snappedf(float(wallet.author_revenue_locked_leaf), 0.01)
+	if author_locked > 0.009:
+		rows.append({
+			"key": "author_revenue",
+			"label": "Doanh thu tác giả · khóa 90 ngày",
+			"ink": author_locked
+		})
+	var invite_locked := pending_invite_total()
+	if invite_locked > 0.009:
+		rows.append({
+			"key": "invite_commission",
+			"label": "Hoa hồng mã mời · rà soát 90 ngày",
+			"ink": invite_locked
+		})
 	return rows
 
 
@@ -157,6 +196,300 @@ func locked_total_exact() -> float:
 		var item: Dictionary = row
 		total += float(item.get("ink", 0.0))
 	return snappedf(total, 0.01)
+
+
+## Chi tiết từng khoản đang khóa cho sheet "Xem chi tiết" trên Ví.
+# Số INK lấy thẳng từ locked_breakdown() nên tổng luôn khớp locked_total_exact()
+# và không có khoản nào bị đếm hai lần hay tự sinh thêm INK.
+func locked_details() -> Array:
+	var rows: Array = []
+	for raw in locked_breakdown():
+		var item: Dictionary = (raw as Dictionary).duplicate(true)
+		var ink := float(item.get("ink", 0.0))
+		if ink <= 0.0:
+			continue
+		item["pi"] = WalletVaultEngine.to_pi(ink)
+		var meta := _locked_meta(str(item.get("key", "")))
+		for key in meta.keys():
+			item[key] = meta[key]
+		rows.append(item)
+	return rows
+
+
+func _locked_meta(key: String) -> Dictionary:
+	match key:
+		"story":
+			var since := 0
+			var due := 0
+			var titles: Array = []
+			var unlock_items: Array = []
+			for raw in wallet.story_escrows:
+				var escrow: Dictionary = raw
+				if not AuthorPublishTypes.is_active(str(escrow.get("status", AuthorPublishTypes.STATUS_SAFE))):
+					continue
+				var amount := float(escrow.get("deposit_ink", 0.0))
+				if amount <= 0.0:
+					continue
+				var title := str(escrow.get("title", "")).strip_edges()
+				if not title.is_empty():
+					titles.append(title)
+				var started := int(escrow.get("started_at", 0))
+				var refund_due := int(escrow.get("refund_due_at", 0))
+				if refund_due <= 0 and started > 0:
+					refund_due = AuthorPublishEngine.refund_due_at(started)
+				if started > 0 and (since == 0 or started < since):
+					since = started
+				if refund_due > 0 and (due == 0 or refund_due < due):
+					due = refund_due
+				unlock_items.append({
+					"label": title if not title.is_empty() else "Ký quỹ tác phẩm",
+					"amount_ink": amount,
+					"since": started,
+					"unlock_at": refund_due,
+					"unlock": "Đủ 365 ngày và không có kết luận vi phạm."
+				})
+			return {
+				"reason": "Ký quỹ bắt buộc khi đăng truyện gốc; giữ đủ 365 ngày để bảo đảm quyền tác giả.",
+				"since": since,
+				"unlock_at": due,
+				"unlock": "Hoàn đủ cọc khi hết 365 ngày không vi phạm; vi phạm thì tịch thu theo kết luận.",
+				"sources": titles,
+				"unlock_items": unlock_items
+			}
+		"translation":
+			var since := 0
+			var due := 0
+			var titles: Array = []
+			var unlock_items: Array = []
+			for raw in translation:
+				var entry: Dictionary = raw
+				if str(entry.get("status", "")) != WalletVaultTypes.TX_LOCKED:
+					continue
+				var earned := int(entry.get("earned_at", 0))
+				var release := earned + WalletVaultTypes.TRANSLATION_LOCK_DAYS * 86400 if earned > 0 else 0
+				if since == 0 or earned < since:
+					if earned > 0:
+						since = earned
+				if due == 0 or release < due:
+					if release > 0:
+						due = release
+				var amount := float(entry.get("amount_ink", 0.0))
+				var title := str(entry.get("story_title", "")).strip_edges()
+				var chapter := str(entry.get("chapter_label", "")).strip_edges()
+				var label := "%s · %s" % [title, chapter] if not chapter.is_empty() else title
+				titles.append(label)
+				unlock_items.append({
+					"label": label if not label.is_empty() else "Doanh thu bản dịch",
+					"amount_ink": amount,
+					"since": earned,
+					"unlock_at": release,
+					"unlock": "Hết 90 ngày và bản dịch không bị kết luận vi phạm."
+				})
+			return {
+				"reason": "Doanh thu mở khóa bản dịch bị giữ lại để rà soát tố cáo chất lượng bản dịch.",
+				"since": since,
+				"unlock_at": due,
+				"unlock": "Mở khóa sau 90 ngày kể từ từng khoản doanh thu, nếu bản dịch không bị kết luận vi phạm.",
+				"sources": titles,
+				"unlock_items": unlock_items
+			}
+		"translator":
+			var since := 0
+			var due := 0
+			var sources: Array = []
+			var unlock_items: Array = []
+			for raw_id in wallet.translator_application_stakes.keys():
+				var application_id := str(raw_id)
+				var amount := float(wallet.translator_application_stakes.get(raw_id, 0.0))
+				if amount <= 0.0:
+					continue
+				var application_entry: Dictionary = {}
+				for raw_entry in wallet.ledger:
+					var entry: Dictionary = raw_entry
+					if str(entry.get("application_id", "")) == application_id:
+						application_entry = entry
+						break
+				var locked_at := int(application_entry.get("at_unix", 0))
+				var deadline := locked_at + 30 * 86400 if locked_at > 0 else 0
+				if locked_at > 0 and (since == 0 or locked_at < since):
+					since = locked_at
+				if deadline > 0 and (due == 0 or deadline < due):
+					due = deadline
+				var label := str(application_entry.get("label", "Cọc ứng tuyển dịch giả"))
+				sources.append(label)
+				unlock_items.append({
+					"label": label,
+					"amount_ink": amount,
+					"since": locked_at,
+					"unlock_at": deadline,
+					"unlock": "Hoàn khi tác giả quyết định; nếu chưa được chọn, mốc chờ tối đa là 30 ngày kể từ lúc nộp đơn."
+				})
+			return {
+				"reason": "Cọc 200 INK khi ứng tuyển vị trí dịch giả cho một cặp ngôn ngữ.",
+				"since": since,
+				"unlock_at": due,
+				"unlock": "Hoàn đủ khi tác giả chọn bạn hoặc khi hết 30 ngày chờ mà không được chọn.",
+				"sources": sources,
+				"unlock_items": unlock_items
+			}
+		"report":
+			var since := 0
+			var due := 0
+			var unlock_items: Array = []
+			for raw in reports:
+				var report: Dictionary = raw
+				var status := str(report.get("status", ""))
+				if status != WalletVaultTypes.REPORT_COLLECTING and status != WalletVaultTypes.REPORT_OPEN:
+					continue
+				var opened := int(report.get("opened_at", 0))
+				if opened > 0 and (since == 0 or opened < since):
+					since = opened
+				var deadline := opened + WalletVaultTypes.REPORT_WINDOW_DAYS * 86400 if opened > 0 else 0
+				if deadline > 0 and (due == 0 or deadline < due):
+					due = deadline
+				var amount := float(report.get("deposit_ink", WalletVaultTypes.REPORT_DEPOSIT_INK))
+				var label := str(report.get("story_title", "Vụ tố cáo"))
+				unlock_items.append({
+					"label": label,
+					"amount_ink": amount,
+					"since": opened,
+					"unlock_at": deadline,
+					"unlock": "Hết cửa sổ 30 ngày nếu không bị kết luận tố cáo sai."
+				})
+			return {
+				"reason": "Cọc 20 INK khi bạn gửi tố cáo một tác phẩm, giữ trong cửa sổ 30 ngày.",
+				"since": since,
+				"unlock_at": due,
+				"unlock": "Hoàn đủ 20 INK khi hết cửa sổ 30 ngày mà không bị kết luận tố cáo sai.",
+				"sources": [],
+				"unlock_items": unlock_items
+			}
+		"appeal":
+			var opened := int(appeal.get("opened_at", 0))
+			var titles: Array = []
+			var story_title := str(appeal.get("story_title", "")).strip_edges()
+			if not story_title.is_empty():
+				titles.append(story_title)
+			return {
+				"reason": "Cọc 100 INK khi tác giả yêu cầu Cấp 2 & Cấp 3 xét lại kết luận vi phạm.",
+				"since": opened,
+				"unlock_at": 0,
+				"unlock": "Thắng khiếu nại hoàn đủ 100 INK; thua thì tịch thu theo kết luận cuối.",
+				"sources": titles
+			}
+		"moderation":
+			return {
+				"reason": "Cọc 5 INK cho mỗi vai trò kiểm duyệt đang giữ để bảo đảm trách nhiệm xét duyệt.",
+				"since": 0,
+				"unlock_at": 0,
+				"unlock": "Hoàn khi kết thúc nhiệm kỳ kiểm duyệt và bàn giao đủ hồ sơ.",
+				"sources": []
+			}
+		"stake":
+			var since := 0
+			var due := 0
+			var titles: Array = []
+			var unlock_items: Array = []
+			for raw in stakes:
+				var position: Dictionary = raw
+				if str(position.get("status", "")) != WalletVaultTypes.STAKE_ACTIVE:
+					continue
+				var started := int(position.get("started_at", 0))
+				var ends := int(position.get("ends_at", 0))
+				if started > 0 and (since == 0 or started < since):
+					since = started
+				if ends > 0 and (due == 0 or ends < due):
+					due = ends
+				var title := str(position.get("story_title", "")).strip_edges()
+				if not title.is_empty():
+					titles.append(title)
+				unlock_items.append({
+					"label": title if not title.is_empty() else "Vị thế stake",
+					"amount_ink": float(position.get("amount_ink", 0.0)),
+					"since": started,
+					"unlock_at": ends,
+					"unlock": "Hoàn 100% vốn gốc khi hết kỳ stake."
+				})
+			return {
+				"reason": "Bạn chủ động stake INK để nhận thưởng theo chu kỳ của tác phẩm.",
+				"since": since,
+				"unlock_at": due,
+				"unlock": "Hoàn 100% gốc khi hết kỳ stake gần nhất.",
+				"sources": titles,
+				"unlock_items": unlock_items
+			}
+		"author_revenue":
+			var since := 0
+			var due := 0
+			var titles: Array = []
+			var unlock_items: Array = []
+			for raw in wallet.author_revenue_locks:
+				var row: Dictionary = raw
+				if str(row.get("status", "")) != "locked":
+					continue
+				var locked_at := int(row.get("locked_at", 0))
+				var unlock_at := int(row.get("unlock_at", 0))
+				if locked_at > 0 and (since == 0 or locked_at < since):
+					since = locked_at
+				if unlock_at > 0 and (due == 0 or unlock_at < due):
+					due = unlock_at
+				var chapter := str(row.get("chapter_label", "")).strip_edges()
+				var title := str(row.get("story_title", "")).strip_edges()
+				var label := "%s · %s" % [title, chapter] if not chapter.is_empty() else title
+				titles.append(label)
+				unlock_items.append({
+					"label": label if not label.is_empty() else "Doanh thu tác giả",
+					"amount_ink": float(row.get("amount_ink", 0.0)),
+					"since": locked_at,
+					"unlock_at": unlock_at,
+					"unlock": "Tự chuyển về số dư khả dụng sau đủ 90 ngày."
+				})
+			return {
+				"reason": "Doanh thu mở khóa của tác giả được cộng thẳng vào ví và giữ 90 ngày để xử lý khiếu nại bản quyền.",
+				"since": since,
+				"unlock_at": due,
+				"unlock": "Tự chuyển về số dư khả dụng sau đúng 90 ngày kể từ từng khoản doanh thu.",
+				"sources": titles,
+				"unlock_items": unlock_items
+			}
+		"invite_commission":
+			var since := 0
+			var due := 0
+			var sources: Array = []
+			var unlock_items: Array = []
+			for raw in invite_commissions(InviteState.STATUS_PENDING):
+				var item: Dictionary = raw
+				var created_at := int(item.get("created_at", 0))
+				var release_at := int(item.get("release_at", 0))
+				if created_at > 0 and (since == 0 or created_at < since):
+					since = created_at
+				if release_at > 0 and (due == 0 or release_at < due):
+					due = release_at
+				var label := "%s · %s" % [str(item.get("story_title", "Tác phẩm")), str(item.get("chapter_label", "Chương"))]
+				sources.append(label)
+				unlock_items.append({
+					"label": label,
+					"amount_ink": float(item.get("commission_ink", 0.0)),
+					"since": created_at,
+					"unlock_at": release_at,
+					"unlock": "Tự chuyển sang số dư khả dụng nếu không bị thu hồi do hoàn tiền vi phạm."
+				})
+			return {
+				"reason": "Hoa hồng 1% từ lượt mở khóa của người được mời, đang được giữ để rà soát trước khi cộng vào số dư khả dụng.",
+				"since": since,
+				"unlock_at": due,
+				"unlock": "Tự chuyển vào số dư khả dụng sau 90 ngày nếu không bị thu hồi do hoàn tiền vi phạm.",
+				"sources": sources,
+				"unlock_items": unlock_items
+			}
+		_:
+			return {
+				"reason": "Chênh lệch nhỏ giữa sổ cái và các nhóm khóa, được đối soát tự động.",
+				"since": 0,
+				"unlock_at": 0,
+				"unlock": "Đối soát lại khi các giao dịch liên quan kết thúc.",
+				"sources": []
+			}
 
 
 func totals() -> Dictionary:
@@ -212,15 +545,17 @@ func story_escrows() -> Array:
 
 
 func settlement_plan() -> Dictionary:
-	if str(appeal.get("status", "")) == WalletVaultTypes.APPEAL_LOST:
-		var stored: Dictionary = appeal.get("settlement", {})
-		if not stored.is_empty():
-			return stored
-	var pool := 1000.0
-	if not appeal.is_empty():
-		pool += float(appeal.get("deposit_ink", WalletVaultTypes.APPEAL_DEPOSIT_INK))
-	return WalletVaultEngine.violation_split(pool, WalletVaultData.reporters(), WalletVaultData.moderators())
-
+	var stored: Dictionary = appeal.get("settlement", {})
+	if not stored.is_empty():
+		return stored
+	if appeal.is_empty():
+		return {}
+	var pool := float(appeal.get("forfeited_pool_ink", 0.0))
+	var reporters: Array = appeal.get("reporters", [])
+	var moderators: Array = appeal.get("moderators", [])
+	if pool <= 0.0 or (reporters.is_empty() and moderators.is_empty()):
+		return {}
+	return WalletVaultEngine.violation_split(pool, reporters, moderators)
 
 func ledger_entries(filter_key: String = WalletVaultTypes.FILTER_ALL) -> Array:
 	var rows: Array = []
@@ -228,6 +563,32 @@ func ledger_entries(filter_key: String = WalletVaultTypes.FILTER_ALL) -> Array:
 		rows.append(entry)
 	for entry in wallet.ledger:
 		rows.append(WalletVaultEngine.map_wallet_entry(entry))
+	for raw in invite_commissions(InviteState.STATUS_PENDING):
+		var item: Dictionary = raw
+		var amount := snappedf(float(item.get("commission_ink", 0.0)), 0.01)
+		if amount <= 0.0:
+			continue
+		var story_title := str(item.get("story_title", "Tác phẩm"))
+		var invitee_label := str(item.get("invitee_label", item.get("invitee_account_id", "người được mời")))
+		var created_at := int(item.get("created_at", 0))
+		var release_at := int(item.get("release_at", 0))
+		rows.append({
+			"id": "INVITE-LOCKED-%s" % str(item.get("id", "")),
+			"type": "invite_commission_locked",
+			"label": "Hoa hồng mã mời · %s" % story_title,
+			"detail": "Hoa hồng 1% từ lượt mở khóa của %s · %s, đang chờ hết kỳ rà soát 90 ngày." % [invitee_label, str(item.get("chapter_label", "Chương"))],
+			"change": amount,
+			"display_ink": amount,
+			"unit": "INK",
+			"status": "Đang khóa 90 ngày",
+			"at": WalletVaultEngine.short_date_label(created_at) if created_at > 0 else "—",
+			"at_unix": created_at,
+			"deadline_at": release_at,
+			"deadline_days": InviteState.LOCK_DAYS,
+			"category": WalletVaultTypes.FILTER_LOCKED90,
+			"external": false,
+			"simulation_only": wallet.save_path.begins_with("user://inkbay_sandbox/")
+		})
 	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		var at_a := int(a.get("at_unix", 0))
 		var at_b := int(b.get("at_unix", 0))
@@ -443,50 +804,8 @@ func release_due_translations() -> Array:
 
 # ---------------------------------------------------------------- cọc tố cáo 30 ngày
 
-func add_report_reader(id: String) -> Dictionary:
-	var window := _find(reports, id)
-	if window.is_empty():
-		return {"ok": false, "message": "Không tìm thấy vụ tố cáo."}
-	if str(window.get("status", "")) != WalletVaultTypes.REPORT_COLLECTING:
-		return {"ok": false, "message": "Cửa sổ gom tố cáo đã đóng."}
-	var readers: Array = window.get("readers", [])
-	if readers.size() >= WalletVaultTypes.REPORT_MIN_READERS:
-		return {"ok": false, "message": "Vụ việc đã đủ 5 độc giả và đang ở phễu Trung tâm Tố cáo."}
-	var pool := WalletVaultData.reporters()
-	var used: Array = []
-	for row in readers:
-		used.append(str(row.get("name", "")))
-	var chosen := "Độc giả %d" % (readers.size() + 1)
-	for row in pool:
-		if not used.has(str(row.get("name", ""))):
-			chosen = str(row.get("name", chosen))
-			break
-	readers.append({"name": chosen, "at": now()})
-	window["readers"] = readers
-	if readers.size() >= WalletVaultTypes.REPORT_MIN_READERS:
-		window["status"] = WalletVaultTypes.REPORT_OPEN
-		window["opened_funnel_at"] = now()
-		_add_ledger(
-			WalletVaultTypes.TYPE_REPORT_LOCK,
-			"Đủ 5 độc giả · mở phễu tố cáo",
-			0.0,
-			"Đã mở phễu",
-			"“%s” đã đạt 5/5 độc giả khác nhau trong 30 ngày; hồ sơ chuyển lên Trung tâm Tố cáo và mở phễu 48 giờ." % str(window.get("story_title", "Tác phẩm")),
-			{"story": str(window.get("story_title", "")), "bucket": WalletVaultTypes.BUCKET_REPORT}
-		)
-	else:
-		_add_ledger(
-			WalletVaultTypes.TYPE_REPORT_LOCK,
-			"Thêm lượt tố cáo · %s" % chosen,
-			0.0,
-			"Đang gom",
-			"Vụ “%s” hiện có %d/%d độc giả trong cửa sổ 30 ngày." % [str(window.get("story_title", "Tác phẩm")), readers.size(), WalletVaultTypes.REPORT_MIN_READERS],
-			{"story": str(window.get("story_title", "")), "bucket": WalletVaultTypes.BUCKET_REPORT}
-		)
-	_save()
-	changed.emit()
-	return {"ok": true, "message": "Đã thêm lượt tố cáo của %s · %d/%d độc giả." % [chosen, readers.size(), WalletVaultTypes.REPORT_MIN_READERS], "window": window}
-
+func add_report_reader(_id: String) -> Dictionary:
+	return {"ok": false, "message": "Chỉ người dùng đã xác thực mới có thể gửi tố cáo; không thể thêm độc giả giả."}
 
 func expire_report(id: String) -> Dictionary:
 	var window := _find(reports, id)
@@ -496,7 +815,7 @@ func expire_report(id: String) -> Dictionary:
 		return {"ok": false, "message": "Cọc tố cáo của vụ này đã được hoàn trước đó."}
 	var current := WalletVaultEngine.report_state(window, now())
 	if current != WalletVaultTypes.REPORT_EXPIRED:
-		return {"ok": false, "message": "Vụ việc chưa quá hạn 30 ngày hoặc đã đủ ngưỡng 5 độc giả."}
+		return {"ok": false, "message": "Vụ việc chưa đến mốc hoàn cọc: còn trong cửa sổ 30 ngày hoặc đã đủ điều kiện mở kiểm duyệt."}
 	var deposit := float(window.get("deposit_ink", WalletVaultTypes.REPORT_DEPOSIT_INK))
 	window["status"] = WalletVaultTypes.REPORT_EXPIRED
 	window["closed_at"] = now()
@@ -584,7 +903,7 @@ func resolve_appeal(won: bool) -> Dictionary:
 			"Hoàn cọc khiếu nại · %s" % title,
 			deposit,
 			"Đã hoàn",
-			"Khiếu nại được chấp nhận: kết luận KHÔNG VI PHẠM, ký quỹ %s của tác phẩm giữ nguyên chu kỳ 90 ngày và hoàn %s cọc khiếu nại." % [WalletVaultEngine.ink_pi_label(WalletVaultTypes.STORY_DEPOSIT_INK), WalletVaultEngine.ink_pi_label(deposit)],
+			"Khiếu nại được chấp nhận: kết luận KHÔNG VI PHẠM, ký quỹ %s của tác phẩm giữ nguyên chu kỳ 365 ngày và hoàn %s cọc khiếu nại." % [WalletVaultEngine.ink_pi_label(WalletVaultTypes.STORY_DEPOSIT_INK), WalletVaultEngine.ink_pi_label(deposit)],
 			{"story": title, "bucket": WalletVaultTypes.BUCKET_APPEAL}
 		)
 		last_event = "Khiếu nại THẮNG · hoàn %s · ký quỹ 1.000 INK giữ nguyên." % WalletVaultEngine.ink_pi_label(deposit)
@@ -709,26 +1028,6 @@ func refund_due_stakes() -> Array:
 
 # ---------------------------------------------------------------- Tip trực tiếp
 
-func receive_tip(amount_ink: float, reader_name: String, story_title: String) -> Dictionary:
-	var amount := snappedf(amount_ink, 0.01)
-	if amount <= 0.0:
-		return {"ok": false, "message": "Số INK tip phải lớn hơn 0."}
-	_credit(amount)
-	wallet.save_now()
-	_add_ledger(
-		WalletVaultTypes.TYPE_TIP,
-		"Tip trực tiếp · %s" % story_title,
-		amount,
-		"Hoàn tất",
-		"%s INK từ độc giả %s. Tip cộng thẳng vào số dư khả dụng, không bị khóa 90 ngày." % [WalletVaultEngine.ink_pi_label(amount), reader_name],
-		{"story": story_title, "reader": reader_name, "bucket": WalletVaultTypes.BUCKET_TIP}
-	)
-	last_event = "Đã nhận %s tip trực tiếp." % WalletVaultEngine.ink_pi_label(amount)
-	_save()
-	changed.emit()
-	return {"ok": true, "message": last_event, "amount_ink": amount}
-
-
 # ---------------------------------------------------------------- ký quỹ tác phẩm
 
 func release_story_escrow(story_id: String) -> Dictionary:
@@ -738,12 +1037,12 @@ func release_story_escrow(story_id: String) -> Dictionary:
 		if str(escrow.get("status", "")) != AuthorPublishTypes.STATUS_SAFE:
 			return {"ok": false, "message": "Ký quỹ không ở trạng thái an toàn để hoàn."}
 		if now() < int(escrow.get("refund_due_at", now())):
-			return {"ok": false, "message": "Còn %d ngày nữa mới hết chu kỳ ký quỹ 90 ngày." % WalletVaultEngine.days_left(int(escrow.get("refund_due_at", now())), now())}
+			return {"ok": false, "message": "Còn %d ngày nữa mới hết chu kỳ ký quỹ 365 ngày." % WalletVaultEngine.days_left(int(escrow.get("refund_due_at", now())), now())}
 		var amount := float(escrow.get("deposit_ink", WalletVaultTypes.STORY_DEPOSIT_INK))
 		var result: Dictionary = wallet.refund_story_escrow(
 			story_id,
-			"Hoàn ký quỹ 90 ngày · %s" % str(escrow.get("title", "Tác phẩm")),
-			"Không có vi phạm trong 90 ngày: hoàn đủ %s." % WalletVaultEngine.ink_pi_label(amount)
+			"Hoàn ký quỹ 365 ngày · %s" % str(escrow.get("title", "Tác phẩm")),
+			"Không có vi phạm trong 365 ngày: hoàn đủ %s." % WalletVaultEngine.ink_pi_label(amount)
 		)
 		if not bool(result.get("ok", false)):
 			return result
@@ -752,7 +1051,7 @@ func release_story_escrow(story_id: String) -> Dictionary:
 		escrow["resolution"] = {
 			"verdict": AuthorPublishTypes.VERDICT_CLEAN,
 			"at": now(),
-			"message": "Hết 90 ngày sạch vi phạm: hoàn đủ 1.000 INK về ví khả dụng."
+			"message": "Hết 365 ngày sạch vi phạm: hoàn đủ 1.000 INK về ví khả dụng."
 		}
 		wallet_delta = snappedf(wallet_delta + amount, 0.01)
 		wallet.save_now()
@@ -806,43 +1105,49 @@ func advance_days(days: int) -> Dictionary:
 	}
 
 
-func reset_demo() -> Dictionary:
-	if wallet_delta > 0.0:
-		wallet.available_leaf = snappedf(maxf(0.0, wallet.available_leaf - wallet_delta), 0.01)
-	elif wallet_delta < 0.0:
-		wallet.available_leaf = snappedf(wallet.available_leaf + absf(wallet_delta), 0.01)
+func reset_progress() -> Dictionary:
+	return {"ok": false, "message": AppLanguage.t("Không có dữ liệu cần đặt lại; ví chỉ chứa khoản thật.")}
+
+
+func reset_sandbox_account() -> void:
+	if not save_path.begins_with("user://inkbay_sandbox/"):
+		return
+	translation = []
+	reports = []
+	appeal = {}
+	stakes = []
+	ledger = []
 	wallet_delta = 0.0
-	now_override = 0
-	var seed_escrow := wallet.escrow_record(AuthorPublishData.SEED_STORY_ID)
-	var restore_escrow := false
-	if not seed_escrow.is_empty():
-		var previous_status := str(seed_escrow.get("status", ""))
-		restore_escrow = previous_status == AuthorPublishTypes.STATUS_REFUNDED or previous_status == AuthorPublishTypes.STATUS_FORFEITED
-		if previous_status == AuthorPublishTypes.STATUS_REFUNDED:
-			wallet.story_escrow_locked_leaf = snappedf(wallet.story_escrow_locked_leaf + 0.0, 0.01)
-		var started := _system_now() - AuthorPublishData.SEED_DAYS_ELAPSED * 86400
-		seed_escrow["started_at"] = started
-		seed_escrow["refund_due_at"] = started + AuthorPublishTypes.STORY_DEPOSIT_DAYS * 86400
-		seed_escrow["status"] = AuthorPublishTypes.STATUS_SAFE
-		seed_escrow["refunded_at"] = 0
-		seed_escrow["resolved_at"] = 0
-		seed_escrow["resolution"] = {}
-	if restore_escrow:
-		wallet.story_escrow_locked_leaf = snappedf(wallet.story_escrow_locked_leaf + WalletVaultTypes.STORY_DEPOSIT_INK, 0.01)
-	_seed(_system_now())
-	last_event = "Đã đặt lại kịch bản ví mẫu."
-	wallet.save_now()
+	_seq = 0
+	last_event = "Ví sandbox đã được đặt lại cho tài khoản đang hoạt động."
 	_save()
 	changed.emit()
-	return {"ok": true, "message": last_event}
 
+
+func reset_sandbox_reports() -> void:
+	if not save_path.begins_with("user://inkbay_sandbox/"):
+		return
+	reports = []
+	appeal = {}
+	var report_kinds := [
+		WalletVaultTypes.TYPE_REPORT_LOCK, WalletVaultTypes.TYPE_REPORT_REFUND,
+		WalletVaultTypes.TYPE_APPEAL_LOCK, WalletVaultTypes.TYPE_APPEAL_REFUND,
+		WalletVaultTypes.TYPE_APPEAL_FORFEIT, WalletVaultTypes.TYPE_REPORTER_SHARE,
+		WalletVaultTypes.TYPE_MODERATOR_SHARE
+	]
+	ledger = ledger.filter(func(raw: Variant) -> bool:
+		return not (raw is Dictionary) or str((raw as Dictionary).get("type", "")) not in report_kinds
+	)
+	last_event = "Dữ liệu tố cáo và khiếu nại sandbox của tài khoản đã được đặt lại."
+	_save()
+	changed.emit()
 
 # ---------------------------------------------------------------- lưu trữ
 
 func _save() -> void:
 	if not persist_enabled:
 		return
-	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	var file := FileAccess.open(save_path, FileAccess.WRITE)
 	if file == null:
 		return
 	var payload := {
@@ -862,9 +1167,9 @@ func _save() -> void:
 
 
 func _load() -> void:
-	if not FileAccess.file_exists(SAVE_PATH):
+	if not FileAccess.file_exists(save_path):
 		return
-	var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	var file := FileAccess.open(save_path, FileAccess.READ)
 	if file == null:
 		return
 	var parsed: Variant = JSON.parse_string(file.get_as_text())

@@ -2,7 +2,7 @@ class_name ComicEngine
 extends RefCounted
 
 ## Hàm thuần cho phân hệ truyện tranh: chuẩn kích thước ảnh, bài test đúng 10 ảnh,
-## lọc đơn theo chứng chỉ, cọc 200 INK, khóa 1 dịch giả/ngôn ngữ và hàng chờ 30 ngày.
+## lọc đơn theo chứng chỉ, cọc 100 INK, khóa 1 dịch giả/ngôn ngữ và hàng chờ 30 ngày.
 ## Không đọc/ghi state, không phát INK.
 
 const MARKET = preload("res://scripts/translator_marketplace_engine.gd")
@@ -200,8 +200,8 @@ static func validate_publish(draft: Dictionary, available_ink: float, already_fu
 	}
 
 
-static func make_post(comic: Dictionary, chapter_index: int, image_ids: Array, language: String, language_name: String) -> Dictionary:
-	return {
+static func make_post(comic: Dictionary, chapter_index: int, image_ids: Array, language: String, language_name: String, split: Dictionary = {}) -> Dictionary:
+	var post := {
 		"id": "cp_%s_%s" % [str(comic.get("id", "c")), MARKET.normalize_code(language)],
 		"story_id": str(comic.get("id", "")),
 		"story_title": str(comic.get("title", "")),
@@ -214,9 +214,17 @@ static func make_post(comic: Dictionary, chapter_index: int, image_ids: Array, l
 		"name": language_name,
 		"chapter_index": maxi(1, chapter_index),
 		"test_image_ids": image_ids.duplicate(),
-		"status": "Đang mở",
-		"share": 20
+		"status": "Đang mở"
 	}
+	# Tỷ lệ chia do tác giả đặt trong form đăng tin: nền tảng 10%, dịch giả
+	# nhận đúng phần tác giả chọn, tác giả nhận 90% còn lại. Không có tỷ lệ
+	# thì bài dịch chưa được phép mở khóa (lớp ví trả split_unset).
+	if not split.is_empty() and split.has("translator_pct"):
+		var translator_pct := clampf(snappedf(float(split.get("translator_pct", 0.0)), 1.0), 10.0, 80.0)
+		post["translator_pct"] = translator_pct
+		post["author_pct"] = 90.0 - translator_pct
+		post["platform_pct"] = 10.0
+	return post
 
 
 static func job_cert_ok(post: Dictionary, active_pairs: Array) -> bool:

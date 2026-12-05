@@ -7,6 +7,7 @@ extends RefCounted
 var wallet: WalletState
 var store: Variant
 var report_center: Variant
+var now_override := 0
 
 
 func _init(p_wallet: WalletState, p_store: Variant, p_report_center: Variant = null) -> void:
@@ -16,7 +17,7 @@ func _init(p_wallet: WalletState, p_store: Variant, p_report_center: Variant = n
 
 
 func _now() -> int:
-	return int(Time.get_unix_time_from_system())
+	return now_override if now_override > 0 else int(Time.get_unix_time_from_system())
 
 
 func _save() -> void:
@@ -24,18 +25,22 @@ func _save() -> void:
 		wallet.save_now()
 
 
-## Ký quỹ thuộc đúng tài khoản đang đăng nhập. Ví mô phỏng dùng chung, nên
-# nếu không lọc theo chủ sở hữu thì Studio của độc giả sẽ thấy cọc của Hạ Vũ.
+## Ký quỹ thuộc đúng tài khoản đang đăng nhập. Ví dùng chung cho nhiều tài
+# khoản, nên nếu không lọc theo chủ sở hữu thì Studio sẽ thấy cọc của người khác.
 func _escrow_owned(escrow: Dictionary) -> bool:
 	if store == null:
 		return true
 	var author := str(escrow.get("author", "")).strip_edges()
-	var account_name := str(store.current_author_name())
+	var account_name := ""
+	if store.has_method("current_author_name"):
+		account_name = str(store.current_author_name())
 	if not author.is_empty() and not account_name.is_empty():
 		return author == account_name
 	var account_id := str(escrow.get("author_user_id", ""))
 	if account_id.is_empty():
 		return false
+	if not store.has_method("current_author_account_id"):
+		return true
 	return account_id == str(store.current_author_account_id())
 
 
@@ -77,39 +82,6 @@ func total_locked_ink() -> float:
 	return snappedf(total, 0.01)
 
 
-func ensure_demo(at: int = 0) -> void:
-	var now := _now() if at <= 0 else at
-	if store == null:
-		return
-	var account_name := str(store.current_author_name())
-	if not store.is_seeded_author(account_name):
-		return
-	var seed_story: Dictionary = store.story_by_id(AuthorPublishData.SEED_STORY_ID)
-	if seed_story.is_empty() or str(seed_story.get("author", "")) != account_name:
-		return
-	if bool(wallet.story_escrow_seeded):
-		_sync_moderator_lock()
-		return
-	wallet.story_escrow_seeded = true
-	if not escrow_for(AuthorPublishData.SEED_STORY_ID).is_empty():
-		_sync_moderator_lock()
-		_save()
-		return
-	if wallet.available_leaf + 0.000001 < AuthorPublishTypes.STORY_DEPOSIT_INK:
-		_save()
-		return
-	var lock := wallet.lock_story_escrow(
-		AuthorPublishTypes.STORY_DEPOSIT_INK,
-		AuthorPublishData.SEED_STORY_ID,
-		"Ký quỹ tác phẩm · %s" % AuthorPublishData.SEED_STORY_TITLE,
-		"Khóa 1.000 INK trong 90 ngày cho tác phẩm đã xuất bản."
-	)
-	if bool(lock.get("ok", false)):
-		wallet.story_escrows.append(AuthorPublishData.seed_escrow(now))
-	_sync_moderator_lock()
-	_save()
-
-
 func _sync_moderator_lock() -> void:
 	if store == null:
 		return
@@ -125,13 +97,21 @@ func publish_story(story: Dictionary, proof: Dictionary, at: int = 0) -> Diction
 	if story_id.is_empty():
 		return {"ok": false, "message": "Tác phẩm chưa có mã định danh."}
 	var current := escrow_for(story_id)
-	if not current.is_empty() and AuthorPublishTypes.is_active(str(current.get("status", ""))):
-		return {"ok": true, "message": "Tác phẩm đã có ký quỹ 1.000 INK; không trừ thêm.", "escrow": current, "already_funded": true}
+	if not current.is_empty():
+		if str(current.get("status", "")) == AuthorPublishTypes.STATUS_FORFEITED:
+			return {"ok": false, "message": "Tác phẩm đã bị kết luận vi phạm và thu hồi ký quỹ; không thể đăng lại.", "escrow": current, "already_funded": false}
+		var message := "Tác phẩm đã ký quỹ 1.000 INK đúng một lần; không trừ thêm."
+		if str(current.get("status", "")) == AuthorPublishTypes.STATUS_REFUNDED:
+			message = "Tác phẩm đã hoàn cọc 1.000 INK; chỉnh sửa không cần đặt cọc lại."
+		return {"ok": true, "message": message, "escrow": current, "already_funded": true}
+	var penalty := ViolationPenaltyEngine.can_publish_new(escrows(), now)
+	if not bool(penalty.get("ok", true)):
+		return {"ok": false, "message": str(penalty.get("message", "Đang trong thời hạn phạt đăng truyện mới.")), "ban": penalty.get("ban", {})}
 	var lock: Dictionary = wallet.lock_story_escrow(
 		AuthorPublishTypes.STORY_DEPOSIT_INK,
 		story_id,
 		"Ký quỹ tác phẩm · %s" % title,
-		"Khóa 1.000 INK trong 90 ngày; hoàn đủ nếu không vi phạm."
+		"Khóa 1.000 INK trong 365 ngày; hoàn đủ nếu không vi phạm."
 	)
 	if not bool(lock.get("ok", false)):
 		return lock
@@ -150,7 +130,8 @@ func publish_story(story: Dictionary, proof: Dictionary, at: int = 0) -> Diction
 		story_author,
 		story_author_id,
 		proof,
-		now
+		now,
+		AuthorPublishEngine.story_meta(story)
 	)
 	wallet.story_escrows.append(escrow)
 	var badge_activated := false
@@ -159,7 +140,7 @@ func publish_story(story: Dictionary, proof: Dictionary, at: int = 0) -> Diction
 		badge_activated = true
 	var moderator := lock_moderator_role("author")
 	_save()
-	var message := "Đã khóa 1.000 INK ký quỹ 90 ngày."
+	var message := "Đã khóa 1.000 INK ký quỹ 365 ngày."
 	if badge_activated:
 		message += " Huy hiệu Tác giả đã kích hoạt."
 	if bool(moderator.get("ok", false)):
@@ -185,7 +166,9 @@ func update_proof(story_id: String, proof: Dictionary) -> void:
 func lock_moderator_role(role: String) -> Dictionary:
 	if report_center == null:
 		return {"ok": false, "message": "Chưa có hồ sơ kiểm duyệt trong phiên này."}
-	var account_id := str(store.current_author_account_id()) if store != null else AuthorPublishData.AUTHOR_USER_ID
+	var account_id := AuthorPublishData.AUTHOR_USER_ID
+	if store != null and store.has_method("current_author_account_id"):
+		account_id = str(store.current_author_account_id())
 	if report_center.has_method("convert_moderator_role_for"):
 		return report_center.convert_moderator_role_for(account_id, role)
 	return report_center.convert_moderator_role(role)
@@ -194,7 +177,9 @@ func lock_moderator_role(role: String) -> Dictionary:
 func moderator_profile() -> Dictionary:
 	if report_center == null:
 		return {}
-	var account_id := str(store.current_author_account_id()) if store != null else AuthorPublishData.AUTHOR_USER_ID
+	var account_id := AuthorPublishData.AUTHOR_USER_ID
+	if store != null and store.has_method("current_author_account_id"):
+		account_id = str(store.current_author_account_id())
 	if report_center.has_method("moderator_profile_for"):
 		return report_center.moderator_profile_for(account_id)
 	return {}
@@ -218,144 +203,11 @@ func moderator_status_label() -> String:
 	return "Đang hoạt động · sẽ khóa khi đăng tác phẩm"
 
 
-func report_notice(story_id: String, consensus_permille: int = 920, at: int = 0) -> Dictionary:
-	var now := _now() if at <= 0 else at
-	var escrow := escrow_for(story_id)
-	if escrow.is_empty():
-		return {"ok": false, "message": "Không tìm thấy tác phẩm đang ký quỹ."}
-	if str(escrow.get("status", "")) != AuthorPublishTypes.STATUS_SAFE:
-		return {"ok": false, "message": "Tác phẩm không ở trạng thái an toàn để nhận thông báo mới."}
-	if consensus_permille < AuthorPublishTypes.CONSENSUS_MIN_PERMILLE:
-		return {"ok": false, "message": "Tỷ lệ đồng thuận phải đạt tối thiểu 90%."}
-	escrow["status"] = AuthorPublishTypes.STATUS_NOTICE
-	escrow["notice"] = {
-		"case_id": "demo_%s" % story_id,
-		"reason": "Đạo nhái",
-		"consensus_permille": consensus_permille,
-		"reporter_count": AuthorPublishData.REPORTER_NAMES.size(),
-		"at": now,
-		"summary": "10/10 phiếu hợp lệ, đồng thuận %d%% rằng tác phẩm vi phạm." % AuthorPublishEngine.consensus_percent(consensus_permille)
-	}
-	_save()
-	return {"ok": true, "message": "Đã ghi thông báo tố cáo đạt %d%% đồng thuận." % AuthorPublishEngine.consensus_percent(consensus_permille), "escrow": escrow}
+func report_notice(_story_id: String, _consensus_permille: int = 0, _at: int = 0) -> Dictionary:
+	return {"ok": false, "message": "Kết luận và thông báo vi phạm chỉ được tạo tại Trung tâm kiểm duyệt."}
 
-
-func submit_appeal(story_id: String, reason: String, evidence: String, at: int = 0) -> Dictionary:
-	var now := _now() if at <= 0 else at
-	var escrow := escrow_for(story_id)
-	if escrow.is_empty():
-		return {"ok": false, "message": "Không tìm thấy tác phẩm."}
-	if str(escrow.get("status", "")) != AuthorPublishTypes.STATUS_NOTICE:
-		return {"ok": false, "message": "Chỉ khiếu nại được khi có thông báo tố cáo ≥ 90% đồng thuận."}
-	var clean_reason := reason.strip_edges()
-	var clean_evidence := evidence.strip_edges()
-	if clean_reason.length() < 8:
-		return {"ok": false, "message": "Nêu lý do phản biện ít nhất 8 ký tự."}
-	if clean_evidence.length() < 12:
-		return {"ok": false, "message": "Bổ sung bằng chứng phản biện ít nhất 12 ký tự."}
-	var lock: Dictionary = wallet.lock_appeal_deposit(
-		AuthorPublishTypes.APPEAL_DEPOSIT_INK,
-		"Cọc khiếu nại · %s" % str(escrow.get("title", "Tác phẩm")),
-		"Khóa 100 INK để xét duyệt lại kết luận Cấp 1.",
-		str(escrow.get("story_id", ""))
-	)
-	if not bool(lock.get("ok", false)):
-		return lock
-	escrow["status"] = AuthorPublishTypes.STATUS_APPEAL
-	escrow["appeal"] = {
-		"state": "submitted",
-		"reason": clean_reason,
-		"evidence": clean_evidence,
-		"deposit_ink": AuthorPublishTypes.APPEAL_DEPOSIT_INK,
-		"requested_at": now,
-		"route": "Cấp 2 & Cấp 3 xét duyệt lại"
-	}
-	_save()
-	return {"ok": true, "message": "Đã nhận khiếu nại · cọc 100 INK · chuyển Cấp 2 & Cấp 3.", "escrow": escrow}
-
-
-func resolve_appeal(story_id: String, violation: bool, at: int = 0) -> Dictionary:
-	var now := _now() if at <= 0 else at
-	var escrow := escrow_for(story_id)
-	if escrow.is_empty():
-		return {"ok": false, "message": "Không tìm thấy tác phẩm."}
-	if str(escrow.get("status", "")) != AuthorPublishTypes.STATUS_APPEAL:
-		return {"ok": false, "message": "Tác phẩm không có khiếu nại đang chờ xét duyệt."}
-	if not violation:
-		wallet.release_appeal_deposit(
-			AuthorPublishTypes.APPEAL_DEPOSIT_INK,
-			"Hoàn cọc khiếu nại · %s" % str(escrow.get("title", "Tác phẩm")),
-			"Khiếu nại được chấp nhận: giữ nguyên chu kỳ 90 ngày và hoàn 100 INK.",
-			story_id
-		)
-		escrow["status"] = AuthorPublishTypes.STATUS_SAFE
-		escrow["appeal"]["state"] = "overturned"
-		escrow["resolution"] = {
-			"verdict": AuthorPublishTypes.VERDICT_CLEAN,
-			"at": now,
-			"message": "Kết luận cuối cùng: KHÔNG VI PHẠM. Cọc 1.000 INK tiếp tục chu kỳ 90 ngày; hoàn 100 INK khiếu nại."
-		}
-		_save()
-		return {"ok": true, "message": "Khiếu nại thành công · hoàn 100 INK · giữ ký quỹ 90 ngày.", "escrow": escrow}
-	wallet.forfeit_appeal_deposit(
-		AuthorPublishTypes.APPEAL_DEPOSIT_INK,
-		"Tịch thu cọc khiếu nại · %s" % str(escrow.get("title", "Tác phẩm")),
-		"Khiếu nại thất bại: tịch thu 100 INK cùng 1.000 INK cọc tác phẩm.",
-		story_id
-	)
-	wallet.forfeit_story_escrow(
-		story_id,
-		"Tịch thu ký quỹ · %s" % str(escrow.get("title", "Tác phẩm")),
-		"Kết luận VI PHẠM: tịch thu 1.000 INK, chia 20% / 80%."
-	)
-	var plan := AuthorPublishEngine.distribution(
-		AuthorPublishTypes.VERDICT_VIOLATION,
-		true,
-		AuthorPublishData.reporters(),
-		AuthorPublishData.moderators()
-	)
-	escrow["status"] = AuthorPublishTypes.STATUS_FORFEITED
-	escrow["appeal"]["state"] = "upheld"
-	escrow["settlement"] = plan
-	escrow["resolution"] = {
-		"verdict": AuthorPublishTypes.VERDICT_VIOLATION,
-		"at": now,
-		"message": "Kết luận cuối cùng: VI PHẠM. Tịch thu 1.100 INK (1.000 cọc tác phẩm + 100 cọc khiếu nại)."
-	}
-	escrow["resolved_at"] = now
-	_save()
-	return {"ok": true, "message": "Khiếu nại thất bại · tịch thu 1.100 INK · chia 220 / 880.", "escrow": escrow, "settlement": plan}
-
-
-func forfeit_without_appeal(story_id: String, at: int = 0) -> Dictionary:
-	var now := _now() if at <= 0 else at
-	var escrow := escrow_for(story_id)
-	if escrow.is_empty():
-		return {"ok": false, "message": "Không tìm thấy tác phẩm."}
-	if str(escrow.get("status", "")) != AuthorPublishTypes.STATUS_NOTICE:
-		return {"ok": false, "message": "Tác phẩm không có thông báo tố cáo đang chờ kết luận."}
-	wallet.forfeit_story_escrow(
-		story_id,
-		"Tịch thu ký quỹ · %s" % str(escrow.get("title", "Tác phẩm")),
-		"Tác giả không khiếu nại: tịch thu 1.000 INK, chia 20% / 80%."
-	)
-	var plan := AuthorPublishEngine.distribution(
-		AuthorPublishTypes.VERDICT_VIOLATION,
-		false,
-		AuthorPublishData.reporters(),
-		AuthorPublishData.moderators()
-	)
-	escrow["status"] = AuthorPublishTypes.STATUS_FORFEITED
-	escrow["settlement"] = plan
-	escrow["resolution"] = {
-		"verdict": AuthorPublishTypes.VERDICT_VIOLATION,
-		"at": now,
-		"message": "Kết luận cuối cùng: VI PHẠM (không khiếu nại). Tịch thu 1.000 INK."
-	}
-	escrow["resolved_at"] = now
-	_save()
-	return {"ok": true, "message": "Đã chốt VI PHẠM · tịch thu 1.000 INK · chia 200 / 800.", "escrow": escrow, "settlement": plan}
-
+func submit_appeal(_story_id: String, _reason: String, _evidence: String, _at: int = 0) -> Dictionary:
+	return {"ok": false, "message": "Khiếu nại 72 giờ và cọc 100 INK được xử lý tại Trung tâm kiểm duyệt."}
 
 func advance_days(days: int, at: int = 0) -> Dictionary:
 	var now := _now() if at <= 0 else at
@@ -376,12 +228,16 @@ func process_refunds(at: int = 0) -> Array:
 	for escrow in wallet.story_escrows:
 		if str(escrow.get("status", "")) != AuthorPublishTypes.STATUS_SAFE:
 			continue
+		var started_at := int(escrow.get("started_at", now))
+		var canonical_due := AuthorPublishTypes.STORY_DEPOSIT_SECONDS + started_at
+		if int(escrow.get("refund_due_at", 0)) < canonical_due:
+			escrow["refund_due_at"] = canonical_due
 		if now < int(escrow.get("refund_due_at", 0)):
 			continue
 		var result: Dictionary = wallet.refund_story_escrow(
 			str(escrow.get("story_id", "")),
-			"Hoàn ký quỹ 90 ngày · %s" % str(escrow.get("title", "Tác phẩm")),
-			"Không có vi phạm trong 90 ngày: hoàn đủ 1.000 INK."
+			"Hoàn ký quỹ 365 ngày · %s" % str(escrow.get("title", "Tác phẩm")),
+			"Không có vi phạm trong 365 ngày: hoàn đủ 1.000 INK."
 		)
 		if bool(result.get("ok", false)):
 			escrow["status"] = AuthorPublishTypes.STATUS_REFUNDED
@@ -389,7 +245,7 @@ func process_refunds(at: int = 0) -> Array:
 			escrow["resolution"] = {
 				"verdict": AuthorPublishTypes.VERDICT_CLEAN,
 				"at": now,
-				"message": "Hết 90 ngày sạch vi phạm: hoàn đủ 1.000 INK về ví khả dụng."
+				"message": "Hết 365 ngày sạch vi phạm: hoàn đủ 1.000 INK về ví khả dụng."
 			}
 			refunded.append(str(escrow.get("story_id", "")))
 	_save()

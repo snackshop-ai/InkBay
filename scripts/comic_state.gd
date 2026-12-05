@@ -22,14 +22,13 @@ var selections: Dictionary = {}
 var published: Array = []
 var events: Array = []
 var now_offset := 0
-var demo_cert_override: Array = ["en-vi"]
-var cert_override_enabled := false
 
 var upload_images: Array = []
 var draft_origin := "ORIGINAL_CREATION"
-var rights_confirmed := true
+var rights_confirmed := false
 var draft_web2 := {}
 var persist_enabled := true
+var save_path := SAVE_PATH
 
 
 func initialize(p_store: Variant, p_wallet: WalletState, p_author_publish: Variant = null) -> void:
@@ -40,17 +39,6 @@ func initialize(p_store: Variant, p_wallet: WalletState, p_author_publish: Varia
 	for comic in published:
 		if typeof(comic) == TYPE_DICTIONARY:
 			store.register_comic(comic)
-	_ensure_demo()
-	if upload_images.is_empty():
-		upload_images = store.comic_upload_demo()
-	if draft_web2.is_empty():
-		draft_web2 = {
-			"platform": "TruyenTranhWeb2",
-			"url": "https://truyentranh.vn/cho-dem-via-he",
-			"original_author": "Hạ Vũ",
-			"rights_status": AuthorPublishTypes.WEB2_RIGHTS_STATUSES[0],
-			"transparency_note": "Bản đăng lại từ kênh Web2 cá nhân, không chỉnh sửa nội dung."
-		}
 
 
 func now() -> int:
@@ -58,8 +46,6 @@ func now() -> int:
 
 
 func active_pairs() -> Array:
-	if cert_override_enabled:
-		return demo_cert_override.duplicate()
 	return store.active_cert_pairs()
 
 
@@ -119,7 +105,7 @@ func set_selection(story_id: String, chapter_index: int, ids: Array) -> Dictiona
 					blocked["ok"] = false
 					blocked["message"] = "Ảnh %s chưa đạt chuẩn kích thước: %s" % [str(raw_id), str(image_check.get("message", ""))]
 					return blocked
-		selections[story_id] = {"chapter_index": chapter_index, "image_ids": (result.get("ids", []) as Array).duplicate()}
+		selections[story_id] = _selection_record(story_id, chapter_index, (result.get("ids", []) as Array).duplicate())
 		_save()
 		result["selection"] = selections[story_id].duplicate(true)
 	return result
@@ -131,10 +117,19 @@ func toggle_test_image(story_id: String, chapter_index: int, image_id: String) -
 	var next_ids := ENGINE.toggle_selection(ids, image_id)
 	var images := ENGINE.chapter_images(comic(story_id), chapter_index)
 	var check := ENGINE.validate_test_selection(images, next_ids)
-	selections[story_id] = {"chapter_index": chapter_index, "image_ids": next_ids}
+	selections[story_id] = _selection_record(story_id, chapter_index, next_ids)
 	_save()
 	check["selection"] = selections[story_id].duplicate(true)
 	return check
+
+
+func _selection_record(story_id: String, chapter_index: int, ids: Array) -> Dictionary:
+	var record := {"chapter_index": chapter_index, "image_ids": ids}
+	var previous: Dictionary = selections.get(story_id, {})
+	for key in ["author_pct", "translator_pct", "platform_pct"]:
+		if previous.has(key):
+			record[key] = previous.get(key)
+	return record
 
 
 # ---------------------------------------------------------------- đơn tuyển dịch
@@ -153,8 +148,35 @@ func posts() -> Array:
 		if not bool(ENGINE.validate_test_selection(chapter_images, ids).get("ok", false)):
 			continue
 		var target := str(comic_data.get("translation_target", "en"))
-		out.append(ENGINE.make_post(comic_data, chapter_index, ids, target, str(comic_data.get("translation_name", MARKET.language_short(target)))))
+		out.append(ENGINE.make_post(comic_data, chapter_index, ids, target, str(comic_data.get("translation_name", MARKET.language_short(target))), split_for(str(comic_data.get("id", "")))))
 	return out
+
+
+## Tỷ lệ chia do tác giả đặt trong form đăng tin; chưa đặt thì trả {} để
+# lớp ví không tự đoán 60/30.
+func split_for(story_id: String) -> Dictionary:
+	var record: Dictionary = selections.get(story_id, {})
+	if not record.has("translator_pct"):
+		return {}
+	var translator_pct := float(record.get("translator_pct", 0.0))
+	return {
+		"author_pct": float(record.get("author_pct", 90.0 - translator_pct)),
+		"translator_pct": translator_pct,
+		"platform_pct": float(record.get("platform_pct", 10.0))
+	}
+
+
+func set_split(story_id: String, translator_pct: float) -> Dictionary:
+	if not selections.has(story_id):
+		return {"ok": false, "message": "Chọn chương và 10 ảnh bài test trước khi đặt tỷ lệ chia."}
+	var share := clampf(snappedf(translator_pct, 1.0), 10.0, 80.0)
+	var record: Dictionary = selections[story_id]
+	record["translator_pct"] = share
+	record["author_pct"] = 90.0 - share
+	record["platform_pct"] = 10.0
+	selections[story_id] = record
+	_save()
+	return {"ok": true, "translator_pct": share, "author_pct": 90.0 - share}
 
 
 func post_by_id(post_id: String) -> Dictionary:
@@ -315,7 +337,7 @@ func review_report(strong: bool = false) -> Dictionary:
 		"no_machine": base + 6,
 		"reviewers": 5,
 		"reviewer_payout_ink": TYPES.APPLICANT_STAKE_INK / 5.0,
-		"review_days": 3
+		"review_days": 10
 	}
 
 
@@ -455,6 +477,45 @@ func _register_contract(application: Dictionary, post: Dictionary) -> Dictionary
 	return contract
 
 
+## Chấm dứt hợp đồng dịch tranh do vi phạm chất lượng: gỡ đúng suất
+# (work_id, targetLanguage) khỏi `accepted` để ngôn ngữ mở lại cho dịch giả khác,
+# đánh dấu hồ sơ/hợp đồng đã chấm dứt và giữ nguyên tiền mở khóa chương trước đó.
+func release_quality_contract(story_id: String, language: String, application_id: String, note: String = "") -> Dictionary:
+	var code := MARKET.normalize_code(language)
+	if story_id.is_empty() or code.is_empty():
+		return {"ok": false, "released": false, "marked": false}
+	var key := accepted_key(story_id, code)
+	var released := false
+	if accepted.has(key):
+		var row: Variant = accepted[key]
+		var row_app := ""
+		if typeof(row) == TYPE_DICTIONARY:
+			row_app = str((row as Dictionary).get("application_id", ""))
+		if application_id.is_empty() or row_app == application_id:
+			accepted.erase(key)
+			released = true
+	var marked := false
+	for application in applications:
+		if not application_id.is_empty():
+			if str(application.get("id", "")) != application_id:
+				continue
+		elif str(application.get("story_id", "")) != story_id or MARKET.normalize_code(str(application.get("language", ""))) != code:
+			continue
+		if str(application.get("status", "")) != TYPES.STATUS_ACCEPTED:
+			continue
+		application["status"] = TYPES.STATUS_TERMINATED
+		application["terminated_at"] = now()
+		application["termination_reason"] = note
+		application["quality_breach_status"] = "TERMINATED"
+		application["chapter_refund_policy"] = "NO_REFUND"
+		application["chapter_refund_on_breach"] = false
+		marked = true
+	if released or marked:
+		events.push_front({"kind": "terminated", "at": now(), "label": "Chấm dứt hợp đồng dịch tranh %s · mở lại suất 1 dịch giả / ngôn ngữ cho %s." % [code.to_upper(), story_id]})
+		_save()
+	return {"ok": released or marked, "released": released, "marked": marked}
+
+
 func find_application(application_id: String) -> Dictionary:
 	for application in applications:
 		if str(application.get("id", "")) == application_id:
@@ -591,14 +652,12 @@ func publish() -> Dictionary:
 	var check := publish_validation()
 	if not bool(check.get("ok", false)):
 		return check
-	var new_id := "c4"
-	if not store.comic_by_id(new_id).is_empty():
-		return {"ok": false, "message": "Bản mô phỏng đã có truyện tranh đăng mới (c4). Hãy dùng bản hiện có."}
+	var new_id := "comic_%d" % now()
 	var proof := AuthorPublishEngine.proof_payload_from_source(draft_origin, draft_web2)
 	var comic := {
 		"id": new_id,
-		"slug": "cho-dem-via-he-tap-moi",
-		"title": "Chợ Đêm Vỉa Hè · Tập mới",
+		"slug": "comic-%d" % now(),
+		"title": "Tác phẩm mới",
 		"author": str(store.creator_author),
 		"author_id": str(store.author_account_id(str(store.creator_author))),
 		"format": "COMIC",
@@ -611,7 +670,7 @@ func publish() -> Dictionary:
 		"free_count": 1,
 		"default_chapter_price_leaf": 6,
 		"art": "#a04e34",
-		"synopsis": "Tập mới của Chợ Đêm Vỉa Hè: bàn số bảy đón thêm một vị khách lạ và câu chuyện về tô mì cuối ngày bắt đầu.",
+		"synopsis": "",
 		"web2_source": draft_web2.duplicate(true),
 		"chapters": [{
 			"index": 1,
@@ -649,13 +708,19 @@ func chapter_access(story_id: String, chapter_index: int) -> Dictionary:
 	return store.can_read(chapter(story_id, chapter_index))
 
 
+func chapter_images(story_id: String, chapter_index: int) -> Array:
+	if store == null:
+		return []
+	return ENGINE.chapter_images(comic(story_id), chapter_index)
+
+
 func clear_selection(story_id: String, chapter_index: int) -> Dictionary:
 	selections[story_id] = {"chapter_index": chapter_index, "image_ids": []}
 	_save()
 	return {"ok": true, "message": "Đã bỏ chọn toàn bộ ảnh bài test."}
 
 
-## Mô phỏng: lưu thô lựa chọn (kể cả sai số lượng/ảnh ngoài chương) để giao diện
+## Kiểm thử: lưu thô lựa chọn (kể cả sai số lượng/ảnh ngoài chương) để giao diện
 ## chứng minh bộ chặn 10 ảnh. Hàm trả về kết quả kiểm tra, không bao giờ phát bài.
 func force_selection(story_id: String, chapter_index: int, ids: Array) -> Dictionary:
 	selections[story_id] = {"chapter_index": chapter_index, "image_ids": ids.duplicate()}
@@ -707,7 +772,7 @@ func cert_label() -> String:
 		return "Chưa có chứng chỉ ACTIVE"
 	var labels: Array = []
 	for pair in pairs:
-		labels.append(MARKET.pair_key_from_label(str(pair)).replace("|", " → ").to_upper())
+		labels.append(MARKET.oriented_pair_key_from_label(str(pair)).replace("|", " → ").to_upper())
 	return ", ".join(PackedStringArray(labels))
 
 
@@ -720,61 +785,6 @@ func economy_snapshot() -> Dictionary:
 	}
 
 
-func set_demo_cert(pair: String) -> void:
-	cert_override_enabled = true
-	demo_cert_override = [] if pair.is_empty() else [pair]
-
-
-func _ensure_demo() -> void:
-	if not applications.is_empty():
-		return
-	applications.append(_demo_application("capp_demo_c1_minhanh", "c1", "Minh Anh", "en", "English", 94, false))
-	applications.append(_demo_application("capp_demo_c1_quochuy", "c1", "Quốc Huy", "en", "English", 87, false))
-	applications.append(_demo_application("capp_demo_c1_baotran", "c1", "Bảo Trân", "en", "English", 84, false))
-	applications.append(_demo_application("capp_demo_c2_daonhi", "c2", "Đào Nhi", "en", "English", 83, false))
-	applications.append(_demo_application("capp_demo_c3_hatrang", "c3", "Hà Trang", "ja", "日本語", 90, false))
-	_save()
-
-
-func _demo_application(id: String, story_id: String, name: String, language: String, language_name: String, score: int, mine: bool) -> Dictionary:
-	var comic_data := comic(story_id)
-	return {
-		"id": id,
-		"post_id": "cp_%s_%s" % [story_id, language],
-		"story_id": story_id,
-		"story_title": str(comic_data.get("title", "")),
-		"author": str(comic_data.get("author", "")),
-		"language": language,
-		"language_name": language_name,
-		"applicant": name,
-		"applicant_id": "demo_" + id,
-		"pen_name": name,
-		"test_image_count": TYPES.TEST_IMAGE_COUNT,
-		"note": "Bài test 10 ảnh đã đối chiếu thoại, giữ đúng sắc thái và không dùng dịch máy.",
-		"status": TYPES.STATUS_APPLIED,
-		"mine": mine,
-		"applied_at": now() - 3600,
-		"decided_at": 0,
-		"waitlist_started_at": 0,
-		"waitlist_until": 0,
-		"refunded_at": 0,
-		"deposit_ink": TYPES.APPLICANT_STAKE_INK,
-		"deposit_consumed": false,
-		"review": {
-			"meaning": score,
-			"naturalness": score - 1,
-			"voice": score - 2,
-			"no_machine": mini(100, score + 3),
-			"reviewers": 5,
-			"reviewer_payout_ink": TYPES.APPLICANT_STAKE_INK / 5.0,
-			"review_days": 3
-		},
-		"has_translator_badge": false
-	}
-
-
-## Tác phẩm tranh bị xóa khỏi InkBay: dọn lựa chọn bài test, ứng tuyển,
-# hợp đồng đã nhận và bản đăng của đúng truyện đó.
 func forget_story(story_id: String) -> void:
 	if story_id.is_empty():
 		return
@@ -811,7 +821,7 @@ func snapshot() -> Dictionary:
 func _save() -> void:
 	if not persist_enabled:
 		return
-	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	var file := FileAccess.open(save_path, FileAccess.WRITE)
 	if file == null:
 		return
 	file.store_string(JSON.stringify(snapshot()))
@@ -819,9 +829,9 @@ func _save() -> void:
 
 
 func _load() -> void:
-	if not FileAccess.file_exists(SAVE_PATH):
+	if not FileAccess.file_exists(save_path):
 		return
-	var text := FileAccess.get_file_as_string(SAVE_PATH)
+	var text := FileAccess.get_file_as_string(save_path)
 	if text.is_empty():
 		return
 	var parsed: Variant = JSON.parse_string(text)
@@ -837,13 +847,38 @@ func _load() -> void:
 	events = data.get("events", [])
 
 
-func reset_demo() -> void:
+func reset_progress() -> void:
 	applications.clear()
 	accepted.clear()
 	selections.clear()
 	published.clear()
 	events.clear()
 	now_offset = 0
-	cert_override_enabled = false
 	_save()
-	_ensure_demo()
+
+
+func reset_simulation_account(user_id: String) -> void:
+	if not save_path.begins_with("user://inkbay_sandbox/"):
+		return
+	var removed := {}
+	published = published.filter(func(raw: Variant) -> bool:
+		if not (raw is Dictionary): return true
+		var row: Dictionary = raw
+		var owner_id := str(row.get("author_user_id", row.get("author_id", "")))
+		if owner_id == user_id:
+			removed[str(row.get("id", row.get("story_id", "")))] = true
+			return false
+		return true
+	)
+	applications = applications.filter(func(raw: Variant) -> bool:
+		return not (raw is Dictionary) or str((raw as Dictionary).get("applicant_user_id", "")) != user_id
+	)
+	for key in accepted.keys():
+		var row: Variant = accepted[key]
+		if row is Dictionary and str(row.get("applicant_user_id", "")) == user_id:
+			accepted.erase(key)
+	for key in selections.keys():
+		var row: Variant = selections[key]
+		if row is Dictionary and str(row.get("author_user_id", "")) == user_id:
+			selections.erase(key)
+	_save()

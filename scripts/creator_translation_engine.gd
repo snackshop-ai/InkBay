@@ -14,8 +14,6 @@ const COMIC_ENGINE := preload("res://scripts/comic_engine.gd")
 const DATA := preload("res://scripts/author_translation_data.gd")
 const AUTHOR_STATE := preload("res://scripts/author_translation_state.gd")
 
-const DEMO_WAITLIST_APPLICATION := "hire_demo_zh_01"
-const DEMO_WAITLIST_POST := "hp2"
 
 const INK_PER_PI := 100.0
 const CANDIDATE_STAKE_INK := 200.0
@@ -52,7 +50,7 @@ static func ink_text(ink: float) -> String:
 
 
 static func economy_note() -> String:
-	return "Kinh tế khép kín 100 INK = 1 Pi: chốt dịch giả, hoàn cọc 200 INK sau 30 ngày và doanh thu khóa 90 ngày chỉ chuyển INK giữa các trạng thái, không in INK mới."
+	return "Kinh tế khép kín 100 INK = 1 Pi: chốt dịch giả, hoàn cọc 100 INK sau 30 ngày và doanh thu khóa 90 ngày chỉ chuyển INK giữa các trạng thái, không in INK mới."
 
 
 ## Số dư tác giả: tách rõ INK khả dụng và INK đang bị khóa, kèm phần khóa 90 ngày
@@ -297,6 +295,9 @@ static func official_rows(store: Variant, author: String, hub: Dictionary, story
 			"lock_days": REVENUE_LOCK_DAYS,
 			"lock_text": "Doanh thu mở khóa bản dịch khóa %d ngày · chưa vào INK khả dụng." % REVENUE_LOCK_DAYS,
 			"split_text": "Chia Tác giả / Dịch giả / Nền tảng: %d / %d / %d%%" % [author_pct, int(translation.get("translator_pct", 30)), int(translation.get("platform_pct", 10))],
+			"author_pct": author_pct,
+			"translator_pct": int(translation.get("translator_pct", 30)),
+			"platform_pct": int(translation.get("platform_pct", 10)),
 			"quality_case": case_data,
 			"quality_note": str(case_data.get("note", "")),
 			"quality_meta": _quality_meta(case_data),
@@ -349,6 +350,9 @@ static func _comic_official_rows(store: Variant, story: Dictionary, comic_state:
 			"lock_days": REVENUE_LOCK_DAYS,
 			"lock_text": "Doanh thu mở khóa bản dịch khóa %d ngày · chưa vào INK khả dụng." % REVENUE_LOCK_DAYS,
 			"split_text": "Chia Tác giả / Dịch giả / Nền tảng theo hợp đồng đã khóa khi chọn dịch giả",
+			"author_pct": 60,
+			"translator_pct": 30,
+			"platform_pct": 10,
 			"quality_case": case_data,
 			"quality_note": str(case_data.get("note", "")),
 			"quality_meta": _quality_meta(case_data),
@@ -420,13 +424,11 @@ static func candidate_row(candidate: Dictionary, guard: Dictionary = {}) -> Dict
 	elif status == STATUS_EXPIRED:
 		block_reason = "Hồ sơ đã hết hạn 30 ngày và rời hàng chờ; 200 INK cọc đã hoàn về ví ứng viên."
 	elif status == STATUS_REVIEWING:
-		block_reason = "Hội đồng bản ngữ đang chấm mù 3 ngày; chưa thể chọn."
+		block_reason = "Hội đồng bản ngữ đang chấm mù 10 ngày; chưa thể chọn."
 	var days_left := int(candidate.get("waitlist_days_left", 0))
 	var days_text := ""
 	if status in [STATUS_WAITLISTED, STATUS_WAITING_AUTHOR] and int(candidate.get("waitlist_until", 0)) > 0:
 		days_text = "Còn %d/%d ngày trong hàng chờ" % [days_left, WAITLIST_DAYS]
-	elif status == STATUS_EXPIRED:
-		days_text = "Đã quá %d ngày · đã hoàn %s" % [WAITLIST_DAYS, ink_text(CANDIDATE_STAKE_INK)]
 	var status_text := "Trong hàng chờ"
 	match status:
 		STATUS_WAITING_AUTHOR:
@@ -463,101 +465,6 @@ static func candidate_row(candidate: Dictionary, guard: Dictionary = {}) -> Dict
 		"select_label": "Chọn dịch giả từ hàng chờ" if status == STATUS_WAITLISTED else "Chọn dịch giả này"
 	}
 
-
-## Dữ liệu mẫu cho hàng chờ: một ứng viên tiếng Trung của "Người Giữ Đèn Biển"
-## đang chờ tác giả chốt, giữ nguyên kết quả đánh giá đã lưu và cọc 200 INK.
-## Chỉ bổ sung cho tài khoản mẫu, chạy lặp lại không nhân đôi và không đụng ví.
-static func ensure_waitlist_demo(store: Variant, author: String) -> bool:
-	if store == null or not store.has_method("is_seeded_author") or not store.is_seeded_author(author):
-		return false
-	var story: Dictionary = store.story_by_id("s1")
-	if story.is_empty() or str(story.get("author", "")) != author:
-		return false
-	var state: Dictionary = RECRUITMENT.ensure(store, author)
-	var sessions: Dictionary = state.get("sessions", {})
-	if sessions.has(DEMO_WAITLIST_APPLICATION):
-		return false
-	var post: Dictionary = {}
-	for raw in store.translator_hiring_posts():
-		if typeof(raw) == TYPE_DICTIONARY and str((raw as Dictionary).get("id", "")) == DEMO_WAITLIST_POST:
-			post = raw
-			break
-	if post.is_empty():
-		return false
-	# Tin tuyển hp2 phải thuộc chính tác giả này: trạng thái tác giả chỉ duyệt
-	# hồ sơ nằm trong tin tuyển của mình, thiếu chủ sở hữu thì thao tác chọn
-	# từ hàng chờ sẽ báo "không tìm thấy hồ sơ".
-	if str(post.get("author", "")).is_empty():
-		post["author"] = author
-		post["author_id"] = str(store.author_account_id(author))
-		store._save()
-		AUTHOR_STATE.ensure(store, author)
-	var now := int(Time.get_unix_time_from_system())
-	var until := now + WAITLIST_DAYS * 86400
-	var sample_source := DATA.excerpt_from_story(store, "s1")
-	var sample_translation := "阿霞在凌晨四点下了公交车。小镇还在沉睡，只有海浪一遍遍拍打石堤，像有人极有耐心地敲门。十年过去，咸鱼和机油的气味依旧不肯离开码头。\n\n她沿着熟悉的斜坡走向灯塔。灯仍然在转，缓慢而昏黄，把一圈光切过海面，又把黑暗还回来。有人换过灯泡，却没有人修好父亲常坐的那把木椅。"
-	var report := {
-		"median_score": 4.4,
-		"fidelity_median": 4.6,
-		"naturalness_median": 4.4,
-		"voice_median": 4.2,
-		"no_machine_median": 4.8,
-		"n_reviews": 5,
-		"k_valid": 5,
-		"decision": "Đạt",
-		"settled_at": now - 5 * 86400,
-		"comments": [
-			{"reviewer": "ẩn danh 01", "text": "Giữ được nhịp câu ngắn và sắc thái căng thẳng của đoạn gốc."},
-			{"reviewer": "ẩn danh 02", "text": "Cách xưng hô nhất quán, đúng vai vế nhân vật."},
-			{"reviewer": "ẩn danh 03", "text": "Không thấy dấu hiệu dịch máy; câu văn đọc tự nhiên."},
-			{"reviewer": "ẩn danh 04", "text": "Tên địa danh và thuật ngữ giữ đúng bảng từ của tác giả."},
-			{"reviewer": "ẩn danh 05", "text": "Sắc thái u tối của chương được bảo toàn tốt."}
-		]
-	}
-	var applications: Array = store.translator_hiring_applications()
-	var has_application := false
-	for raw in applications:
-		if typeof(raw) == TYPE_DICTIONARY and str((raw as Dictionary).get("id", "")) == DEMO_WAITLIST_APPLICATION:
-			has_application = true
-			break
-	if not has_application:
-		applications.push_front({
-			"id": DEMO_WAITLIST_APPLICATION, "post_id": DEMO_WAITLIST_POST,
-			"story_id": "s1", "story_title": str(story.get("title", "")),
-			"author": author, "lang": "zh", "lang_name": REC_TYPES.language_name("zh"),
-			"target_language": "zh", "source_language": "vi",
-			"pen_name": "Lâm Tuyết", "applicant_account_id": "translator_lamtuyet",
-			"experience": "Trên 3 năm", "pace": "1 chương/tuần",
-			"introduction": "Ứng viên tiếng Trung đã hoàn tất bài test và đang chờ tác giả chốt.",
-			"sample_source": sample_source, "sample_translation": sample_translation,
-			"application_profile": {"pen_name": "Lâm Tuyết", "sample_translation": sample_translation},
-			"proposed_author_pct": 60, "proposed_translator_pct": 30, "platform_pct": 10,
-			"status": STATUS_WAITLISTED, "stake_locked": true, "deposit_ink": CANDIDATE_STAKE_INK,
-			"cert_verified": true, "demo": true,
-			"submitted_at": now - 3 * 86400, "waitlist_started_at": now,
-			"waitlist_until": until, "decided_at": 0, "refunded_at": 0,
-			"waitlist_reason": "Chờ tác giả chốt trong hàng chờ 30 ngày."
-		})
-		store.translator["hiring_applications"] = applications
-		post["applicants"] = int(post.get("applicants", 0)) + 1
-	sessions[DEMO_WAITLIST_APPLICATION] = {
-		"id": "recruit3_%s" % DEMO_WAITLIST_APPLICATION,
-		"application_id": DEMO_WAITLIST_APPLICATION, "job_id": DEMO_WAITLIST_POST,
-		"target_language": "zh", "language_name": REC_TYPES.language_name("zh"),
-		"genre": str(story.get("genre", "")),
-		"sample_source": sample_source, "sample_translation": sample_translation,
-		"started_at": now - 33 * 86400, "expires_at": now - 30 * 86400,
-		"status": STATUS_WAITLISTED, "base_pool_leaf": CANDIDATE_STAKE_INK,
-		"waitlisted_at": now, "waitlist_until": until, "waitlist_deposit_ink": CANDIDATE_STAKE_INK,
-		"waitlist_reason": "Chờ tác giả chốt trong hàng chờ 30 ngày.",
-		"review_assignments": [], "invite_cohort_size": 5, "staked_reviewer_ids": [],
-		"votes": [], "report": report.duplicate(true), "preserved_report": report.duplicate(true),
-		"settled_at": int(report.get("settled_at", now)), "demo": true
-	}
-	state["sessions"] = sessions
-	store.translator["recruitment_flow"] = state
-	store._save()
-	return true
 
 ## Gom ứng viên theo đúng ngôn ngữ của tác phẩm: mỗi nhóm biết đã có bản dịch chính
 ## thức chưa, còn ứng viên chọn được không, và có bắt buộc đăng tin mới không.
@@ -845,7 +752,7 @@ static func test_rule_lines(media: String) -> Array:
 		]
 	return [
 		"Chọn đoạn hoặc chương văn bản gốc làm bài test dịch giả (%d–%d từ)." % [NOVEL_MIN_WORDS, NOVEL_MAX_WORDS],
-		"Ứng viên nộp bản dịch thử; hội đồng bản ngữ chấm mù 3 ngày trước khi tác giả quyết định."
+		"Ứng viên nộp bản dịch thử; hội đồng bản ngữ chấm mù 10 ngày trước khi tác giả quyết định."
 	]
 
 
@@ -921,7 +828,7 @@ static func comic_test_check(images: Array, ids: Array, spec: Dictionary = COMIC
 	}
 
 
-## Chốt 1 dịch giả/ngôn ngữ: hàng chờ dùng select_waitlisted (chốt 200 INK đã
+## Chốt 1 dịch giả/ngôn ngữ: hàng chờ dùng select_waitlisted (chốt 100 INK đã
 ## giữ trong ESCROW), hồ sơ đã chốt đánh giá dùng author_decision, truyện tranh
 ## dùng ComicState.accept. Không nhánh nào trừ ví tác giả hay in thêm INK.
 static func select_candidate(store: Variant, author: String, row: Dictionary, wallet: Variant = null, comic_state: Variant = null) -> Dictionary:
@@ -940,7 +847,7 @@ static func select_candidate(store: Variant, author: String, row: Dictionary, wa
 	return {"ok": false, "message": "Hồ sơ không ở trạng thái có thể chọn (đang chấm hoặc đã hết hạn)."}
 
 
-## Mô phỏng tua hết 30 ngày: quét hết hạn hàng chờ truyện chữ và truyện tranh.
+## Quét hết hạn 30 ngày cho hàng chờ truyện chữ và truyện tranh.
 static func run_waitlist_sweep(store: Variant, wallet: Variant = null, comic_state: Variant = null) -> Dictionary:
 	var forced := RECRUITMENT.expire_waitlists_now(store)
 	var novel_expired: Array = RECRUITMENT.process_waitlist(store, wallet)
@@ -953,10 +860,6 @@ static func run_waitlist_sweep(store: Variant, wallet: Variant = null, comic_sta
 			continue
 		var item: Dictionary = raw
 		var refund := float(item.get("refund_ink", 0.0))
-		# Hồ sơ mẫu giữ cọc 200 INK trong ESCROW mô phỏng của ứng viên, không nằm
-		# trong ví tác giả đang xem; vẫn báo đúng khoản hoàn 200 INK khi hết hạn.
-		if refund <= 0.0 and bool(item.get("demo", false)):
-			refund = CANDIDATE_STAKE_INK
 		refunded_ink += refund
 	for raw in comic_expired:
 		if typeof(raw) != TYPE_DICTIONARY:

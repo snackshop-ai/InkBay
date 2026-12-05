@@ -28,10 +28,17 @@ static func open(app: Control) -> void:
 
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 6)
-	var head_label := UiKit.label("Số INK muốn rút", 9, UiKit.INK_2)
-	head_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(head_label)
-	head.add_child(UiKit.label("Tối thiểu 10 INK", 8, UiKit.MUTED))
+	var head_title := UiKit.wrap("Số INK muốn rút", 9, UiKit.INK_2)
+	head_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head_title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	head.add_child(head_title)
+	# Nhãn ngắn canh phải: dùng label một dòng, wrap + SHRINK sẽ co về 1px và
+	# chữ rơi xuống từng ký tự.
+	var head_min := UiKit.label("Tối thiểu 10 INK", 8, UiKit.MUTED)
+	head_min.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	head_min.size_flags_horizontal = Control.SIZE_SHRINK_END
+	head_min.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	head.add_child(head_min)
 	box.add_child(head)
 
 	var input := LineEdit.new()
@@ -43,8 +50,9 @@ static func open(app: Control) -> void:
 	input.add_theme_color_override("font_placeholder_color", UiKit.MUTED)
 	box.add_child(input)
 
-	var chips := HBoxContainer.new()
-	chips.add_theme_constant_override("separation", 5)
+	var chips := HFlowContainer.new()
+	chips.add_theme_constant_override("h_separation", 5)
+	chips.add_theme_constant_override("v_separation", 5)
 	var chip_defs := [
 		["10 INK · Tối thiểu", 10.0],
 		["50%", snappedf(available * 0.5, 0.01)],
@@ -78,22 +86,26 @@ static func open(app: Control) -> void:
 	error_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(error_label)
 
+	var has_wallet := not ADDRESS.strip_edges().is_empty()
 	var destination_panel := UiKit.panel(UiKit.PAPER_2, 12, UiKit.LINE, 1, Vector4(11, 9, 11, 9))
 	var destination_col := VBoxContainer.new()
 	destination_col.add_theme_constant_override("separation", 4)
-	destination_col.add_child(UiKit.label("Ví Pi đang liên kết · chỉ nhận về ví của bạn", 8, UiKit.MUTED))
-	var destination := UiKit.label(ADDRESS, 8, UiKit.INK_2)
-	destination.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	destination_col.add_child(destination)
+	if has_wallet:
+		destination_col.add_child(UiKit.wrap("Ví Pi đang liên kết · chỉ nhận về ví của bạn", 8, UiKit.MUTED))
+		destination_col.add_child(UiKit.wrap(ADDRESS, 8, UiKit.INK_2))
+	else:
+		destination_col.add_child(UiKit.wrap("Chưa liên kết ví Pi", 9, UiKit.WARN_INK))
+		destination_col.add_child(UiKit.wrap("Liên kết ví Pi trong Hồ sơ trước khi rút. Chưa có yêu cầu rút nào được tạo.", 8, UiKit.MUTED))
 	destination_panel.add_child(destination_col)
 	box.add_child(destination_panel)
-	var copy_address := UiKit.ghost_button("Sao chép địa chỉ nhận", 8)
-	copy_address.pressed.connect(func() -> void:
-		DisplayServer.clipboard_set(ADDRESS)
-		app.toast("Đã sao chép địa chỉ ví Pi liên kết")
-	)
-	box.add_child(copy_address)
-	box.add_child(UiKit.label("Yêu cầu ghi ngay vào Lịch sử Nạp & Rút ở trạng thái Đang chờ xử lý.", 8, UiKit.MUTED))
+	if has_wallet:
+		var copy_address := UiKit.ghost_button("Sao chép địa chỉ nhận", 8)
+		copy_address.pressed.connect(func() -> void:
+			DisplayServer.clipboard_set(ADDRESS)
+			app.toast("Đã sao chép địa chỉ ví Pi liên kết")
+		)
+		box.add_child(copy_address)
+	box.add_child(UiKit.wrap("Yêu cầu ghi ngay vào Lịch sử biến động INK ở trạng thái Đang chờ xử lý.", 8, UiKit.MUTED))
 
 	var confirm := UiKit.button("Xác nhận rút Pi về ví của tôi", true, 11)
 	confirm.custom_minimum_size = Vector2(0, 44)
@@ -107,6 +119,11 @@ static func open(app: Control) -> void:
 		gross_value.text = "%s Pi" % WalletWithdrawalEngine.pi_text(float(quote.get("gross_pi", 0.0)))
 		fee_value.text = "− %s Pi" % WalletWithdrawalEngine.pi_text(WalletWithdrawalEngine.WITHDRAW_FEE_PI)
 		net_value.text = "%s Pi" % WalletWithdrawalEngine.pi_text(float(quote.get("net_pi", 0.0)))
+		if not has_wallet:
+			error_label.text = WalletWithdrawalEngine.MESSAGE_NO_WALLET
+			error_label.add_theme_color_override("font_color", UiKit.WARN_INK)
+			confirm.disabled = true
+			return
 		var error := str(quote.get("error", ""))
 		if input.text.strip_edges().is_empty():
 			error_label.text = "Nhập số INK từ 10 INK trở lên để tiếp tục."
@@ -151,12 +168,13 @@ static func _confirm(app: Control, input: LineEdit) -> void:
 static func _row(title: String, value: String, tint: Color, size: int, strong: bool) -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
-	var name_label := UiKit.label(title, size, UiKit.MUTED)
+	var name_label := UiKit.wrap(title, size, UiKit.MUTED)
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(name_label)
 	var value_label := UiKit.label(value, size, tint, strong)
 	value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	value_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(value_label)
 	return row
 
@@ -164,7 +182,7 @@ static func _row(title: String, value: String, tint: Color, size: int, strong: b
 static func _line(title: String, value: Label, size: int) -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
-	var name_label := UiKit.label(title, size, UiKit.INK_2)
+	var name_label := UiKit.wrap(title, size, UiKit.INK_2)
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(name_label)
@@ -175,4 +193,5 @@ static func _line(title: String, value: Label, size: int) -> Control:
 static func _value_label(text: String, size: int, tint: Color) -> Label:
 	var label := UiKit.label(text, size, tint, true)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	return label

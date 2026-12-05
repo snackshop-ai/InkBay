@@ -8,20 +8,32 @@ const SAVE_PATH := "user://moderator_rank.json"
 const SEED_VERSION := 2
 const MAX_EVENTS := 12
 
-var user_id := "reader_demo"
+var user_id := ""
 var profiles: Dictionary = {}
 var last_message := ""
+var save_path := SAVE_PATH
+var now_override := 0
 
 
 func initialize(p_user_id: String) -> void:
 	_load()
-	user_id = p_user_id
-	_ensure_user(user_id)
+	user_id = p_user_id.strip_edges()
+	if not user_id.is_empty():
+		_ensure_user(user_id)
 
 
 func set_user(p_user_id: String) -> void:
-	user_id = p_user_id
-	_ensure_user(user_id)
+	user_id = p_user_id.strip_edges()
+	if not user_id.is_empty():
+		_ensure_user(user_id)
+
+
+func reset_simulation_user(p_user_id: String) -> void:
+	if not save_path.begins_with("user://inkbay_sandbox/") or p_user_id.strip_edges().is_empty():
+		return
+	profiles[p_user_id] = _seed_profile(p_user_id, _now())
+	_save()
+	changed.emit()
 
 
 func current() -> Dictionary:
@@ -198,6 +210,42 @@ func set_accepting(value: bool) -> Dictionary:
 	_save()
 	changed.emit()
 	return {"ok": true, "message": "Đã %s nhận ca kiểm duyệt mới." % ("bật" if value else "tắt")}
+
+
+# ---------------------------------------------------------------- treo "Ca của tôi"
+
+## Treo ca theo tài khoản (không trừ trust, không tịch thu cọc): dùng cho kiểm
+# duyệt viên bỏ lỡ hạn 24h của suất hội đồng. Thời gian treo CỘNG DỒN các lần
+# vi phạm nhưng bị chặn ở cap_days tính từ thời điểm hiện tại.
+func suspend_shift_for(target_user_id: String, days: int, cap_days: int, at: int = 0) -> Dictionary:
+	if target_user_id.strip_edges().is_empty() or days <= 0:
+		return {"ok": false, "message": "Thiếu tài khoản hoặc số ngày treo ca."}
+	var now := _now() if at <= 0 else at
+	var profile := _ensure_user(target_user_id).duplicate(true)
+	var current_until := int(profile.get("shift_suspend_until", 0))
+	var base := maxi(now, current_until)
+	var next_until := mini(base + days * 86400, now + cap_days * 86400)
+	if next_until <= now:
+		next_until = now + days * 86400
+	profile["shift_suspend_until"] = next_until
+	profile["shift_suspend_lapses"] = int(profile.get("shift_suspend_lapses", 0)) + 1
+	profile["shift_suspend_last_at"] = now
+	profiles[target_user_id] = profile
+	_save()
+	changed.emit()
+	return {"ok": true, "until": next_until, "seconds_left": maxi(0, next_until - now)}
+
+
+func shift_suspend_remaining(target_user_id: String, at: int = 0) -> int:
+	if target_user_id.strip_edges().is_empty():
+		return 0
+	var now := _now() if at <= 0 else at
+	var profile: Dictionary = profiles.get(target_user_id, {})
+	return maxi(0, int(profile.get("shift_suspend_until", 0)) - now)
+
+
+func is_shift_suspended(target_user_id: String, at: int = 0) -> bool:
+	return shift_suspend_remaining(target_user_id, at) > 0
 
 
 # ---------------------------------------------------------------- assignments
@@ -386,27 +434,6 @@ func convert_role(role: String, at: int = 0) -> Dictionary:
 	return {"ok": true, "message": str(event["title"]), "event": event}
 
 
-func simulate_correct(at: int = 0) -> Dictionary:
-	return _simulate(true, at)
-
-
-func simulate_wrong(at: int = 0) -> Dictionary:
-	return _simulate(false, at)
-
-
-func simulate_timeout(at: int = 0) -> Dictionary:
-	return record_timeout("", at, true)
-
-
-func reset_current() -> Dictionary:
-	profiles.erase(user_id)
-	_ensure_user(user_id)
-	last_message = "Đã đặt lại hồ sơ mô phỏng về dữ liệu gốc."
-	_save()
-	changed.emit()
-	return {"ok": true, "message": last_message}
-
-
 # ---------------------------------------------------------------- events
 
 func recent_events(limit: int = 4) -> Array:
@@ -432,32 +459,6 @@ func status_of_profile(profile: Dictionary, now: int) -> String:
 
 
 # ---------------------------------------------------------------- internals
-
-func _simulate(correct: bool, at: int) -> Dictionary:
-	var now := _now() if at <= 0 else at
-	if not can_moderate():
-		return {"ok": false, "message": lock_reason()}
-	var tier_value := tier()
-	var final_verdict := "violation"
-	var verdict := final_verdict if correct else "clean"
-	var case_id := "sim_%s_%d_%d" % [user_id, now, randi() % 100000]
-	var result := ModeratorRankEngine.record_resolution(current(), {
-		"case_id": case_id,
-		"tier": tier_value,
-		"verdict": verdict,
-		"final_verdict": final_verdict,
-		"on_time": true,
-	}, now, true)
-	_commit(result, now)
-	return {
-		"ok": true,
-		"correct": correct,
-		"events": result.get("events", []),
-		"metrics": result.get("metrics", {}),
-		"tier": tier(),
-		"message": last_message,
-	}
-
 
 func _commit(result: Dictionary, now: int, events_override: Array = []) -> void:
 	var profile: Dictionary = result.get("profile", current()).duplicate(true)
@@ -504,6 +505,8 @@ func _append_events(profile: Dictionary, events: Array) -> void:
 
 
 func _ensure_user(id: String) -> Dictionary:
+	if id.strip_edges().is_empty():
+		return {}
 	if not profiles.has(id):
 		profiles[id] = _seed_profile(id, _now())
 		_save()
@@ -514,45 +517,16 @@ func _ensure_user(id: String) -> Dictionary:
 	return profiles[id]
 
 
-func _seed_profile(id: String, now: int) -> Dictionary:
-	var base := ReportCenterData.profile(id)
-	var base_tier := int(base.get("tier", ModeratorRankTypes.TIER_APPRENTICE))
-	var ineligible := bool(base.get("author", false)) or bool(base.get("translator", false))
-	var spec := _seed_spec(id, base_tier)
-	var total := int(spec.get("total", 0))
-	var correct := int(spec.get("correct", 0))
-	var split: Dictionary = spec.get("split", {})
-	var wrong: Array = spec.get("wrong_indices", [])
-	var records: Array = []
-	var tier_sequence: Array = []
-	for tier_key in [1, 2, 3]:
-		for _i in int(split.get(tier_key, 0)):
-			tier_sequence.append(tier_key)
-	for index in total:
-		var record_tier := int(tier_sequence[index]) if index < tier_sequence.size() else base_tier
-		var is_correct := not wrong.has(index)
-		var final_verdict := "violation" if index % 2 == 0 else "clean"
-		var verdict := final_verdict if is_correct else ("clean" if final_verdict == "violation" else "violation")
-		records.append({
-			"case_id": "seed_%s_%03d" % [id, index],
-			"tier": record_tier,
-			"weight_permille": ModeratorRankTypes.weight_permille(record_tier),
-			"verdict": verdict,
-			"final_verdict": final_verdict,
-			"correct": is_correct,
-			"on_time": true,
-			"resolved_at": now - (total - index) * 3600,
-		})
-	var assigned := total + int(spec.get("timeouts", 0))
+func _seed_profile(id: String, _at: int) -> Dictionary:
 	return {
 		"user_id": id,
-		"tier": base_tier,
-		"status": ModeratorRankTypes.STATUS_INELIGIBLE_ROLE if ineligible else ModeratorRankTypes.STATUS_ACTIVE,
-		"records": records,
-		"assigned_total": assigned,
-		"timeouts_total": int(spec.get("timeouts", 0)),
+		"tier": ModeratorRankTypes.TIER_APPRENTICE,
+		"status": ModeratorRankTypes.STATUS_ACTIVE,
+		"records": [],
+		"assigned_total": 0,
+		"timeouts_total": 0,
 		"consecutive_timeouts": 0,
-		"accepting": not ineligible,
+		"accepting": true,
 		"auto_pause_until": 0,
 		"last_timeout_at": 0,
 		"last_pause_at": 0,
@@ -565,27 +539,13 @@ func _seed_profile(id: String, now: int) -> Dictionary:
 		"conflict_at": 0,
 		"assignments": {},
 		"events": [],
-		"history": [],
-		"seeded_correct": correct,
+		"history": []
 	}
 
-
-func _seed_spec(id: String, base_tier: int) -> Dictionary:
-	match id:
-		"reader_demo":
-			return {"total": 9, "correct": 8, "split": {1: 9}, "wrong_indices": [0], "timeouts": 0}
-		"reader_tier2":
-			return {"total": 34, "correct": 32, "split": {1: 14, 2: 20}, "wrong_indices": [0, 20], "timeouts": 1}
-		"reader_tier3":
-			return {"total": 142, "correct": 138, "split": {1: 40, 2: 45, 3: 57}, "wrong_indices": [0, 10, 40, 70], "timeouts": 6}
-		_:
-			return {"total": 0, "correct": 0, "split": {base_tier: 0}, "wrong_indices": [], "timeouts": 0}
-
-
 func _load() -> void:
-	if not FileAccess.file_exists(SAVE_PATH):
+	if not FileAccess.file_exists(save_path):
 		return
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(save_path))
 	if typeof(parsed) != TYPE_DICTIONARY:
 		return
 	if int(parsed.get("seed_version", 0)) != SEED_VERSION:
@@ -596,7 +556,7 @@ func _load() -> void:
 
 
 func _save() -> void:
-	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	var file := FileAccess.open(save_path, FileAccess.WRITE)
 	if file == null:
 		return
 	file.store_string(JSON.stringify({
@@ -617,4 +577,4 @@ func _duration(seconds_left: int) -> String:
 
 
 func _now() -> int:
-	return int(Time.get_unix_time_from_system())
+	return now_override if now_override > 0 else int(Time.get_unix_time_from_system())

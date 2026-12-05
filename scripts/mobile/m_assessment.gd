@@ -20,11 +20,13 @@ var current_prefix := ""
 var auto_submitted := false
 var _render_queued := false
 var _verdict_anchor: Control
+var exam_language := ""
 
 
-func build(p_app: Control) -> void:
+func build(p_app: Control, p_language: String = "") -> void:
 	app = p_app
 	state = app.language_assessment
+	exam_language = state.normalize_language(p_language)
 	if not state.changed.is_connected(_on_changed):
 		state.changed.connect(_on_changed)
 	_sync_answers()
@@ -60,15 +62,14 @@ func _render() -> void:
 	var col: VBoxContainer = page["col"]
 	col.add_theme_constant_override("separation", 13)
 	col.add_child(_back_row())
+	col.add_child(_language_strip())
 	col.add_child(AssessmentComponents.header_card(app))
-	col.add_child(_account_strip())
 	col.add_child(AssessmentComponents.exam_card(app, self))
 	_verdict_anchor = AssessmentComponents.verdict_card(app, self)
 	col.add_child(_verdict_anchor)
 	col.add_child(AssessmentComponents.bank_card(app))
 	col.add_child(UI.rule_note("Ẩn danh tuyệt đối: đề và phiếu chỉ hiện mã LA-XXX. Bậc thẩm định không phát INK thưởng."))
 	UI.add_rule_link(col, app, "assessment")
-	app.set_sim_groups(self, AssessmentComponents.simulator_groups(app))
 	_refresh_part_progress()
 	if keep > 0:
 		_restore_scroll.call_deferred(keep)
@@ -83,33 +84,51 @@ func _restore_scroll(target: int) -> void:
 func _back_row() -> Control:
 	var back := UiKit.ghost_button("‹  Quay lại", 10)
 	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	back.pressed.connect(func() -> void: app.back_to_tab())
+	back.pressed.connect(func() -> void: app.go_back())
 	return back
 
 
-func _account_strip() -> Control:
+func _language_strip() -> Control:
+	var card := UiKit.panel(UiKit.SURFACE, 14, UiKit.LINE, 1, Vector4(12, 10, 12, 10))
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 6)
-	box.add_child(MobileUi.section("Hồ sơ thử nghiệm", "Đổi vai", func() -> void: app.call("cycle_language_account"), 14))
-	var scroll := UiKit.hscroll(34)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
-	scroll.add_child(row)
-	for account in app.demo_account_list():
-		var item: Array = account
-		var chip := UiKit.chip(str(item[0]), str(item[1]) == state.current_user_id, 8)
-		chip.pressed.connect(_switch_account.bind(str(item[1]), str(item[0])))
+	card.add_child(box)
+	box.add_child(UiKit.tracked("CHỨNG CHỈ NGÔN NGỮ THEO TỪNG NGÔN NGỮ", 7, UiKit.ACCENT, 1))
+	box.add_child(UiKit.wrap("Mỗi ngôn ngữ có bài đánh giá riêng. Đạt ACTIVE ở ngôn ngữ nào mới mở khóa Chứng chỉ Dịch giả cho chính ngôn ngữ đó; đang chờ duyệt thì tạm khóa bài thi.", 8, UiKit.INK_2))
+	var row := HFlowContainer.new()
+	row.add_theme_constant_override("h_separation", 6)
+	row.add_theme_constant_override("v_separation", 6)
+	for raw_code in T.EXAM_LANGUAGES:
+		var code := str(raw_code)
+		var status := state.language_status(code)
+		var chip := UiKit.chip("%s · %s" % [AppLanguage.t(state.language_label(code, "vi")), AppLanguage.t(T.language_status_label(status, "vi"))], code == exam_language, 8)
+		chip.pressed.connect(func() -> void: _select_exam_language(code))
 		row.add_child(chip)
-	box.add_child(scroll)
-	return box
+	box.add_child(row)
+	if exam_language.is_empty():
+		return card
+	var status := state.language_status(exam_language)
+	var tone := UiKit.OK if status == T.LANG_ACTIVE else (UiKit.WARN_INK if status == T.LANG_PENDING_REVIEW else UiKit.INK_2)
+	var selected := HBoxContainer.new()
+	selected.add_theme_constant_override("separation", 6)
+	selected.add_child(UiKit.wrap("Đang chọn: %s" % AppLanguage.t(state.language_label(exam_language, "vi")), 9, UiKit.INK, true))
+	selected.add_child(UiKit.badge(T.language_status_label(status, "vi"), tone, UiKit.PAPER_2))
+	box.add_child(selected)
+	if status == T.LANG_ACTIVE:
+		box.add_child(UiKit.wrap("Đã đạt: chứng chỉ dịch giả cho %s đã được mở khóa." % AppLanguage.t(state.language_label(exam_language, "vi")), 8, UiKit.OK))
+	elif status == T.LANG_PENDING_REVIEW:
+		box.add_child(UiKit.wrap("Bài đang chờ hội đồng xét duyệt: tạm khóa mở lại bài thi cho ngôn ngữ này.", 8, UiKit.WARN_INK))
+	else:
+		box.add_child(UiKit.wrap("Chưa thi: bấm Bắt đầu bài đánh giá bên dưới để mở khóa chứng chỉ dịch giả cho ngôn ngữ này.", 8, UiKit.INK_2))
+	return card
 
 
-func _switch_account(user_id: String, label_text: String) -> void:
-	if not bool(app.set_current_user_context(user_id)):
-		app.toast("Không tìm thấy tài khoản thử nghiệm.")
+func _select_exam_language(code: String) -> void:
+	if not state.session.is_empty() and state.normalize_language(str(state.session.get("language", state.native_language))) != code:
+		app.toast("Đang có phiên thi mở; hãy hoàn tất hoặc huỷ trước khi đổi ngôn ngữ.")
 		return
-	state.set_current_user(user_id)
-	app.toast("Hồ sơ ngôn ngữ · %s" % label_text)
+	exam_language = state.normalize_language(code)
+	_render()
 
 
 # ---------------------------------------------------------------- nháp bài làm
@@ -173,7 +192,7 @@ func refresh_essay_counter() -> void:
 		return
 	var words := AssessmentEngine.count_words(essay_text)
 	var tone := UiKit.ACCENT if words > 0 and words < T.MIN_ESSAY_WORDS else UiKit.MUTED
-	essay_counter.text = "%d từ · mục tiêu 80–120 từ · Rubric 4 tiêu chí" % words
+	essay_counter.text = AppLanguage.tf("%d từ · mục tiêu 80–120 từ · Rubric 4 tiêu chí", [words])
 	essay_counter.add_theme_color_override("font_color", tone)
 
 
@@ -223,7 +242,7 @@ func answered_count() -> int:
 # ---------------------------------------------------------------- điều khiển
 
 func start_exam(advanced: bool = false) -> void:
-	var result := state.start_exam(advanced)
+	var result := state.start_exam_for(exam_language, advanced)
 	app.toast(str(result.get("message", "")))
 	if bool(result.get("ok", false)) and is_instance_valid(page_scroll):
 		_scroll_to.call_deferred(0)

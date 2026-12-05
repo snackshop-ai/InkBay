@@ -24,11 +24,11 @@ const TOPICS := {
 		"intro": "Phễu 3 → 1 → 3 → 1 giữ kết luận minh bạch; mọi phiếu hiển thị bằng mã ẩn danh.",
 		"rows": [
 			["Cọc & cửa sổ gom", "20 INK, tối đa 1 lượt/tài khoản/vụ; mở cửa sổ 30 ngày tính từ lượt hợp lệ đầu tiên."],
-			["Ngưỡng mở phễu", "Đủ 5 độc giả khác nhau → vào Trung tâm Tố cáo; chưa đủ trong 30 ngày → hoàn 20 INK."],
+			["Ngưỡng mở phễu", "Cửa sổ gom luôn đủ 30 ngày; hết hạn từ 5 độc giả khác nhau trở lên → mở phễu 48h; dưới 5 → hoàn 20 INK."],
 			["Phễu 48h", "Cần ≥10 phiếu hợp lệ; thiếu thì tự gia hạn đúng 1 lần 48h; hết gia hạn vẫn thiếu → gỡ vụ và hoàn cọc."],
 			["Rào chắn", "Người đã tố cáo không được bỏ phiếu vụ đó; huy hiệu Tác giả/Dịch giả không được kiểm duyệt."],
 			["Đồng thuận ≥90%", "Kết quả sơ bộ; chưa chia INK, hệ thống gửi chi tiết cho tác giả."],
-			["Khiếu nại 100 INK", "Tác giả phản biện kèm bằng chứng; xét lại bởi Cấp 2 & Cấp 3, hoặc 50% Cấp 1 nếu chưa có Cấp 2."],
+			["Khiếu nại 100 INK", "Tác giả phản biện kèm bằng chứng; xét lại bởi Cấp 2 & Cấp 3, hoặc toàn bộ Cấp 1 còn lại (≤4 người) nếu thiếu Cấp 2/3. Không đủ người xét thì báo lỗi, không khóa 100 INK."],
 			["Kết luận cuối", "Vi phạm: chia 20% / 80% trên 1.100 INK. Không vi phạm: hoàn 100 INK cọc khiếu nại, giữ ký quỹ 90 ngày."],
 			["Ẩn danh", "Phiếu chỉ hiện mã LA-XXX / C1-A7F kèm cấp bậc và trọng số; ánh xạ userId nội bộ để chấm điểm và trả INK."]
 		]

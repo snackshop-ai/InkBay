@@ -2,8 +2,6 @@ class_name TranslatorApplicationState
 extends RefCounted
 
 const MIN_SAMPLE_WORDS := 120
-const PREPAID_INK := 200.0
-const PLATFORM_PERCENT := 10.0
 
 static func new_draft(post: Dictionary) -> Dictionary:
 	var default_genre := "Trinh thám / Kinh dị"
@@ -26,8 +24,6 @@ static func new_draft(post: Dictionary) -> Dictionary:
 		"glossary_notes": "",
 		"weekly_chapters": "2 chương/tuần",
 		"average_words": "2.000–3.000 từ",
-		"translator_percent": 30.0,
-		"chapter_price": 10.0,
 		"acknowledgements": [false, false, false]
 	}
 
@@ -51,12 +47,9 @@ static func validate_step(draft: Dictionary, step: int) -> Dictionary:
 			if word_count(str(draft.get("sample_translation", ""))) < MIN_SAMPLE_WORDS:
 				errors["sample_translation"] = "Bản dịch thử cần tối thiểu %d từ." % MIN_SAMPLE_WORDS
 		2:
-			var translator_percent := float(draft.get("translator_percent", 0.0))
-			var author_percent := author_percent_for(draft)
-			if translator_percent < 10.0 or translator_percent > 80.0 or not is_equal_approx(translator_percent + author_percent + PLATFORM_PERCENT, 100.0):
-				errors["revenue_share"] = "Tỷ lệ chia chưa hợp lệ; tổng ba bên phải bằng 100%."
-			if float(draft.get("chapter_price", 0.0)) <= 0.0:
-				errors["chapter_price"] = "Giá mở khóa phải lớn hơn 0 INK."
+			# Bước kế hoạch ra chương: dịch giả chỉ chọn nhịp độ và độ dài.
+			# Tỷ lệ chia và giá mở khóa do tác giả đặt trong tin tuyển.
+			pass
 	return errors
 
 static func word_count(text: String) -> int:
@@ -71,21 +64,6 @@ static func word_count(text: String) -> int:
 
 static func character_count(text: String) -> int:
 	return text.length()
-
-static func author_percent_for(draft: Dictionary) -> float:
-	return 90.0 - float(draft.get("translator_percent", 30.0))
-
-static func translator_earnings_per_unlock(draft: Dictionary) -> float:
-	return float(draft.get("chapter_price", 10.0)) * float(draft.get("translator_percent", 30.0)) / 100.0
-
-static func author_earnings_per_unlock(draft: Dictionary) -> float:
-	return float(draft.get("chapter_price", 10.0)) * author_percent_for(draft) / 100.0
-
-static func break_even_unlocks(draft: Dictionary) -> int:
-	var earnings := translator_earnings_per_unlock(draft)
-	if earnings <= 0.0:
-		return 0
-	return int(ceil(PREPAID_INK / earnings))
 
 static func all_acknowledged(draft: Dictionary) -> bool:
 	var acknowledgements: Array = draft.get("acknowledgements", [])

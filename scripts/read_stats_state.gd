@@ -29,16 +29,21 @@ func initialize(p_store: Variant) -> void:
 	var saved: Variant = store.get("read_stats_data")
 	if typeof(saved) == TYPE_DICTIONARY and not (saved as Dictionary).is_empty():
 		restore(saved)
+	_write_back_all()
 
 
 func snapshot() -> Dictionary:
-	return {"version": 1, "stats": stats.duplicate(true)}
+	return {"version": 2, "stats": stats.duplicate(true), "events": events.duplicate(true)}
 
 
 func restore(data: Dictionary) -> void:
 	var saved_stats: Variant = data.get("stats", {})
 	if typeof(saved_stats) != TYPE_DICTIONARY:
 		return
+	var saved_events: Variant = data.get("events", [])
+	if typeof(saved_events) == TYPE_ARRAY:
+		events = (saved_events as Array).duplicate(true)
+		events = ReadStatsEngine.prune_events(events, int(Time.get_unix_time_from_system()), ReadStatsTypes.DUPLICATE_WINDOW_SECONDS)
 	var rows: Dictionary = saved_stats
 	for raw_id in rows.keys():
 		var story_id := str(raw_id)
@@ -124,7 +129,59 @@ func stats_for_story(story_id: String) -> Dictionary:
 	_sync()
 	if not stats.has(story_id):
 		return ReadStatsEngine.empty_stats(story_id, 0)
-	return stats[story_id]
+	return _aggregate_account_stats(story_id, stats[story_id])
+
+
+func _aggregate_account_stats(story_id: String, current_stats: Dictionary) -> Dictionary:
+	var combined := ReadStatsEngine.empty_stats(story_id, 0)
+	if store == null or store.get("simulation_mode") != true:
+		return current_stats
+	var raw_profiles: Variant = store.get("simulation_user_profiles")
+	if typeof(raw_profiles) != TYPE_DICTIONARY or (raw_profiles as Dictionary).is_empty():
+		return current_stats
+	var profiles: Dictionary = raw_profiles
+	var active_profile := str(store.get("simulation_active_profile"))
+	var has_current_profile := not active_profile.is_empty() and profiles.has(active_profile)
+	if has_current_profile:
+		_merge_stats_row(combined, current_stats)
+	for profile_id in profiles.keys():
+		if str(profile_id) == active_profile:
+			continue
+		var raw_profile: Variant = profiles[profile_id]
+		if typeof(raw_profile) != TYPE_DICTIONARY:
+			continue
+		var profile: Dictionary = raw_profile
+		var saved_data: Variant = profile.get("read_stats_data", {})
+		var row := _stats_row_from_snapshot(saved_data, story_id)
+		if not row.is_empty():
+			_merge_stats_row(combined, row)
+	if not has_current_profile:
+		_merge_stats_row(combined, current_stats)
+	return combined
+
+
+func _stats_row_from_snapshot(raw_data: Variant, story_id: String) -> Dictionary:
+	if typeof(raw_data) != TYPE_DICTIONARY:
+		return {}
+	var raw_stats: Variant = (raw_data as Dictionary).get("stats", {})
+	if typeof(raw_stats) != TYPE_DICTIONARY:
+		return {}
+	var rows: Dictionary = raw_stats
+	var row: Variant = rows.get(story_id, {})
+	return row if typeof(row) == TYPE_DICTIONARY else {}
+
+
+func _merge_stats_row(target: Dictionary, source: Dictionary) -> void:
+	target["original_reads"] = maxi(0, int(target.get("original_reads", 0))) + maxi(0, int(source.get("original_reads", 0)))
+	var translations: Dictionary = (target.get("translation_reads", {}) as Dictionary).duplicate(true)
+	var source_translations: Variant = source.get("translation_reads", {})
+	if typeof(source_translations) == TYPE_DICTIONARY:
+		for code in (source_translations as Dictionary).keys():
+			var key := str(code)
+			translations[key] = maxi(0, int(translations.get(key, 0))) + maxi(0, int((source_translations as Dictionary)[code]))
+	target["translation_reads"] = translations
+	target["total_reads"] = ReadStatsEngine.total_of(target)
+	target["updated_at"] = maxi(int(target.get("updated_at", 0)), int(source.get("updated_at", 0)))
 
 
 func total_of(story_id: String) -> int:
@@ -150,7 +207,7 @@ func record_read(story_id: String, edition_code: String, chapter_id: String, rea
 	if bool(result.get("counted", false)):
 		_write_back(story_id)
 	result["stats"] = stats[story_id]
-	result["total_reads"] = int(stats[story_id].get("total_reads", 0))
+	result["total_reads"] = total_of(story_id)
 	return result
 
 
@@ -174,7 +231,7 @@ func simulate_reads(story_id: String, edition_code: String, amount: int, now_sec
 		})
 	events = ReadStatsEngine.prune_events(events, now, ReadStatsTypes.DUPLICATE_WINDOW_SECONDS)
 	_write_back(story_id)
-	return {"ok": true, "counted": count, "total_reads": int(stats[story_id].get("total_reads", 0))}
+	return {"ok": true, "counted": count, "total_reads": total_of(story_id)}
 
 
 func breakdown_of(story_id: String) -> Array:
@@ -218,7 +275,7 @@ func ranking(limit: int = ReadStatsTypes.RANK_LIMIT) -> Array:
 			continue
 		if str(story.get("status", "")) == "Bản nháp":
 			continue
-		var row_stats: Dictionary = stats.get(story_id, ReadStatsEngine.empty_stats(story_id, int(story.get("reads", 0))))
+		var row_stats: Dictionary = stats_for_story(story_id)
 		entries.append({
 			"story_id": story_id,
 			"story": story,

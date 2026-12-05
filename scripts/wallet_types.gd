@@ -16,7 +16,9 @@ const TYPE_UNLOCK_EARNING := "unlock_earning"
 const TYPE_PI_WITHDRAWAL := "pi_withdrawal"
 const TYPE_INK_WITHDRAWAL := "ink_withdrawal"
 const TYPE_PI_DEPOSIT := "pi_deposit"
-const PI_WALLET_ADDRESS := "pi_user_7a3f19c4be82d0a7ff31c5e9b0d6a8c2f4b184k2"
+# Chưa có ví Pi nào được liên kết cho tài khoản này. Rỗng nghĩa là "chưa liên kết":
+# mọi luồng rút Pi phải fail-closed cho tới khi người dùng liên kết ví thật.
+const PI_WALLET_ADDRESS := ""
 
 # Rút Pi về ví: chỉ đổi INK khả dụng đã có, tối thiểu 10 INK (= 0,10 Pi).
 # Phí rút 0,01 Pi trừ thẳng vào số Pi quy đổi; không in thêm INK.
@@ -25,6 +27,13 @@ const WITHDRAW_FEE_PI := 0.01
 const WITHDRAW_STATUS_PENDING := "Đang chờ xử lý"
 const WITHDRAW_STATUS_DONE := "Hoàn thành"
 const WITHDRAW_STATUS_FAILED := "Thất bại / Hoàn lại"
+
+# Nạp INK bằng Pi: ngưỡng tối thiểu đối xứng với ngưỡng rút (0,10 Pi = 10 INK).
+# Mỗi payment_id chỉ được ghi INK một lần; tỷ giá lấy từ RATE_INK_PER_PI.
+const DEPOSIT_MIN_PI := 0.1
+const CONFIRM_SANDBOX := "sandbox"
+const CONFIRM_SERVER := "server"
+const CONFIRM_TESTNET := "server_testnet"
 
 static func parse_amount(text: String) -> float:
 	var normalized := text.strip_edges().replace(" ", "").replace(",", ".")

@@ -1,8 +1,7 @@
 class_name MReportCenterView
 extends Control
 
-const STAGE_STEPS := ["Gom 30 ngày", "Cấp 1", "Tác giả", "Xét lại", "Đã chốt"]
-const STATUS_FILTERS_LOCAL := ["Tất cả", "Đang gom", "Quá hạn", "Cấp 1", "Chờ tác giả", "Xét lại", "Đã gỡ", "Đã chốt"]
+const STATUS_FILTERS_LOCAL := ["Tất cả", "Đang gom", "Quá hạn", "Cấp 1", "Chờ dịch giả", "Chờ tác giả", "Xét lại", "Đã gỡ", "Đã chốt"]
 
 var app: Control
 var state: ReportCenterState
@@ -15,8 +14,9 @@ var page_scroll: ScrollContainer
 var submit_form: Dictionary = {}
 var vote_form: Dictionary = {}
 var appeal_form: Dictionary = {}
-var sim_case_id := ""
 var _render_queued := false
+var content_host: Control
+var external_refresh: Callable
 
 
 func build(p_app: Control) -> void:
@@ -24,13 +24,60 @@ func build(p_app: Control) -> void:
 	state = app.report_center
 	state.set_current_user(str(app.current_user_id))
 	state.sync_from_store()
+	state.process_due()
 	components = ReportCenterComponents.new(app)
 	widget = ModeratorProfileWidget.new(app)
+	_build_shell()
 	if not state.changed.is_connected(_on_data_changed):
 		state.changed.connect(_on_data_changed)
 	if app.moderator_rank != null and not app.moderator_rank.changed.is_connected(_on_rank_changed):
 		app.moderator_rank.changed.connect(_on_rank_changed)
 	_render()
+
+
+func open_submit_flow() -> void:
+	_open_submit_modal()
+
+
+func open_case_detail_flow(case_id: String) -> void:
+	_open_detail_modal(case_id)
+
+
+func _build_shell() -> void:
+	var root := VBoxContainer.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_theme_constant_override("separation", 0)
+	add_child(root)
+	var head_wrap := MarginContainer.new()
+	head_wrap.add_theme_constant_override("margin_left", 18)
+	head_wrap.add_theme_constant_override("margin_right", 18)
+	head_wrap.add_theme_constant_override("margin_top", 2)
+	head_wrap.add_theme_constant_override("margin_bottom", 6)
+	head_wrap.add_child(_header())
+	root.add_child(head_wrap)
+	content_host = Control.new()
+	content_host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content_host.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root.add_child(content_host)
+
+
+func _header() -> Control:
+	var stack := VBoxContainer.new()
+	stack.add_theme_constant_override("separation", 5)
+	var back := UiKit.ghost_button("‹  Quay lại", 10)
+	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	back.custom_minimum_size = Vector2(0, 26)
+	back.pressed.connect(func() -> void: app.go_back())
+	stack.add_child(back)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	var title := UiKit.label("Trung tâm tố cáo", 25, UiKit.INK, true)
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(title)
+	row.add_child(ExplainComponents.info_button(app, "report"))
+	stack.add_child(row)
+	return stack
 
 
 func _on_data_changed() -> void:
@@ -42,6 +89,10 @@ func _on_rank_changed() -> void:
 
 
 func _queue_render() -> void:
+	if content_host == null:
+		if external_refresh.is_valid():
+			external_refresh.call()
+		return
 	if _render_queued:
 		return
 	_render_queued = true
@@ -52,6 +103,10 @@ func _queue_render() -> void:
 
 
 func _render() -> void:
+	if content_host == null:
+		if external_refresh.is_valid():
+			external_refresh.call()
+		return
 	if not app.store.role_allows("moderate"):
 		_render_role_gate()
 		return
@@ -62,15 +117,13 @@ func _render() -> void:
 	var keep := 0
 	if is_instance_valid(page_scroll):
 		keep = int(page_scroll.scroll_vertical)
-	for child in get_children():
+	for child in content_host.get_children():
 		child.queue_free()
-	var page: Dictionary = MobileUi.page(16, 8, 38)
-	add_child(page["scroll"])
+	var page: Dictionary = MobileUi.page(16, 4, 30)
+	content_host.add_child(page["scroll"])
 	page_scroll = page["scroll"]
 	var col: VBoxContainer = page["col"]
 	col.add_theme_constant_override("separation", 12)
-	col.add_child(_back_row())
-	col.add_child(components.header_card(_toggle_shifts, _open_ledger_tab))
 	col.add_child(components.tab_bar(tab, _set_tab))
 	if tab != "rank" and widget.has_banner():
 		col.add_child(widget.rank_change_banner(_queue_render))
@@ -79,25 +132,22 @@ func _render() -> void:
 			_render_shifts(col)
 		"rank":
 			_render_rank(col)
-		"ledger":
-			_render_ledger(col)
+		"stats":
+			_render_stats(col)
 		_:
 			_render_cases(col)
-	UI.add_rule_link(col, app, "moderation")
-	app.set_sim_groups(self, _sim_groups())
 	if keep > 0:
 		_restore_scroll.call_deferred(keep)
 
 
 func _render_role_gate() -> void:
-	for child in get_children():
+	for child in content_host.get_children():
 		child.queue_free()
-	var page: Dictionary = MobileUi.page(16, 8, 38)
-	add_child(page["scroll"])
+	var page: Dictionary = MobileUi.page(16, 4, 30)
+	content_host.add_child(page["scroll"])
 	page_scroll = page["scroll"]
 	var col: VBoxContainer = page["col"]
 	col.add_theme_constant_override("separation", 12)
-	col.add_child(_back_row())
 	var card := UiKit.panel(UiKit.SURFACE, 16, UiKit.LINE, 1, Vector4(14, 12, 14, 12))
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
@@ -116,27 +166,18 @@ func _render_role_gate() -> void:
 		line.add_child(UiKit.label("✓", 9, UiKit.OK, true))
 		line.add_child(UiKit.wrap(str(entry), 9, UiKit.INK_2))
 		box.add_child(line)
-	var btn := UiKit.button("Bật huy hiệu Độc giả (mô phỏng)", true, 10)
-	btn.custom_minimum_size = Vector2(0, 36)
-	btn.pressed.connect(func() -> void:
-		app.apply_account_role("reader")
-		app.show_report_center()
-	)
-	box.add_child(btn)
 	col.add_child(card)
-	col.add_child(UiKit.wrap("Có thể đổi vai bất cứ lúc nào trong Hồ sơ › Mô phỏng & kiểm thử.", 8, UiKit.MUTED))
-	app.set_sim_groups(self, [])
+	col.add_child(UiKit.wrap("Huy hiệu Tác giả hoặc Dịch giả hiện có sẽ tự động khóa quyền kiểm duyệt để chống xung đột lợi ích.", 8, UiKit.MUTED))
 
 
 func _render_cert_gate(reason: String) -> void:
-	for child in get_children():
+	for child in content_host.get_children():
 		child.queue_free()
-	var page: Dictionary = MobileUi.page(16, 8, 38)
-	add_child(page["scroll"])
+	var page: Dictionary = MobileUi.page(16, 4, 30)
+	content_host.add_child(page["scroll"])
 	page_scroll = page["scroll"]
 	var col: VBoxContainer = page["col"]
 	col.add_theme_constant_override("separation", 12)
-	col.add_child(_back_row())
 	var card := UiKit.panel(UiKit.SURFACE, 16, UiKit.LINE, 1, Vector4(14, 12, 14, 12))
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
@@ -144,19 +185,20 @@ func _render_cert_gate(reason: String) -> void:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 8)
 	var title := UiKit.label("Cần Chứng chỉ Kiểm duyệt viên", 15, UiKit.INK, true)
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)
 	head.add_child(UI.status_pill("CHƯA ĐẠT", "danger", 8))
 	box.add_child(head)
 	box.add_child(UiKit.wrap(reason, 9, UiKit.INK_2))
-	box.add_child(UiKit.wrap("Bài thi gồm 3 nhóm: quy chuẩn & xác thực chính chủ 45%, phễu tố cáo & khiếu nại 30%, đạo đức kiểm duyệt 25%. Đạt 80/100 và đúng 100% câu bắt buộc mới được cấp Cấp 1.", 9, UiKit.INK_2))
+	box.add_child(UiKit.wrap("Bài thi gồm 12 mục / 100 điểm: Nhóm A quy chế tố cáo 5 câu × 7đ (35%), Nhóm B kinh tế INK 5 câu × 7đ (35%), Nhóm C thẩm định 2 hồ sơ × 15đ (30%). Đạt từ 80/100 và không vi phạm câu điểm liệt (lộ ẩn danh, bỏ qua xung đột vai trò, ủng hộ in INK ảo) mới được cấp chứng chỉ.", 9, UiKit.INK_2))
 	var btn := UiKit.button("Thi cấp Chứng chỉ Kiểm duyệt viên", true, 10)
+	btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	btn.custom_minimum_size = Vector2(0, 36)
 	btn.pressed.connect(func() -> void: app.open_moderator_cert())
 	box.add_child(btn)
 	col.add_child(card)
 	col.add_child(UiKit.wrap("Bài thi miễn phí, không phát INK. Chứng chỉ ghi rõ các ngôn ngữ bản địa đã đạt để phân ca đúng ngôn ngữ; trượt phải chờ 72 giờ.", 8, UiKit.MUTED))
-	app.set_sim_groups(self, [])
 
 
 func _restore_scroll(target: int) -> void:
@@ -165,48 +207,25 @@ func _restore_scroll(target: int) -> void:
 		page_scroll.scroll_vertical = target
 
 
-func _back_row() -> Control:
-	var back := UiKit.ghost_button("‹  Quay lại", 10)
-	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	back.pressed.connect(func() -> void: app.back_to_tab())
-	return back
-
-
 func _set_tab(key: String) -> void:
 	tab = key
-	_render()
-
-
-func _open_ledger_tab() -> void:
-	tab = "ledger"
-	_render()
-
-
-func _switch_account(account_id: String, account_name: String) -> void:
-	var switched: bool = bool(app.set_current_user_context(account_id))
-	if not switched:
-		app.toast("Không tìm thấy tài khoản thử nghiệm.")
-		return
-	state.set_current_user(account_id)
-	app.toast("Đổi vai thử nghiệm · %s" % account_name)
-	_render()
-
-
-func _toggle_shifts() -> void:
-	if not state.can_moderate():
-		app.toast(state.moderation_notice())
-		_render()
-		return
-	var result: Dictionary = state.set_accepting_shifts(not state.accepting())
-	app.toast(str(result.get("message", "Đã cập nhật nhận ca kiểm duyệt.")))
 	_render()
 
 
 # ---------------------------------------------------------------- tab: vụ việc
 
 func _render_cases(col: VBoxContainer) -> void:
-	col.add_child(components.section_head("Trung tâm tố cáo", "%d hồ sơ" % state.cases.size(), "Gửi tố cáo · 20 INK", _open_submit_modal))
-	col.add_child(UI.rule_note("Cọc 20 INK · đủ 5 độc giả khác nhau trong 30 ngày mới mở phễu; quá hạn thì hoàn 100% cọc.", "info"))
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 6)
+	head.add_child(UiKit.badge("%d hồ sơ" % state.cases.size(), UiKit.ACCENT, UiKit.ACCENT_SOFT))
+	var fill := Control.new()
+	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(fill)
+	var submit := UiKit.ghost_button("Gửi tố cáo · 20 INK", 8)
+	submit.pressed.connect(_open_submit_modal)
+	head.add_child(submit)
+	col.add_child(head)
+	col.add_child(UI.rule_note("Cọc 20 INK · số người tố cáo không giới hạn; ngôn ngữ nội dung cần đủ 20 kiểm duyệt viên ACTIVE để Trung tâm hoạt động, chưa đủ thì đơn treo 'chờ mở Trung tâm' và chưa thu cọc; hết cửa sổ 30 ngày, đủ từ 5 độc giả khác nhau trở lên thì vụ vào hội đồng mù Cấp 1; chưa đủ 5 thì hoàn 100% cọc.", "info"))
 	col.add_child(_filter_strip(STATUS_FILTERS_LOCAL, status_filter, func(key: String) -> void:
 		status_filter = key
 		_render()
@@ -234,7 +253,9 @@ func _filtered_cases() -> Array:
 	for case_data in state.cases:
 		if typeof(case_data) != TYPE_DICTIONARY:
 			continue
-		if reason_filter != "Tất cả" and str(case_data.get("reason", "")) != reason_filter:
+		if bool(case_data.get("archived_after_clean", false)):
+			continue
+		if reason_filter != "Tất cả" and not state.case_has_reason(case_data, reason_filter):
 			continue
 		if status_filter == "Tất cả" and str(case_data.get("status", "")) == ReportCenterTypes.STATUS_DISMISSED:
 			continue
@@ -258,8 +279,10 @@ func _matches_status(case_data: Dictionary, key: String) -> bool:
 			return expired
 		"Cấp 1":
 			return stage == ReportCenterTypes.STAGE_L1
+		"Chờ dịch giả":
+			return stage == ReportCenterTypes.STAGE_TRANSLATOR_CHOICE
 		"Chờ tác giả":
-			return stage == ReportCenterTypes.STAGE_APPEAL
+			return stage == ReportCenterTypes.STAGE_APPEAL or stage == ReportCenterTypes.STAGE_AUTHOR_REVIEW
 		"Xét lại":
 			return stage == ReportCenterTypes.STAGE_REVIEW
 		"Đã gỡ":
@@ -272,25 +295,26 @@ func _matches_status(case_data: Dictionary, key: String) -> bool:
 func _urgency(case_data: Dictionary) -> int:
 	if ReportCenterTypes.is_resolved(case_data):
 		return 4102444800
-	var deadline := 0
-	match state.case_stage(case_data):
-		ReportCenterTypes.STAGE_COLLECT:
-			deadline = int(case_data.get("window_deadline", 0))
-		ReportCenterTypes.STAGE_L1:
-			deadline = int(state.l1_of(case_data).get("deadline", 0))
-		_:
-			deadline = int(state.appeal_of(case_data).get("deadline", 0))
+	var deadline := state._stage_deadline(case_data)
 	return deadline if deadline > 0 else 4102444800
 
 
 func _case_primary_action(case_data: Dictionary) -> Dictionary:
 	var case_id := str(case_data.get("id", ""))
 	if ReportCenterTypes.is_resolved(case_data):
+		if ReportCenterTypes.is_translation(case_data):
+			return {"text": "Xem kết luận xử lý", "callback": func() -> void: _open_detail_modal(case_id)}
 		return {"text": "Xem kết luận & chia INK", "callback": func() -> void: _open_detail_modal(case_id)}
+	if ReportCenterTypes.is_translation(case_data):
+		if TranslationCaseUI.is_contact_translator(app, case_data) and TranslationCaseUI.is_choice_open(case_data):
+			return {"text": "Chấp nhận / Khiếu nại · 72h", "callback": func() -> void: TranslationCaseUI.open_translator_choice(app, case_id, _render)}
+		if state.is_author_of(case_data) and TranslationCaseUI.author_decision_pending(case_data):
+			return {"text": "Nhắc nhở / Chấm dứt hợp đồng", "callback": func() -> void: TranslationCaseUI.open_author_case(app, case_id, _render)}
+		return {"text": "Xem lưu trình tố cáo bản dịch", "callback": func() -> void: _open_detail_modal(case_id)}
 	if state.is_author_of(case_data) and state.case_stage(case_data) == ReportCenterTypes.STAGE_APPEAL and _appeal_open(case_data):
 		return {"text": "Khiếu nại · cọc 100 INK", "callback": func() -> void: _open_appeal_modal(case_id)}
 	if state.can_vote_case(case_id):
-		var tier := maxi(1, state.stage_tier(state.case_stage(case_data)))
+		var tier := _vote_tier_for(case_data)
 		return {"text": "Bỏ phiếu Cấp %d" % tier, "callback": func() -> void: _open_vote_modal(case_id)}
 	return {"text": "Xem lưu trình xử lý", "callback": func() -> void: _open_detail_modal(case_id)}
 
@@ -301,132 +325,48 @@ func _appeal_open(case_data: Dictionary) -> bool:
 	return str(appeal.get("state", "")) == ReportCenterTypes.APPEAL_OPEN and deadline > int(Time.get_unix_time_from_system())
 
 
-func _sim_groups() -> Array:
-	var open_rows: Array = []
-	for case_data in state.cases:
-		if typeof(case_data) == TYPE_DICTIONARY and not ReportCenterTypes.is_resolved(case_data):
-			open_rows.append(case_data)
-	if not sim_case_id.is_empty():
-		var current: Dictionary = state.get_case(sim_case_id)
-		if current.is_empty() or ReportCenterTypes.is_resolved(current):
-			sim_case_id = ""
-	if sim_case_id.is_empty() and not open_rows.is_empty():
-		sim_case_id = str(open_rows[0].get("id", ""))
-	var groups: Array
-	if open_rows.is_empty():
-		groups = widget.simulator_groups(_queue_render)
-	else:
-		groups = components.simulator_groups(sim_case_id, open_rows, _pick_sim_case, _run_simulator_action, _reset_demo)
-	groups.append(_role_group())
-	return groups
-
-
-func _role_group() -> Dictionary:
-	var items: Array = []
-	for account in app.demo_account_list():
-		var account_id := str(account[1])
-		var account_name := str(account[0])
-		items.append({
-			"label": account_name,
-			"active": account_id == str(app.current_user_id),
-			"run": func() -> void: _switch_account(account_id, account_name)
-		})
-	return {
-		"title": "Vai thử nghiệm",
-		"tag": "PHÂN QUYỀN",
-		"note": "Đổi tài khoản để kiểm tra khóa xung đột lợi ích Tác giả / Dịch giả và quyền nhận ca.",
-		"items": items
-	}
-
-
-func _pick_sim_case(case_id: String) -> void:
-	sim_case_id = case_id
-	_render()
-
-
 func _short_title(text: String, max_chars: int) -> String:
 	if text.length() <= max_chars:
 		return text
 	return text.substr(0, max_chars - 1).strip_edges() + "…"
 
 
-func _reset_demo() -> void:
-	var result: Dictionary = state.reset_demo()
-	sim_case_id = ""
-	app.toast(str(result.get("message", "Đã đặt lại dữ liệu mẫu.")))
-	_render()
+## Cấp của phiếu sắp bỏ: với hội đồng mù lấy đúng cấp của suất được phân,
+# các phiên khác giữ theo review_vote_tier.
+func _vote_tier_for(case_data: Dictionary) -> int:
+	var slot: Dictionary = state.panel_open_slot_for(case_data, state.current_user_id)
+	if not slot.is_empty():
+		return int(slot.get("tier", 1))
+	return maxi(1, state.review_vote_tier(case_data))
 
-
-func _run_simulator_action(key: String) -> void:
-	if sim_case_id.is_empty():
-		app.toast("Chọn một vụ đang mở để mô phỏng.")
-		return
-	var case_data: Dictionary = state.get_case(sim_case_id)
-	if case_data.is_empty():
-		app.toast("Không tìm thấy vụ việc để mô phỏng.")
-		return
-	var result: Dictionary = {}
-	var progress: Dictionary = state.collection_progress(case_data)
-	match key:
-		"add_report":
-			result = state.simulate_add_reports(sim_case_id, 1)
-		"fill_reports":
-			result = state.simulate_add_reports(sim_case_id, maxi(1, int(progress.get("missing", 1))))
-		"expire":
-			result = state.simulate_expire_window(sim_case_id)
-		"funnel_tick":
-			result = state.simulate_funnel_tick(sim_case_id)
-		"funnel_dismiss":
-			result = state.simulate_dismiss_low_votes(sim_case_id)
-		"l1_violation":
-			result = state.simulate_l1_consensus(sim_case_id, ReportCenterTypes.VERDICT_VIOLATION)
-		"l1_clean":
-			result = state.simulate_l1_consensus(sim_case_id, ReportCenterTypes.VERDICT_CLEAN)
-		"appeal":
-			result = state.simulate_appeal(sim_case_id, "")
-		"appeal_tier1":
-			result = state.simulate_appeal(sim_case_id, "tier1")
-		"review_violation":
-			result = state.simulate_review(sim_case_id, ReportCenterTypes.VERDICT_VIOLATION)
-		"review_clean":
-			result = state.simulate_review(sim_case_id, ReportCenterTypes.VERDICT_CLEAN)
-		"final_violation", "scenario":
-			result = state.simulate_case(sim_case_id, ReportCenterTypes.VERDICT_VIOLATION)
-		"final_clean":
-			result = state.simulate_case(sim_case_id, ReportCenterTypes.VERDICT_CLEAN)
-		_:
-			return
-	app.toast(str(result.get("message", "Đã cập nhật vụ việc.")))
-	_render()
-	var refreshed: Dictionary = state.get_case(sim_case_id)
-	if not refreshed.is_empty() and ReportCenterTypes.is_resolved(refreshed):
-		_open_detail_modal(sim_case_id)
-
-
-# ---------------------------------------------------------------- tab: ca của tôi
 
 func _render_shifts(col: VBoxContainer) -> void:
 	var lock_reason := state.moderation_notice()
+	var languages := state.certified_languages()
+	var language_text := "chưa có ngôn ngữ trong chứng chỉ"
+	if not languages.is_empty():
+		var names: Array = []
+		for code in languages:
+			names.append(ModeratorCertTypes.language_short(str(code)))
+		language_text = " · ".join(PackedStringArray(names))
 	if not lock_reason.is_empty():
 		col.add_child(components.info_card("TÀI KHOẢN KHÔNG ĐƯỢC DUYỆT", lock_reason))
-	elif not state.accepting():
-		col.add_child(components.info_card("ĐANG TẮT NHẬN CA", "Ca mới sẽ không được giao. Phiếu đã gửi vẫn được chốt và hoàn/tịch thu cọc đúng kết luận.", UiKit.PAPER_2, UiKit.LINE, UiKit.MUTED))
 	else:
-		col.add_child(components.info_card("CA ẨN DANH THEO CẤP BẬC", "Phiếu Cấp 1 duyệt vụ đã đủ 5 độc giả tố cáo trong phễu 48h (cần ≥10 phiếu, gia hạn 1 lần nếu thiếu). Người đã tố cáo vụ đó không được bỏ phiếu. Phiếu Cấp 2 & 3 chỉ mở khi tác giả khiếu nại bằng cọc 100 INK. Mã C1/C2/C3 thay cho tên thật.", UiKit.PAPER_2, UiKit.LINE, UiKit.ACCENT))
+		col.add_child(components.info_card("CA THEO NGÔN NGỮ CHỨNG CHỈ", "Hệ thống chỉ giao những vụ việc thuộc ngôn ngữ bạn đã đạt chứng chỉ kiểm duyệt: %s. Phiếu Cấp 1 mở theo hội đồng mù: hết cửa sổ 30 ngày với tối thiểu 5 độc giả, hệ thống tự suất %d%% Cấp 1 · %d%% Cấp 2 · %d%% Cấp 3 (floor) vào Ca của tôi, mỗi suất hạn %dh; trễ hạn bị treo Ca 7 ngày (cộng dồn tối đa %d ngày) và suất chuyển người khác, tối đa %d lần/vụ. Phiếu Cấp 2 & 3 mở khi tác giả khiếu nại bằng cọc 100 INK. Mã C1/C2/C3 thay cho tên thật; người tố cáo và kiểm duyệt viên đều ẩn danh." % [language_text, int(ReportCenterTypes.PANEL_TIER1_RATIO * 100), int(ReportCenterTypes.PANEL_TIER2_RATIO * 100), int(ReportCenterTypes.PANEL_TIER3_RATIO * 100), ReportCenterTypes.PANEL_ASSIGNMENT_HOURS, ReportCenterTypes.PANEL_LATE_SUSPEND_CAP_DAYS, ReportCenterTypes.PANEL_MAX_REASSIGNMENTS], UiKit.PAPER_2, UiKit.LINE, UiKit.ACCENT))
 
 	var shifts: Array = state.my_shift_cases()
 	col.add_child(components.section_head("Ca được giao cho tôi", "%d ca · %s" % [shifts.size(), ReportCenterTypes.tier_short(state.current_tier())]))
 	if shifts.is_empty():
-		var body := "Không có vụ nào đang mở ở %s. Ca mới xuất hiện khi vụ đủ 5 độc giả và mở phễu 48h, hoặc có khiếu nại cần xét lại." % ReportCenterTypes.tier_short(state.current_tier())
+		var body := "Không có vụ nào đang mở ở %s thuộc ngôn ngữ %s. Ca Cấp 1 xuất hiện sau khi hết cửa sổ 30 ngày với tối thiểu 5 độc giả tố cáo; ca xét lại xuất hiện khi có khiếu nại cần hội đồng." % [ReportCenterTypes.tier_short(state.current_tier()), language_text]
 		if not state.can_moderate():
 			body = "Tài khoản mang huy hiệu Tác giả hoặc Dịch giả không nhận ca kiểm duyệt. Đổi sang tài khoản độc giả thuần túy để thử vai trò này."
-		elif not state.accepting():
-			body = "Bạn đang tắt nhận ca. Bật lại ở thẻ vai phía trên để nhận việc mới."
+		elif languages.is_empty():
+			body = "Chứng chỉ kiểm duyệt chưa ghi ngôn ngữ bản địa nào. Cập nhật chứng chỉ để hệ thống giao ca phù hợp."
 		col.add_child(components.empty_state("Chưa có ca phù hợp", body))
 	else:
 		for case_data in shifts:
 			var case_id := str(case_data.get("id", ""))
-			var tier := maxi(1, state.stage_tier(state.case_stage(case_data)))
+			var tier := _vote_tier_for(case_data)
 			col.add_child(components.case_card(
 				case_data,
 				"Đối chiếu & bỏ phiếu Cấp %d" % tier,
@@ -448,7 +388,7 @@ func _render_shifts(col: VBoxContainer) -> void:
 			var finish_id := str(case_data.get("id", ""))
 			col.add_child(components.case_card(
 				case_data,
-				"Hoàn tất phiếu Cấp %d" % maxi(1, state.stage_tier(state.case_stage(case_data))),
+				"Hoàn tất phiếu Cấp %d" % maxi(1, state.review_vote_tier(case_data)),
 				func() -> void: _open_vote_modal(finish_id),
 				func() -> void: _open_detail_modal(finish_id),
 				true
@@ -464,7 +404,7 @@ func _render_shifts(col: VBoxContainer) -> void:
 			var vote: Dictionary = state.my_vote_in(case_data)
 			col.add_child(components.case_card(
 				case_data,
-				"Xem tiến độ phễu",
+				"Xem tiến độ hội đồng",
 				func() -> void: _open_detail_modal(pending_id),
 				func() -> void: _open_detail_modal(pending_id),
 				true
@@ -482,55 +422,37 @@ func _render_rank(col: VBoxContainer) -> void:
 	col.add_child(UI.rule_note("Cấp 1 → 2: 15 ca, ≥80% chính xác, ≥80% trượt 15 ca, ≥90% đúng hạn. Cấp 2 → 3: 35 ca (15 ca ở Cấp 2), ≥88%, ≥86% trượt 15 ca, ≥95% đúng hạn. Hạ cấp khi Cấp 3 dưới 82% / 84%, Cấp 2 dưới 75% / 76%.", "warning"))
 
 
-# ---------------------------------------------------------------- tab: sổ cái
+# ---------------------------------------------------------------- tab: thống kê
 
-func _render_ledger(col: VBoxContainer) -> void:
-	col.add_child(components.section_head("Tố cáo của tôi", "%d vụ" % state.my_report_cases().size(), "Gửi tố cáo mới · 20 INK", _open_submit_modal))
-	var reports: Array = state.my_report_cases()
-	if reports.is_empty():
-		col.add_child(components.empty_state("Bạn chưa gửi tố cáo nào", "Mỗi tố cáo cần cọc 20 INK và bằng chứng đối chiếu. Tố cáo đúng được hoàn 20 INK và chia 20% từ cọc tác phẩm vi phạm."))
+func _render_stats(col: VBoxContainer) -> void:
+	var completed: Array = state.my_completed_cases()
+	col.add_child(components.section_head("Ca đã hoàn thành", "%d ca" % completed.size()))
+	if completed.is_empty():
+		col.add_child(components.empty_state("Chưa hoàn thành ca nào", "Ca bạn đã bỏ phiếu và đã chốt kết luận sẽ được liệt kê tại đây."))
 	else:
-		for case_data in reports:
-			var report_id := str(case_data.get("id", ""))
-			col.add_child(components.case_card(case_data, "Xem tiến độ xử lý", func() -> void: _open_detail_modal(report_id), func() -> void: _open_detail_modal(report_id), false))
-			col.add_child(UiKit.wrap(_report_position_text(case_data), 7, UiKit.MUTED))
+		for case_data in completed:
+			var done_id := str(case_data.get("id", ""))
+			var vote: Dictionary = state.my_vote_in(case_data)
+			col.add_child(components.case_card(case_data, "Xem kết luận", func() -> void: _open_detail_modal(done_id), func() -> void: _open_detail_modal(done_id), true))
+			col.add_child(UiKit.wrap("Phiếu của bạn: %s · %s" % [ReportCenterTypes.verdict_label(str(vote.get("verdict", ""))), ModeratorRankEngine.public_vote_label(vote, done_id)], 7, UiKit.MUTED))
 
-	var rows: Array = state.ledger_rows()
-	col.add_child(components.section_head("Sổ cái INK", "%d dòng" % rows.size()))
-	if rows.is_empty():
-		col.add_child(components.empty_state("Sổ cái đang trống", "Mỗi lần khóa cọc, hoàn cọc, chia 20% / 80% hoặc tịch thu đều được ghi thành một dòng tại đây."))
-	else:
-		var limit := mini(rows.size(), 40)
-		for index in limit:
-			col.add_child(components.ledger_row(rows[index]))
-		if rows.size() > limit:
-			col.add_child(UiKit.label("Đang hiển thị %d dòng mới nhất trên %d dòng." % [limit, rows.size()], 7, UiKit.MUTED))
-
-
-func _report_position_text(case_data: Dictionary) -> String:
-	var index := 0
-	match state.case_stage(case_data):
-		ReportCenterTypes.STAGE_L1:
-			index = 1
-		ReportCenterTypes.STAGE_APPEAL:
-			index = 2
-		ReportCenterTypes.STAGE_REVIEW:
-			index = 3
-		ReportCenterTypes.STAGE_DONE:
-			index = 4
-	var pipeline := ""
-	for i in STAGE_STEPS.size():
-		if i > 0:
-			pipeline += " → "
-		pipeline += str(STAGE_STEPS[i]) if i <= index else "·"
-	return "Tiến độ: %s · %s · %s" % [pipeline, state.countdown_text(case_data), _deposit_text(case_data)]
-
-
-func _deposit_text(case_data: Dictionary) -> String:
-	var state_text := str(case_data.get("deposit_state", "Đang giữ · chu kỳ 90 ngày"))
-	if ReportCenterTypes.is_resolved(case_data):
-		return state_text
-	return "%s · còn %d ngày" % [state_text, state.deposit_days_left(case_data)]
+	var wallet: Variant = app.wallet_state
+	if wallet != null and wallet.has_method("recovery_debt_for"):
+		var my_id := str(wallet.call("local_user_id"))
+		var debt := float(wallet.call("recovery_debt_for", my_id))
+		if debt > 0.0:
+			col.add_child(components.section_head("Nghĩa vụ thu hồi", "%s INK" % UiKit.token(debt)))
+			col.add_child(UiKit.wrap("Phần hoàn tiền mở khóa cho độc giả vượt quá quỹ phạt được ghi nợ cho tài khoản vi phạm. Hệ thống tự trích từ khoản INK nhận được sau này cho tới khi đủ và không in thêm INK.", 8, UiKit.INK_2))
+			for row in wallet.recovery_debts:
+				if typeof(row) != TYPE_DICTIONARY:
+					continue
+				var item: Dictionary = row
+				if str(item.get("payer_user_id", "")) != my_id:
+					continue
+				var left := snappedf(float(item.get("amount_ink", 0.0)) - float(item.get("settled_ink", 0.0)), 0.01)
+				if left <= 0.0:
+					continue
+				col.add_child(UiKit.wrap("• %s · còn %s INK" % [str(item.get("story_title", "Tác phẩm")), UiKit.token(left)], 8, UiKit.WARN_INK))
 
 
 func _filter_strip(options: Array, current: String, on_pick: Callable) -> Control:
@@ -642,18 +564,7 @@ func _submit_blocked_reason(story: Dictionary, reason: String) -> String:
 	var origin := StoryOriginEngine.origin_of_story(story)
 	if not StoryOriginEngine.reason_allowed(origin, reason):
 		return StoryOriginEngine.blocked_reason_text(origin, reason)
-	var case_data: Dictionary = state.case_for(str(story.get("id", "")), reason)
-	if case_data.is_empty():
-		return ""
-	if ReportCenterTypes.is_resolved(case_data):
-		return "Vụ việc này đã có kết luận cuối cùng; không thể gửi thêm tố cáo cùng nhóm lỗi."
-	if state.has_reported(str(case_data.get("id", ""))):
-		return "Bạn đã có một suất tố cáo cho vụ việc này; mỗi tài khoản chỉ một lượt độc lập."
-	if state.case_stage(case_data) != ReportCenterTypes.STAGE_COLLECT:
-		return "Vụ việc đã đủ 5 độc giả và đang ở bước %s." % ReportCenterTypes.stage_label(state.case_stage(case_data))
-	if int(Time.get_unix_time_from_system()) >= int(case_data.get("window_deadline", 0)):
-		return "Cửa sổ gom 30 ngày của vụ này đã đóng; cọc 20 INK của người gửi trước đã được hoàn."
-	return ""
+	return state.report_block_reason(str(story.get("id", "")), reason)
 
 
 func _refresh_submit_form() -> void:
@@ -680,7 +591,7 @@ func _refresh_submit_form() -> void:
 
 	box.add_child(components.info_card(
 		"VÍ HIỆN TẠI · INK KHẢ DỤNG",
-		"Khả dụng %s INK · đang khóa %s INK. Mỗi lượt tố cáo khóa 20 INK trong cửa sổ 30 ngày; hết hạn mà chưa đủ 5 độc giả thì hoàn 100%%." % [UiKit.token(state.wallet_available()), UiKit.token(state.wallet_locked())],
+		"Khả dụng %s INK · đang khóa %s INK. Mỗi lượt tố cáo khóa 20 INK trong cửa sổ 30 ngày; số người tố cáo không giới hạn. Hết cửa sổ 30 ngày, từ 5 độc giả trở lên mới chuyển Trung tâm tố cáo; chưa đủ 5 thì hoàn 100%%." % [UiKit.token(state.wallet_available()), UiKit.token(state.wallet_locked())],
 		UiKit.PAPER_2,
 		UiKit.LINE,
 		UiKit.ACCENT
@@ -711,6 +622,16 @@ func _refresh_submit_form() -> void:
 	)
 	box.add_child(picker["root"])
 
+	if reason == StoryOriginEngine.REASON_OTHER:
+		box.add_child(_field_label("Lý do tố cáo của bạn · tối thiểu 8 ký tự"))
+		var custom_input := _line_edit(str(submit_form.get("custom_reason", "")))
+		custom_input.placeholder_text = "Nêu rõ hành vi vi phạm mà các nhóm lỗi trên chưa bao quát…"
+		custom_input.text_changed.connect(func(text: String) -> void:
+			submit_form["custom_reason"] = text
+			_update_submit_state(hint, submit_button)
+		)
+		box.add_child(custom_input)
+
 	box.add_child(_field_label("Phạm vi"))
 	box.add_child(_choice_chips(["Cả bộ truyện", "Chương cụ thể"], ["story", "chapter"], scope, func(key: String) -> void:
 		submit_form["scope"] = key
@@ -736,6 +657,7 @@ func _refresh_submit_form() -> void:
 		_update_submit_state(hint, submit_button)
 	)
 	box.add_child(evidence)
+	box.add_child(UiKit.wrap("Nếu vụ trước kết thúc trung lập, chỉ gửi lại sau 30 ngày với bằng chứng mới. Hệ thống chỉ phát hiện trùng văn bản sau khi chuẩn hóa chữ hoa/thường và khoảng trắng; không thể tự xác minh nội dung mới về mặt ngữ nghĩa.", 7, UiKit.MUTED))
 
 	var case_data: Dictionary = state.case_for(str(story.get("id", "")), reason)
 	if not case_data.is_empty():
@@ -748,7 +670,16 @@ func _refresh_submit_form() -> void:
 			UiKit.WARN_INK
 		))
 	else:
-		box.add_child(UiKit.wrap("Vụ việc mới: cửa sổ 30 ngày mở từ lượt tố cáo hợp lệ đầu tiên. Đủ 5 độc giả khác nhau mới mở phễu 48h với ngưỡng 10 phiếu.", 7, UiKit.MUTED))
+		var story_lang := state.content_language_for_story(story)
+		if not state.is_report_center_open(story_lang):
+			box.add_child(components.info_card(
+				"TRUNG TÂM TỐ CÁO CHƯA MỞ",
+				state.report_center_gate_notice(story_lang) + " Đơn vẫn được ghi nhận ở trạng thái 'chờ mở Trung tâm', chưa thu cọc 20 INK và tự vào cửa sổ gom 30 ngày khi ngôn ngữ này đạt ngưỡng.",
+				UiKit.WARN_BG,
+				UiKit.WARN_LINE,
+				UiKit.WARN_INK
+			))
+		box.add_child(UiKit.wrap("Vụ việc mới: cửa sổ 30 ngày mở từ lượt tố cáo hợp lệ đầu tiên. Hết cửa sổ, nếu có từ 5 độc giả khác nhau trở lên thì vụ việc vào hội đồng mù Cấp 1 (40% Cấp 1 · 30% Cấp 2 · 10% Cấp 3, floor; suất 24h); người thứ 6 trở đi vẫn tố cáo được trong cửa sổ.", 7, UiKit.MUTED))
 
 	box.add_child(_deposit_block())
 	box.add_child(UiKit.wrap("Mỗi tài khoản chỉ một lượt độc lập cho cùng vụ việc. Tố cáo không đủ căn cứ có thể mất cọc theo sổ cái.", 7, UiKit.MUTED))
@@ -762,6 +693,8 @@ func _refresh_submit_form() -> void:
 
 func _update_submit_state(hint: Label, button: Button) -> void:
 	var problem := str(submit_form.get("blocked", ""))
+	if problem.is_empty() and StoryOriginEngine.normalize_reason(str(submit_form.get("reason", ""))) == StoryOriginEngine.REASON_OTHER and str(submit_form.get("custom_reason", "")).strip_edges().length() < 8:
+		problem = "Nhập lý do tố cáo tự chọn ít nhất 8 ký tự."
 	var min_chars := 30 if StoryOriginEngine.normalize_reason(str(submit_form.get("reason", ""))) == StoryOriginEngine.REASON_FAKE_SOURCE else 12
 	if problem.is_empty() and str(submit_form.get("evidence", "")).strip_edges().length() < min_chars:
 		problem = "Bằng chứng cần ít nhất %d ký tự." % min_chars
@@ -770,7 +703,7 @@ func _update_submit_state(hint: Label, button: Button) -> void:
 	if problem.is_empty() and state.wallet_available() < ReportCenterTypes.REPORT_DEPOSIT_INK - 0.000001:
 		problem = "Cần 20 INK khả dụng. Hãy nạp thêm INK vào ví."
 	if problem.is_empty():
-		hint.text = "Sẵn sàng gửi · khóa 20 INK · tối đa 1 lượt / tài khoản / vụ việc."
+		hint.text = AppLanguage.t("Sẵn sàng gửi · khóa 20 INK · tối đa 1 lượt / tài khoản / vụ việc.")
 		hint.add_theme_color_override("font_color", UiKit.OK)
 		button.disabled = false
 	else:
@@ -786,6 +719,8 @@ func _submit_report_now(evidence: String, chapters: String, source: String) -> v
 		return
 	var index := clampi(int(submit_form.get("story_index", 0)), 0, stories.size() - 1)
 	var story: Dictionary = stories[index]
+	# Chỉ rõ ngôn ngữ của nội dung bị tố cáo để phiếu kiểm duyệt khớp đúng chứng chỉ.
+	var content_language := str(story.get("content_language", story.get("source_language", "")))
 	var result: Dictionary = state.submit_report(
 		story,
 		str(submit_form.get("reason", ReportCenterTypes.REASONS[0])),
@@ -793,7 +728,9 @@ func _submit_report_now(evidence: String, chapters: String, source: String) -> v
 		chapters,
 		str(submit_form.get("scope", "story")),
 		app.current_user_label(),
-		source
+		source,
+		content_language,
+		str(submit_form.get("custom_reason", ""))
 	)
 	app.toast(str(result.get("message", "Đã gửi tố cáo.")))
 	if not bool(result.get("ok", false)):
@@ -818,8 +755,7 @@ func _open_vote_modal(case_id: String) -> void:
 	vote_form = {
 		"case_id": case_id,
 		"verdict": ReportCenterTypes.VERDICT_VIOLATION,
-		"note": "",
-		"stake": UiKit.token(ReportCenterTypes.MODERATION_STAKE_INK)
+		"note": ""
 	}
 	app.wallet_state.sync_pi_from_store()
 	_refresh_vote_form()
@@ -829,8 +765,8 @@ func _vote_blocked_reason(case_data: Dictionary) -> String:
 	var lock := state.moderation_notice()
 	if not lock.is_empty():
 		return lock
-	if not state.accepting():
-		return "Bạn đang tắt nhận ca kiểm duyệt; bật lại công tắc nhận ca để duyệt."
+	if not state.language_allowed(case_data):
+		return "Vụ việc không thuộc ngôn ngữ bản địa đã đạt chứng chỉ kiểm duyệt của bạn nên không thể bỏ phiếu."
 	if state.has_reported(str(case_data.get("id", ""))):
 		return "Người tố cáo trong vụ việc không thể tự bỏ phiếu kiểm duyệt."
 	if not state.my_vote_in(case_data).is_empty():
@@ -846,7 +782,7 @@ func _refresh_vote_form() -> void:
 	if case_data.is_empty():
 		return
 	var stage := state.case_stage(case_data)
-	var tier := 1 if stage == ReportCenterTypes.STAGE_L1 else maxi(1, state.current_tier())
+	var tier := _vote_tier_for(case_data)
 	var code := ModeratorRankEngine.session_code(case_id, str(app.current_user_id), tier)
 	var sheet: Dictionary = app.open_sheet("Bỏ phiếu Cấp %d · %s" % [tier, code], 680.0)
 	var box: VBoxContainer = sheet["box"]
@@ -888,33 +824,18 @@ func _refresh_vote_form() -> void:
 	)
 	box.add_child(note)
 
-	box.add_child(_field_label("Cọc kiểm duyệt · tối thiểu 1 INK"))
-	var stake_input := _line_edit(str(vote_form.get("stake", "5")))
-	stake_input.placeholder_text = "Số INK"
-	stake_input.text_changed.connect(func(text: String) -> void:
-		vote_form["stake"] = text
-		_update_vote_state(hint, submit_button)
-	)
-	box.add_child(stake_input)
-	var presets := HBoxContainer.new()
-	presets.add_theme_constant_override("separation", 5)
-	for amount in [1.0, 5.0, 10.0, 20.0]:
-		var preset_value := float(amount)
-		var preset := UiKit.chip("%s INK" % UiKit.token(preset_value), false, 8)
-		preset.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		preset.pressed.connect(func() -> void:
-			stake_input.text = UiKit.token(preset_value)
-		)
-		presets.add_child(preset)
-	box.add_child(presets)
+	box.add_child(_field_label("%s · %s INK" % [
+		AppLanguage.t("Cọc kiểm duyệt"),
+		UiKit.token(ReportCenterTypes.MODERATION_STAKE_INK)
+	]))
 
-	var wallet_note := "Cọc hoàn 100%% nếu phiếu trùng kết luận cuối cùng; phiếu sai mất cọc. Vòng Cấp 1 ≥ 90%% chỉ là kết quả sơ bộ, khoản chia chốt sau bước tác giả / xét lại."
+	var wallet_note := "Cọc hoàn 100%% nếu phiếu trùng kết luận cuối cùng; phiếu sai mất cọc. Một phía phải đạt ≥90%% trọng số để kết luận; vùng giữa chuyển sang một lượt xét độc lập."
 	if stage != ReportCenterTypes.STAGE_L1:
 		wallet_note = "Cọc hoàn 100%% nếu phiếu trùng kết luận cuối cùng; phiếu sai mất cọc. Phiếu xét lại chia 80%% quỹ theo trọng số cấp bậc."
 	box.add_child(UiKit.wrap(wallet_note, 7, UiKit.MUTED))
 	box.add_child(hint)
 	submit_button.pressed.connect(func() -> void:
-		_submit_vote(str(vote_form.get("note", "")), str(vote_form.get("stake", "0")))
+		_submit_vote(str(vote_form.get("note", "")))
 	)
 	footer.add_child(submit_button)
 	_update_vote_state(hint, submit_button)
@@ -922,15 +843,13 @@ func _refresh_vote_form() -> void:
 
 func _update_vote_state(hint: Label, button: Button) -> void:
 	var problem := ""
-	var stake := WalletTypes.parse_amount(str(vote_form.get("stake", "")))
+	var stake := ReportCenterTypes.MODERATION_STAKE_INK
 	if str(vote_form.get("note", "")).strip_edges().length() < 4:
 		problem = "Nhập ghi chú kiểm duyệt ngắn (ít nhất 4 ký tự)."
-	elif stake < 1.0:
-		problem = "Cọc kiểm duyệt tối thiểu 1 INK."
 	elif stake > state.wallet_available() + 0.000001:
 		problem = "Số dư khả dụng không đủ cho cọc %s INK." % UiKit.token(stake)
 	if problem.is_empty():
-		hint.text = "Sẽ khóa %s INK · hoàn 100%% nếu phiếu đúng, mất cọc nếu sai." % UiKit.token(stake)
+		hint.text = AppLanguage.tf("Sẽ khóa %s INK · hoàn 100%% nếu phiếu đúng, mất cọc nếu sai.", [UiKit.token(stake)])
 		hint.add_theme_color_override("font_color", UiKit.OK)
 		button.disabled = false
 	else:
@@ -939,16 +858,15 @@ func _update_vote_state(hint: Label, button: Button) -> void:
 		button.disabled = true
 
 
-func _submit_vote(note: String, stake_input: String) -> void:
+func _submit_vote(note: String) -> void:
 	var case_id := str(vote_form.get("case_id", ""))
 	if case_id.is_empty():
 		return
-	var stake := WalletTypes.parse_amount(stake_input)
 	var result: Dictionary = state.place_vote(
 		case_id,
 		str(vote_form.get("verdict", ReportCenterTypes.VERDICT_VIOLATION)),
 		note,
-		stake,
+		ReportCenterTypes.MODERATION_STAKE_INK,
 		app.current_user_label()
 	)
 	app.toast(str(result.get("message", "Đã gửi phiếu kiểm duyệt.")))
@@ -971,7 +889,7 @@ func _open_appeal_modal(case_id: String) -> void:
 		app.toast("Không tìm thấy vụ việc.")
 		return
 	if not state.is_author_of(case_data):
-		app.toast("Chỉ tác giả của tác phẩm mới khiếu nại được. Đổi sang tài khoản Tác giả · Hạ Vũ để thử.")
+		app.toast("Chỉ tác giả của tác phẩm mới khiếu nại được.")
 		return
 	appeal_form = {"case_id": case_id, "reason": "", "evidence": ""}
 	app.wallet_state.sync_pi_from_store()
@@ -1002,10 +920,10 @@ func _refresh_appeal_form() -> void:
 		UiKit.WARN_LINE,
 		UiKit.WARN_INK
 	))
-	box.add_child(UiKit.label("%s · %s · Đồng thuận vi phạm %d%%" % [str(case_data.get("story_title", "Tác phẩm")), str(case_data.get("reason", "")), state.approval_percent(case_data)], 10, UiKit.INK, true))
+	box.add_child(UiKit.label("%s · %s · Vi phạm %d%% / không vi phạm %d%%" % [str(case_data.get("story_title", "Tác phẩm")), str(case_data.get("reason", "")), state.approval_percent(case_data), state.clean_approval_percent(case_data)], 10, UiKit.INK, true))
 	box.add_child(components.evidence_block(case_data))
 	box.add_child(components.l1_votes_block(case_data))
-	box.add_child(UiKit.wrap("Hệ thống chưa chia INK ở bước này. Hồ sơ và tỷ lệ đồng thuận đã gửi cho tác giả; khiếu nại sẽ chuyển Cấp 2 & Cấp 3, hoặc 50% kiểm duyệt Cấp 1 nếu hệ thống chưa có Cấp 2.", 7, UiKit.MUTED))
+	box.add_child(UiKit.wrap("Hệ thống chưa chia INK ở bước này. Hồ sơ và tỷ lệ đồng thuận đã gửi cho tác giả; khiếu nại sẽ chuyển Cấp 2 & Cấp 3; nếu thiếu Cấp 2 & 3 thì giao toàn bộ Cấp 1 còn lại, không còn ai đủ điều kiện thì báo rõ và không khóa 100 INK.", 7, UiKit.MUTED))
 
 	box.add_child(_field_label("Lý do phản biện · tối thiểu 8 ký tự"))
 	var reason := _text_area("Vì sao kết luận Cấp 1 chưa đúng? Nêu mốc sáng tác, hợp đồng, bản thảo gốc…", 74)
@@ -1043,7 +961,7 @@ func _update_appeal_state(hint: Label, button: Button) -> void:
 	elif state.wallet_available() < ReportCenterTypes.APPEAL_DEPOSIT_INK - 0.000001:
 		problem = "Cần 100 INK khả dụng để đặt cọc khiếu nại. Hãy nạp thêm INK vào ví."
 	if problem.is_empty():
-		hint.text = "Sẵn sàng gửi · khóa 100 INK · hoàn nếu khiếu nại được chấp nhận."
+		hint.text = AppLanguage.t("Sẵn sàng gửi · khóa 100 INK · hoàn nếu khiếu nại được chấp nhận.")
 		hint.add_theme_color_override("font_color", UiKit.OK)
 		button.disabled = false
 	else:
@@ -1073,6 +991,9 @@ func _open_detail_modal(case_id: String) -> void:
 	if case_data.is_empty():
 		app.toast("Không tìm thấy vụ việc.")
 		return
+	if ReportCenterTypes.is_translation(case_data):
+		TranslationCaseUI.open_case_detail(app, case_id, _render)
+		return
 	var sheet: Dictionary = app.open_sheet(str(case_data.get("story_title", "Hồ sơ tố cáo")), 700.0)
 	var box: VBoxContainer = sheet["box"]
 	var footer: VBoxContainer = sheet["footer"]
@@ -1088,6 +1009,8 @@ func _open_detail_modal(case_id: String) -> void:
 	box.add_child(UiKit.wrap("%s · %s · %s" % [str(case_data.get("author", "Tác giả")), ReportCenterTypes.stage_label(state.case_stage(case_data)), state.countdown_text(case_data)], 8, UiKit.MUTED))
 	box.add_child(components.pipeline_diagram(case_data, false))
 	box.add_child(components.evidence_block(case_data))
+	if state.can_view_reporter_details(case_data):
+		box.add_child(components.reports_detail_button(case_data))
 	box.add_child(components.l1_votes_block(case_data))
 
 	var appeal := state.appeal_of(case_data)
@@ -1102,7 +1025,7 @@ func _open_detail_modal(case_id: String) -> void:
 	close_button.pressed.connect(func() -> void: app._close_sheets())
 	footer.add_child(close_button)
 	if state.can_vote_case(case_id):
-		var tier := 1 if state.case_stage(case_data) == ReportCenterTypes.STAGE_L1 else maxi(1, state.current_tier())
+		var tier := _vote_tier_for(case_data)
 		var vote_button := _submit_button("Bỏ phiếu Cấp %d" % tier)
 		vote_button.pressed.connect(func() -> void: _open_vote_modal(case_id))
 		footer.add_child(vote_button)
@@ -1112,18 +1035,39 @@ func _open_detail_modal(case_id: String) -> void:
 		footer.add_child(appeal_button)
 func _next_step_text(case_data: Dictionary) -> String:
 	match state.case_stage(case_data):
+		ReportCenterTypes.STAGE_TRANSLATOR_CHOICE:
+			return "Hội đồng đã kết luận bản dịch ĐÚNG VI PHẠM. Dịch giả có 72 giờ để Chấp nhận tố cáo hoặc Khiếu nại (cọc 100 INK). Quá hạn, hệ thống tự xác nhận vi phạm và chuyển vụ việc cho tác giả."
+		ReportCenterTypes.STAGE_AUTHOR_REVIEW:
+			return "Vi phạm đã chốt sau khi dịch giả Chấp nhận, quá hạn 72 giờ hoặc khiếu nại thất bại. Cọc chất lượng 100 INK đang được giữ: chọn Nhắc nhở sẽ hoàn 100 INK và giữ hợp đồng; chọn Chấm dứt sẽ tịch thu 100 INK, chia 20% / 80% theo trọng số cấp bậc và mở lại suất dịch. Tiền mở khóa chương trước đó của dịch giả được giữ nguyên."
+		ReportCenterTypes.STAGE_PENDING:
+			return "Ngôn ngữ này chưa có %d kiểm duyệt viên ACTIVE (hiện %d/%d). Đơn được ghi nhận ở hàng chờ, chưa thu cọc 20 INK, tác phẩm vẫn hiển thị; vụ tự vào cửa sổ gom 30 ngày khi đạt ngưỡng." % [
+				ReportCenterTypes.REPORT_CENTER_MIN_MODERATORS,
+				state.active_moderator_count(state.case_language(case_data)),
+				ReportCenterTypes.REPORT_CENTER_MIN_MODERATORS
+			]
 		ReportCenterTypes.STAGE_COLLECT:
 			var progress := state.collection_progress(case_data)
 			var count := int(progress.get("count", 0))
 			if count >= ReportCenterTypes.REPORT_THRESHOLD:
-				return "Đã đủ 5 độc giả; phễu 48h mở ngay khi hệ thống quét hạn gom."
+				return "Đã đạt ngưỡng 5 độc giả; vụ việc vẫn nhận tố cáo đến hết cửa sổ 30 ngày rồi mới chuyển kiểm duyệt."
 			return "Cần thêm %d độc giả trong %s. Chưa đủ 5 độc giả thì 20 INK của mỗi người gửi vẫn bị khóa; hết 30 ngày hệ thống hoàn 100%%." % [ReportCenterTypes.REPORT_THRESHOLD - count, state.countdown_text(case_data)]
 		ReportCenterTypes.STAGE_L1:
+			var l1_data := state.l1_of(case_data)
+			if state.has_panel(case_data):
+				var reassignment_count := int(l1_data.get("reassignments", 0))
+				return "Hội đồng mù %d suất (40%% Cấp 1 · 30%% Cấp 2 · 10%% Cấp 3, floor): %d/%d suất đã bỏ phiếu, mỗi suất hạn 24h, đã chuyển %d/%d lần. Quorum: 100%% suất đã bỏ phiếu hoặc dự phòng ≥2/3 suất và ≥60%% phiếu hợp lệ; sau đó một phía vẫn cần ≥90%% trọng số. Nếu chưa đạt, mở một lượt xét độc lập; nếu lượt đó mơ hồ/thiếu quorum thì hoàn cọc, giữ tác phẩm và cho tố cáo lại sau 30 ngày với chứng cứ mới. Chưa chia INK ở bước này." % [
+					int(l1_data.get("panel_size", 0)),
+					state.l1_votes(case_data).size(),
+					int(l1_data.get("panel_size", 0)),
+					reassignment_count,
+					ReportCenterTypes.PANEL_MAX_REASSIGNMENTS
+				]
 			var funnel := state.funnel_state(case_data)
-			return "Phễu 48h: %d/%d phiếu · đồng thuận vi phạm %d%% (cần ≥ 90%%). Thiếu 10 phiếu khi hết 48h sẽ tự gia hạn đúng 1 lần 48h (đã dùng %d/%d); vẫn thiếu thì vụ bị gỡ. Chưa chia INK ở bước này." % [
-				state.l1_votes(case_data).size(),
+			return "Phễu 48h: %d/%d phiếu · vi phạm %d%% / không vi phạm %d%%. Một phía cần ≥90%% trọng số; nếu vùng giữa khi hết hạn, mở đúng một lượt xét độc lập. Thiếu 10 phiếu khi hết 48h sẽ tự gia hạn 1 lần (đã dùng %d/%d); vẫn thiếu thì gỡ vụ và hoàn cọc. Chưa chia INK ở bước này." % [
+				state.valid_l1_votes(case_data).size(),
 				ReportCenterTypes.FUNNEL_MIN_VOTES,
 				state.approval_percent(case_data),
+				state.clean_approval_percent(case_data),
 				int(funnel.get("extension_count", 0)),
 				ReportCenterTypes.FUNNEL_MAX_EXTENSIONS
 			]
@@ -1135,11 +1079,58 @@ func _next_step_text(case_data: Dictionary) -> String:
 		ReportCenterTypes.STAGE_REVIEW:
 			var review_appeal := state.appeal_of(case_data)
 			var assigned: Array = review_appeal.get("reviewer_ids", [])
+			if str(review_appeal.get("review_mode", "")) == ReportCenterTypes.REVIEW_MODE_INDEPENDENT:
+				return "Lượt xét độc lập duy nhất · %s · %d/%d phiếu. Một kết luận chỉ hợp lệ khi đạt ≥90%% trọng số; nếu không rõ hoặc thiếu quorum khi hết hạn, kết thúc trung lập, hoàn cọc và giữ tác phẩm hoạt động." % [ReportCenterTypes.route_label(str(review_appeal.get("route", ""))), state.review_votes(case_data).size(), assigned.size()]
+			if ReportCenterTypes.is_translation(case_data):
+				return "%s · %d/%d phiếu đã nộp. Thắng khiếu nại: hoàn 100 INK và không chuyển tác giả. Thua: tịch thu 100 INK chia 20%% / 80%% rồi chuyển vụ việc về tác giả." % [ReportCenterTypes.route_label(str(review_appeal.get("route", ""))), state.review_votes(case_data).size(), assigned.size()]
 			return "%s · %d/%d phiếu đã nộp. Đủ phiên sẽ chốt vi phạm / không vi phạm và chia quỹ 20%% / 80%%." % [ReportCenterTypes.route_label(str(review_appeal.get("route", ""))), state.review_votes(case_data).size(), assigned.size()]
 		ReportCenterTypes.STAGE_DONE:
-			if str(case_data.get("status", "")) == ReportCenterTypes.STATUS_EXPIRED:
-				return "Cửa sổ 30 ngày đã đóng khi chưa đủ 5 độc giả; 20 INK đã hoàn cho từng người gửi, cọc tác phẩm tiếp tục chu kỳ 90 ngày."
-			if str(case_data.get("status", "")) == ReportCenterTypes.STATUS_DISMISSED:
+			var done_status := str(case_data.get("status", ""))
+			if done_status == ReportCenterTypes.STATUS_INCONCLUSIVE:
+				var pending_neutral_refund := float(case_data.get("refund_pending_ink", 0.0))
+				var refund_detail := "Cọc đã hoàn." if pending_neutral_refund <= 0.005 else "Còn %s INK đang chờ hoàn về ví." % UiKit.token(pending_neutral_refund)
+				return "Kết thúc trung lập vì hội đồng độc lập không đạt ≥90%% hoặc không đủ quorum. %s Không tịch thu/chia tiền, không chấm điểm kiểm duyệt; tác phẩm và bản dịch giữ hoạt động. Chỉ gửi vụ mới sau %s với bằng chứng mới; hệ thống chỉ phát hiện trùng văn bản sau chuẩn hóa." % [
+					refund_detail,
+					Time.get_datetime_string_from_unix_time(int(case_data.get("reopen_after", 0)), true).split(" ")[0]
+				]
+			if ReportCenterTypes.is_translation(case_data):
+				match done_status:
+					ReportCenterTypes.STATUS_TRANSLATION_REMINDED:
+						return "Tác giả đã gửi lời nhắc ẩn danh; hợp đồng giữ nguyên và 100 INK cọc chất lượng đã hoàn cho dịch giả. Tiền mở khóa chương trước đó không bị thu hồi."
+					ReportCenterTypes.STATUS_TRANSLATION_TERMINATED:
+						var snap := ""
+						if float(case_data.get("reconciliation_remainder_ink", 0.0)) > 0.0:
+							snap = " Phần dư %s INK giữ ở Quỹ dư đối soát (%s)." % [UiKit.token(float(case_data.get("reconciliation_remainder_ink", 0.0))), str(case_data.get("reconciliation_id", ""))]
+						return "Hợp đồng đã chấm dứt trên (work_id, targetLanguage); suất dịch mở lại cho người khác. 100 INK cọc chất lượng bị tịch thu và chia 20%% / 80%% theo trọng số cấp bậc; tiền mở khóa chương trước đó được giữ nguyên cho dịch giả.%s" % snap
+					ReportCenterTypes.STATUS_TRANSLATION_CLEARED:
+						return "Khiếu nại thắng: hoàn đủ 100 INK, xóa trạng thái vi phạm và không chuyển vụ việc về tác giả."
+					ReportCenterTypes.STATUS_CLEAN:
+						return "Hội đồng kết luận KHÔNG VI PHẠM; không chuyển vụ việc về tác giả và không phát sinh cọc chất lượng 100 INK."
+					ReportCenterTypes.STATUS_DISMISSED:
+						return "Vụ bản dịch bị gỡ vì thiếu phiếu sau 48h + 1 lần gia hạn; hoàn 20 INK cọc tố cáo và 100% cọc kiểm duyệt, không phát sinh cọc chất lượng 100 INK."
+					ReportCenterTypes.STATUS_QUORUM_SUSPENDED:
+						return "Hội đồng mù không kết luận được vụ bản dịch sau %d lần chuyển suất: vụ treo, hoàn 20 INK cọc tố cáo và 100%% cọc kiểm duyệt, tố cáo lại sau 30 ngày; không phát sinh cọc chất lượng 100 INK." % ReportCenterTypes.PANEL_MAX_REASSIGNMENTS
+					ReportCenterTypes.STATUS_EXPIRED:
+						var expired_totals: Dictionary = state.case_refund_totals(case_data)
+						if float(expired_totals.get("pending_ink", 0.0)) > 0.005:
+							return "Cửa sổ 30 ngày đã đóng khi chưa đủ 5 độc giả; còn %s INK cọc tố cáo chờ hoàn về ví (hệ thống tự đối soát), không phát sinh cọc chất lượng 100 INK." % UiKit.token(float(expired_totals.get("pending_ink", 0.0)))
+						return "Cửa sổ 30 ngày đã đóng khi chưa đủ 5 độc giả; %s INK đã hoàn cho %d người gửi và không phát sinh cọc chất lượng 100 INK." % [UiKit.token(float(expired_totals.get("refunded_ink", 0.0))), int(expired_totals.get("reporter_count", 0))]
+			if done_status == ReportCenterTypes.STATUS_EXPIRED:
+				var expired_totals_main: Dictionary = state.case_refund_totals(case_data)
+				if float(expired_totals_main.get("pending_ink", 0.0)) > 0.005:
+					return "Cửa sổ 30 ngày đã đóng khi chưa đủ 5 độc giả; còn %s INK cọc tố cáo chờ hoàn về ví (hệ thống tự đối soát), cọc tác phẩm tiếp tục chu kỳ 90 ngày." % UiKit.token(float(expired_totals_main.get("pending_ink", 0.0)))
+				return "Cửa sổ 30 ngày đã đóng khi chưa đủ 5 độc giả; %s INK đã hoàn cho %d người gửi, cọc tác phẩm tiếp tục chu kỳ 90 ngày." % [UiKit.token(float(expired_totals_main.get("refunded_ink", 0.0))), int(expired_totals_main.get("reporter_count", 0))]
+			if done_status == ReportCenterTypes.STATUS_DISMISSED:
 				return "Vụ đã bị gỡ vì thiếu phiếu sau 48h + 1 lần gia hạn; hoàn 20 INK cọc tố cáo và 100% cọc kiểm duyệt, cọc tác phẩm tiếp tục chu kỳ 90 ngày."
-			return "Kết luận cuối cùng đã chốt; bảng kê 20%% / 80%% và các dòng hoàn cọc nằm trong sổ cái."
+			if done_status == ReportCenterTypes.STATUS_QUORUM_SUSPENDED:
+				return "Hội đồng mù không đủ phiếu kết luận sau %d lần chuyển suất: vụ bị treo, đã hoàn 20 INK cọc tố cáo và 100%% cọc kiểm duyệt; có thể tố cáo lại sau %s." % [
+					ReportCenterTypes.PANEL_MAX_REASSIGNMENTS,
+					Time.get_datetime_string_from_unix_time(int(case_data.get("reopen_after", 0)), true).split(" ")[0]
+				]
+			var extra := ""
+			if float(case_data.get("reconciliation_remainder_ink", 0.0)) > 0.0:
+				extra += " Phần dư %s INK của phép chia được giữ ở Quỹ dư đối soát (%s)." % [UiKit.token(float(case_data.get("reconciliation_remainder_ink", 0.0))), str(case_data.get("reconciliation_id", ""))]
+			if float(case_data.get("reader_refund_pending_ink", 0.0)) > 0.0:
+				extra += " Còn %s INK hoàn tiền mở khóa ở trạng thái Chờ đối soát bổ sung, tự trả tiếp khi thu hồi được." % UiKit.token(float(case_data.get("reader_refund_pending_ink", 0.0)))
+			return "Kết luận cuối cùng đã chốt; bảng kê 20%% / 80%% và các dòng hoàn cọc nằm trong sổ cái.%s" % extra
 	return ""

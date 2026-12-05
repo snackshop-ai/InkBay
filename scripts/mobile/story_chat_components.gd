@@ -38,11 +38,11 @@ static func community_line(room: Dictionary) -> Control:
 	line.add_theme_constant_override("separation", 6)
 	line.add_child(UiKit.dot(UiKit.OK, 6))
 	var text := "Phòng chat theo truyện · %d thành viên · %d hoạt động hôm nay" % [ENGINE.member_count(room), ENGINE.active_today(room)]
-	line.add_child(UiKit.label(text, 8, UiKit.MUTED))
+	line.add_child(UiKit.wrap(text, 8, UiKit.MUTED))
 	return line
 
 
-static func room_header(story: Dictionary, room: Dictionary, viewer_role: String, on_simulate: Callable) -> Control:
+static func room_header(story: Dictionary, room: Dictionary, viewer_role: String) -> Control:
 	var card := UiKit.panel(UiKit.PAPER_2, 14, UiKit.LINE, 1, Vector4(12, 10, 12, 10))
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 7)
@@ -68,10 +68,6 @@ static func room_header(story: Dictionary, room: Dictionary, viewer_role: String
 	var note := UiKit.wrap("Giao lưu hằng ngày cùng tác giả và độc giả. Phòng chat không thay thế luồng tố cáo bản gốc hay bản dịch.", 8, UiKit.MUTED)
 	note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	footer.add_child(note)
-	var simulate := UiKit.ghost_button("Fan nhắn thử", 8)
-	simulate.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	simulate.pressed.connect(on_simulate)
-	footer.add_child(simulate)
 	col.add_child(footer)
 	return card
 
@@ -127,9 +123,8 @@ static func message_bubble(room: Dictionary, entry: Dictionary, is_own: bool, ca
 	var name_text := str(entry.get("name", "Thành viên"))
 	if is_own:
 		name_text += " · bạn"
-	head.add_child(UiKit.label(name_text, 9, UiKit.INK, true))
+	head.add_child(UiKit.wrap(name_text, 9, UiKit.INK, true))
 	head.add_child(role_chip(role))
-	head.add_child(UiKit.spacer())
 	head.add_child(UiKit.label(ENGINE.time_label(now_min, int(entry.get("at_minute", 0))), 7, UiKit.MUTED))
 	col.add_child(head)
 	var reply_id := str(entry.get("reply_to", ""))

@@ -161,11 +161,37 @@ static func proof_payload_from_source(origin: String, source: Dictionary, code: 
 		"code": code.strip_edges().to_upper()
 	}
 
-static func new_escrow(story_id: String, title: String, author: String, author_user_id: String, proof: Dictionary, now: int) -> Dictionary:
+static func story_meta(story: Dictionary) -> Dictionary:
+	var secondary: Variant = story.get("secondary_genres", [])
+	var tags: Variant = story.get("tags", [])
+	var free_count := maxi(0, int(story.get("free_chapters_count", story.get("free_count", 0))))
+	var chapter_price := maxf(0.0, float(story.get("default_chapter_price_leaf", story.get("price", 0.0))))
+	return {
+		"title": str(story.get("title", "")),
+		"format": str(story.get("format", "NOVEL")),
+		"genre": str(story.get("genre", story.get("primary_genre", ""))),
+		"primary_genre": str(story.get("primary_genre", "")),
+		"secondary_genres": secondary.duplicate() if typeof(secondary) == TYPE_ARRAY else [],
+		"tags": tags.duplicate() if typeof(tags) == TYPE_ARRAY else [],
+		"origin": str(story.get("origin", AuthorPublishTypes.ORIGINAL_CREATION)),
+		"source_language": str(story.get("source_language", "vi")),
+		"is_comic": bool(story.get("is_comic", str(story.get("format", "")) == "COMIC")),
+		# Keep the pricing choices with the 365-day escrow snapshot so Studio can
+		# show the exact terms even if the story is later removed from the catalog.
+		"free_chapters_count": free_count,
+		"free_count": free_count,
+		"chapter_price_ink": chapter_price,
+		"default_chapter_price_leaf": chapter_price,
+		"price": int(roundf(chapter_price))
+	}
+
+
+static func new_escrow(story_id: String, title: String, author: String, author_user_id: String, proof: Dictionary, now: int, story_data: Dictionary = {}) -> Dictionary:
 	return {
 		"id": "esc_%s_%d" % [story_id, now],
 		"story_id": story_id,
 		"title": title,
+		"story_meta": story_data.duplicate(true),
 		"author": author,
 		"author_user_id": author_user_id,
 		"deposit_ink": AuthorPublishTypes.STORY_DEPOSIT_INK,

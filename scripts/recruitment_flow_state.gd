@@ -2,7 +2,7 @@ class_name RecruitmentFlowState
 extends RefCounted
 
 const TYPES = preload("res://scripts/recruitment_flow_types.gd")
-const MOCK = preload("res://scripts/mock_recruitment_data.gd")
+
 const ENGINE = preload("res://scripts/review_settlement_engine.gd")
 const MARKET = preload("res://scripts/translator_marketplace_engine.gd")
 const AUTHOR_STATE = preload("res://scripts/author_translation_state.gd")
@@ -11,159 +11,22 @@ const AUTHOR_DATA = preload("res://scripts/author_translation_data.gd")
 
 static func ensure(store: NetStore, author: String = "") -> Dictionary:
 	var active_author := author if not author.is_empty() else str(store.creator_author)
-	var author_hub := AUTHOR_STATE.ensure(store, active_author)
 	var state: Dictionary = store.translator.get("recruitment_flow", {})
-	if not bool(state.get("seeded", false)):
-		state = MOCK.seed(store, active_author, author_hub)
+	if state.is_empty():
+		state = {
+			"seeded": true,
+			"author": active_author,
+			"sessions": {},
+			"reviewer_balances": {},
+			"reviewer_forfeits": {},
+			"treasury_leaf": 0.0,
+			"quality_cases": {},
+			"quality_results": [],
+			"appeal_results": []
+		}
 		store.translator["recruitment_flow"] = state
 		store._save()
-	else:
-		var sessions: Dictionary = state.get("sessions", {})
-		var migrated := false
-		for application_id in ["app_demo_01", "app_demo_02"]:
-			if not sessions.has(application_id):
-				continue
-			var session: Dictionary = sessions[application_id]
-			if application_id == "app_demo_02" and str(session.get("status", "")) == TYPES.SESSION_REVIEWING:
-				var assignments: Array = session.get("review_assignments", [])
-				var assigned_current := false
-				for assignment in assignments:
-					if str(assignment.get("reviewer_id", "")) == "native_current":
-						assigned_current = true
-						break
-				if not assigned_current and not assignments.is_empty():
-					assignments[assignments.size() - 1] = {"reviewer_id": "native_current", "status": "invited", "invited_at": int(Time.get_unix_time_from_system())}
-					session["review_assignments"] = assignments
-					migrated = true
-			var sample_source := AUTHOR_DATA.demo_source_for(application_id)
-			var sample_translation := AUTHOR_DATA.demo_translation_for(application_id)
-			if not sample_source.is_empty() and str(session.get("sample_source", "")) != sample_source:
-				session["sample_source"] = sample_source
-				migrated = true
-			if not sample_translation.is_empty() and str(session.get("sample_translation", "")) != sample_translation:
-				session["sample_translation"] = sample_translation
-				migrated = true
-		if not sessions.has("app_demo_05"):
-			var overview_candidate := _seed_overview_candidate(author_hub)
-			if not overview_candidate.is_empty():
-				sessions["app_demo_05"] = overview_candidate
-				migrated = true
-		for outcome in [["app_demo_03", TYPES.SESSION_ACCEPTED], ["app_demo_04", TYPES.SESSION_REJECTED]]:
-			var demo_id := str(outcome[0])
-			if sessions.has(demo_id):
-				continue
-			var decided_demo := _seed_decided_session(author_hub, demo_id, str(outcome[1]))
-			if not decided_demo.is_empty():
-				sessions[demo_id] = decided_demo
-				migrated = true
-		for session in sessions.values():
-			if str(session.get("status", "")) in [TYPES.SESSION_ACCEPTED, TYPES.SESSION_REJECTED, TYPES.SESSION_EXPIRED]:
-				continue
-			if is_equal_approx(float(session.get("base_pool_leaf", TYPES.CANDIDATE_STAKE_INK)), TYPES.CANDIDATE_STAKE_INK):
-				continue
-			session["base_pool_leaf"] = TYPES.CANDIDATE_STAKE_INK
-			migrated = true
-		for session in sessions.values():
-			var report: Dictionary = session.get("report", {})
-			if report.is_empty() or report.has("voice_median") or report.has("no_machine_median"):
-				continue
-			if session.get("votes", []).is_empty():
-				continue
-			session["report"] = ENGINE.settle(session.get("votes", []), session.get("staked_reviewer_ids", []), float(session.get("base_pool_leaf", TYPES.CANDIDATE_STAKE_INK)))
-			migrated = true
-		if _seed_marketplace_demo(store, state, sessions):
-			migrated = true
-		if _seed_portal_quality_demo(store, state):
-			migrated = true
-		if migrated:
-			state["sessions"] = sessions
-			_save(store, state)
 	return state
-
-static func _seed_overview_candidate(author_hub: Dictionary) -> Dictionary:
-	var application: Dictionary = {}
-	for item in author_hub.get("applications", []):
-		if str(item.get("id", "")) == "app_demo_05":
-			application = item
-			break
-	if application.is_empty():
-		return {}
-	var job: Dictionary = {}
-	for item in author_hub.get("jobs", []):
-		if str(item.get("id", "")) == str(application.get("job_id", "")):
-			job = item
-			break
-	var reviewer_ids := ["overview_native_01", "overview_native_02", "overview_native_03", "overview_native_04", "overview_native_05"]
-	var vote_specs := [[5, 5, "Bản dịch giữ được sắc thái tự nhiên và nhịp câu mạch lạc.", "Đạt"], [4, 5, "Ý chính rõ ràng, cách dùng từ phù hợp văn phong bản địa.", "Đạt"], [4, 4, "Thuật ngữ nhất quán; có thể tinh chỉnh nhẹ phần xưng hô.", "Đạt"], [5, 4, "Câu văn trôi chảy và vẫn giữ được không khí của đoạn gốc.", "Đạt"], [1, 2, "Không ổn.", "Không đạt"]]
-	var votes: Array = []
-	for index in reviewer_ids.size():
-		var spec: Array = vote_specs[index]
-		votes.append({
-			"reviewer_id": reviewer_ids[index], "fidelity": float(spec[0]), "naturalness": float(spec[1]),
-			"decision": str(spec[3]), "comment": str(spec[2]), "cooperated": true,
-			"authenticated": true, "trust_score": 90, "careless_flags": 0,
-			"submitted_at": int(Time.get_unix_time_from_system()) - 5 * TYPES.SESSION_SECONDS
-		})
-	var report: Dictionary = ENGINE.settle(votes, reviewer_ids, TYPES.CANDIDATE_STAKE_INK)
-	var now := int(Time.get_unix_time_from_system())
-	var target_code := str(application.get("target_language", "ko"))
-	return {
-		"id": "recruit3_app_demo_05", "application_id": "app_demo_05",
-		"job_id": str(job.get("id", "")), "target_language": target_code,
-		"language_name": TYPES.language_name(target_code), "genre": str(job.get("genre", "Văn học")),
-		"sample_source": AUTHOR_DATA.demo_source_for("app_demo_05"),
-		"sample_translation": AUTHOR_DATA.demo_translation_for("app_demo_05"),
-		"started_at": now - 4 * TYPES.SESSION_SECONDS, "expires_at": now - TYPES.SESSION_SECONDS,
-		"status": TYPES.SESSION_WAITING_AUTHOR, "base_pool_leaf": TYPES.CANDIDATE_STAKE_INK,
-		"waitlisted_at": now, "waitlist_until": now + TYPES.WAITLIST_SECONDS,
-		"waitlist_deposit_ink": TYPES.CANDIDATE_STAKE_INK,
-		"review_assignments": [], "invite_cohort_size": 34,
-		"staked_reviewer_ids": reviewer_ids, "votes": votes, "report": report,
-		"settled_at": int(report.get("settled_at", now)), "demo": true
-	}
-
-
-static func _seed_decided_session(author_hub: Dictionary, application_id: String, status: String) -> Dictionary:
-	var application: Dictionary = {}
-	for item in author_hub.get("applications", []):
-		if str(item.get("id", "")) == application_id:
-			application = item
-			break
-	if application.is_empty():
-		return {}
-	var job: Dictionary = {}
-	for item in author_hub.get("jobs", []):
-		if str(item.get("id", "")) == str(application.get("job_id", "")):
-			job = item
-			break
-	var now := int(Time.get_unix_time_from_system())
-	var reviewer_ids := ["decision_native_01", "decision_native_02", "decision_native_03", "decision_native_04", "decision_native_05"]
-	var votes: Array = []
-	var scores := [[5, 5], [4, 5], [4, 4], [5, 4]] if status == TYPES.SESSION_ACCEPTED else [[2, 2], [2, 3], [1, 2]]
-	for index in range(scores.size()):
-		votes.append({
-			"reviewer_id": reviewer_ids[index], "fidelity": scores[index][0], "naturalness": scores[index][1],
-			"comment": "Bản dịch có thể đối chiếu và nhận xét cụ thể từ người bản địa.",
-			"decision": "Đạt" if status == TYPES.SESSION_ACCEPTED else "Không đạt",
-			"cooperated": true, "authenticated": true, "trust_score": 90, "careless_flags": 0
-		})
-	var report := ENGINE.settle(votes, reviewer_ids, TYPES.CANDIDATE_STAKE_INK)
-	var age_days := 5 if application_id == "app_demo_03" else 20
-	var started := now - age_days * 86400
-	return {
-		"id": "recruit3_%s" % application_id, "application_id": application_id,
-		"job_id": str(application.get("job_id", "")),
-		"target_language": str(application.get("target_language", "en")),
-		"language_name": TYPES.language_name(str(application.get("target_language", "en"))),
-		"genre": str(job.get("genre", "Văn học")),
-		"sample_source": str(application.get("sample_source", "")),
-		"sample_translation": str(application.get("sample_translation", "")),
-		"started_at": started, "expires_at": started + TYPES.SESSION_SECONDS,
-		"status": status, "base_pool_leaf": TYPES.CANDIDATE_STAKE_INK,
-		"review_assignments": [], "invite_cohort_size": reviewer_ids.size(),
-		"staked_reviewer_ids": reviewer_ids, "votes": votes, "report": report,
-		"settled_at": started + TYPES.SESSION_SECONDS, "demo": true
-	}
 
 static func _save(store: NetStore, state: Dictionary) -> void:
 	store.translator["recruitment_flow"] = state
@@ -172,111 +35,11 @@ static func _save(store: NetStore, state: Dictionary) -> void:
 
 ## Hai ứng viên mô phỏng cùng tác phẩm + ngôn ngữ EN để thử quy tắc
 ## "chỉ 1 dịch giả / 1 ngôn ngữ" và hàng chờ 30 ngày ngay trên bản lưu cũ.
-static func _seed_marketplace_demo(store: NetStore, state: Dictionary, sessions: Dictionary) -> bool:
-	if bool(state.get("marketplace_demo_seeded", false)):
-		return false
-	var post: Dictionary = {}
-	for candidate in store.translator_hiring_posts():
-		if str(candidate.get("id", "")) == "authorjob_s1_en":
-			post = candidate
-			break
-	if post.is_empty():
-		return false
-	var applications: Array = store.translator_hiring_applications()
-	var seeds := [
-		{
-			"id": "hire_demo_en_01", "pen": "Lam Vũ", "tier": "senior", "reputation": 94, "completed": 17,
-			"summary": [[5, 5], [5, 4], [4, 5], [4, 4], [5, 4]],
-			"translation": "Hà stepped off the bus at four in the morning. The town was still asleep; only the waves beat steadily against the stone jetty, as if someone were knocking, very patiently. Ten years on, the smell of dried fish and engine oil still refused to leave the harbour.\n\nShe walked up the familiar slope to the lighthouse. The lamp was still turning, slow and yellow, cutting a ring of light across the face of the sea and then giving the darkness back. Someone had replaced the bulb, but no one had mended the wooden chair where her father used to sit.\n\nOn the twelfth step there was an envelope. No stamp, no address, only her name written in blue ink, the strokes shaky as though the writer had been very tired. Inside was a sheet of paper blurred by seawater, and one line of numbers still legible: the coordinates of this very place.\n\nHà turned back to the old lighthouse at the hour when the sky could not decide whether it was dawn or dusk. After everything that had happened, this place was still strangely unchanged, as though it did not know that anything had changed.\n\nChapter Two begins with a very small detail: a trace someone left behind last night. Hà stood before it for a long time, and understood that she could no longer pretend to walk past."
-		},
-		{
-			"id": "hire_demo_en_02", "pen": "Trúc Anh", "tier": "contributor", "reputation": 71, "completed": 4,
-			"summary": [[3, 4], [4, 3], [3, 3], [4, 4]],
-			"translation": "Hà got down from the car at 4 o'clock in the morning. The town is still sleeping, there is only the sound of the wave hitting the stone side like somebody knocks the door very patient. Ten years already, the smell of dry fish and machine oil still does not want to leave the wharf.\n\nShe walks on the familiar slope up the lighthouse. The light is still rotating, slow and yellow, it cuts a light circle through the sea surface then returns the dark. Someone already changed the light bulb, but no one repaired the wooden chair where her father used to sit.\n\nOn the twelve step there is an envelope. No stamp, no address, only her name written by blue ink, the writing is shaking like the writer was very tired. Inside is a paper which is blurred by sea water, and one row of number still can read: the coordinate of this place.\n\nHà comes back the old lighthouse at the time when the sky can not decide is it morning or evening. After the things happened, everything here is still the same strangely, like this place does not know what thing already changed.\n\nChapter 2 begins by a very small detail: a trace someone left last night. Hà stands a long time in front of it, and understands that she can not pretend to go pass one more time."
-		}
-	]
-	var now := int(Time.get_unix_time_from_system())
-	var added := 0
-	for seed_entry in seeds:
-		var seed: Dictionary = seed_entry
-		var application_id := str(seed.get("id", ""))
-		if not sessions.has(application_id):
-			var application := {
-				"id": application_id,
-				"post_id": str(post.get("id", "")),
-				"story_id": str(post.get("story_id", "")),
-				"story_title": str(post.get("story_title", "")),
-				"author": str(post.get("author", "")),
-				"lang": str(post.get("code", "en")),
-				"lang_name": str(post.get("name", "Tiếng Anh")),
-				"revenue_share": int(post.get("share", 60)),
-				"experience": "Trên 3 năm" if int(seed.get("completed", 0)) > 10 else "1–3 năm",
-				"pace": "2 chương/tuần",
-				"introduction": "Hồ sơ mô phỏng của ứng viên khác trong cùng ngôn ngữ, dùng để thử quy tắc một dịch giả mỗi ngôn ngữ.",
-				"pen_name": str(seed.get("pen", "Ứng viên")),
-				"native_language": "Tiếng Việt",
-				"source_languages": ["Tiếng Anh"],
-				"genres": ["Trinh thám / Kinh dị"],
-				"sample_translation": str(seed.get("translation", "")),
-				"application_profile": {"pen_name": str(seed.get("pen", "Ứng viên")), "sample_translation": str(seed.get("translation", ""))},
-				"tier": str(seed.get("tier", "contributor")),
-				"reputation": int(seed.get("reputation", 70)),
-				"completed": int(seed.get("completed", 0)),
-				"languages": ["Tiếng Việt", "Tiếng Anh"],
-				"status": TYPES.SESSION_WAITING_AUTHOR,
-				"stake_locked": true,
-				"submitted_at": now - 6 * TYPES.SESSION_SECONDS,
-				"waitlist_until": now + TYPES.WAITLIST_SECONDS,
-				"demo": true
-			}
-			applications.push_front(application)
-			added += 1
-		if sessions.has(application_id):
-			continue
-		var reviewer_ids: Array = []
-		var votes: Array = []
-		var summary: Array = seed.get("summary", [])
-		for index in range(summary.size()):
-			var reviewer_id := "mkt_demo_native_%02d" % index
-			reviewer_ids.append(reviewer_id)
-			var vote := {
-				"reviewer_id": reviewer_id,
-				"fidelity": float(summary[index][0]), "naturalness": float(summary[index][1]),
-				"comment": "Đối chiếu đoạn gốc và bản dịch: nhận xét ẩn danh được tổng hợp vào báo cáo cho tác giả.",
-				"cooperated": true, "authenticated": true, "trust_score": 90, "careless_flags": 0,
-				"submitted_at": now - 5 * TYPES.SESSION_SECONDS
-			}
-			# Kết luận phải khớp đúng ngưỡng đồng thuận của hội đồng, nếu không
-			# phiếu sẽ bị loại và hồ sơ hiển thị toàn điểm 0 dù đã có người chấm.
-			vote["decision"] = ENGINE.expected_decision(ENGINE.composite_score(vote))
-			votes.append(vote)
-		var report: Dictionary = ENGINE.settle(votes, reviewer_ids, TYPES.CANDIDATE_STAKE_INK)
-		sessions[application_id] = {
-			"id": "recruit_mkt_%s" % application_id, "application_id": application_id,
-			"job_id": str(post.get("id", "")), "target_language": str(post.get("code", "en")),
-			"language_name": TYPES.language_name(str(post.get("code", "en"))),
-			"genre": str(post.get("genre", "Trinh thám")),
-			"sample_source": str(post.get("sample_source", "")),
-			"sample_translation": str(seed.get("translation", "")),
-			"started_at": now - 6 * TYPES.SESSION_SECONDS, "expires_at": now - 3 * TYPES.SESSION_SECONDS,
-			"status": TYPES.SESSION_WAITING_AUTHOR, "base_pool_leaf": TYPES.CANDIDATE_STAKE_INK,
-			"waitlisted_at": now, "waitlist_until": now + TYPES.WAITLIST_SECONDS,
-			"waitlist_deposit_ink": TYPES.CANDIDATE_STAKE_INK,
-			"review_assignments": [], "invite_cohort_size": reviewer_ids.size(),
-			"staked_reviewer_ids": reviewer_ids, "votes": votes, "report": report,
-			"settled_at": int(report.get("settled_at", now)), "demo": true
-		}
-	if added > 0:
-		store.translator["hiring_applications"] = applications
-		post["applicants"] = int(post.get("applicants", 0)) + added
-	state["marketplace_demo_seeded"] = true
-	return true
-
 static func start_session(store: NetStore, wallet: WalletState, application_id: String) -> Dictionary:
 	var state := ensure(store)
 	var sessions: Dictionary = state.get("sessions", {})
 	if sessions.has(application_id):
-		return {"ok": true, "session": sessions[application_id], "message": "Phiên đánh giá 3 ngày đã được tạo."}
+		return {"ok": true, "session": sessions[application_id], "message": "Phiên đánh giá 10 ngày đã được tạo."}
 	var application := _hiring_application(store, application_id)
 	if application.is_empty():
 		return {"ok": false, "message": "Không tìm thấy hồ sơ ứng tuyển."}
@@ -327,7 +90,7 @@ static func start_session(store: NetStore, wallet: WalletState, application_id: 
 	application["review_expires_at"] = now + TYPES.SESSION_SECONDS
 	store.translator["hiring_applications"] = store.translator.get("hiring_applications", [])
 	_save(store, state)
-	return {"ok": true, "session": session, "message": "Đã mở phiên kiểm duyệt mù trong 72 giờ."}
+	return {"ok": true, "session": session, "message": "Đã mở phiên kiểm duyệt mù trong 10 ngày."}
 
 static func _reviewer_invitees(language_code: String, invite_count: int) -> Array:
 	var reviewer_ids: Array[String] = ["native_current"]
@@ -407,7 +170,7 @@ static func accept_review(store: NetStore, wallet: WalletState, session_id: Stri
 		staked.append(reviewer_id)
 	session["staked_reviewer_ids"] = staked
 	_save(store, state)
-	return {"ok": true, "message": "Đã nhận nhiệm vụ và khóa cọc 1 INK trong phiên 72 giờ."}
+	return {"ok": true, "message": "Đã nhận nhiệm vụ và khóa cọc 2 INK trong phiên 10 ngày."}
 
 static func submit_review(store: NetStore, session_id: String, scores: Dictionary, decision: String, comment: String) -> Dictionary:
 	var state := ensure(store)
@@ -418,14 +181,14 @@ static func submit_review(store: NetStore, session_id: String, scores: Dictionar
 	if not conflict.is_empty():
 		return {"ok": false, "code": "conflict_of_interest", "message": conflict}
 	if int(Time.get_unix_time_from_system()) >= int(session.get("expires_at", 0)):
-		return {"ok": false, "message": "Đã hết thời hạn 72 giờ; cọc sẽ được quyết toán khi chốt phiên."}
+		return {"ok": false, "message": "Đã hết thời hạn 10 ngày; cọc sẽ được quyết toán khi chốt phiên."}
 	var code := str(session.get("target_language", ""))
 	if not store.translator_can_review_lang(code):
 		return {"ok": false, "message": "Tư cách người đánh giá bản ngữ không còn hợp lệ."}
 	var reviewer_id := str(store.translator_reviewer_status(code).get("id", "native_current"))
 	var assignment := _assignment(session, reviewer_id)
 	if assignment.is_empty() or str(assignment.get("status", "")) != "accepted":
-		return {"ok": false, "message": "Cần nhận lời mời và cọc 1 INK trước khi gửi điểm."}
+		return {"ok": false, "message": "Cần nhận lời mời và cọc 2 INK trước khi gửi điểm."}
 	for vote in session.get("votes", []):
 		if str(vote.get("reviewer_id", "")) == reviewer_id:
 			return {"ok": false, "message": "Bạn đã gửi đánh giá cho phiên này."}
@@ -530,36 +293,8 @@ static func _settle_session(store: NetStore, _wallet: WalletState, state: Dictio
 			application["waitlist_until"] = int(session.get("waitlist_until", 0))
 	_save(store, state)
 	if waitlisted:
-		return {"ok": true, "waitlisted": true, "message": "Phiên 72 giờ đã chốt muộn. Ngôn ngữ này đã có dịch giả nên hồ sơ vào hàng chờ 30 ngày, giữ nguyên kết quả đánh giá.", "report": report}
-	return {"ok": true, "message": "Phiên 72 giờ đã chốt. Cọc %s INK vẫn giữ trong ESCROW chờ tác giả quyết định." % UiKit.token(TYPES.CANDIDATE_STAKE_INK), "report": report}
-
-static func set_demo_verification(store: NetStore, language_code: String, enabled: bool) -> Dictionary:
-	var reviewer: Dictionary = store.translator.get("reviewer", {})
-	var demo_languages: Array = reviewer.get("demo_verified_languages", [])
-	var native_languages: Array = reviewer.get("native_languages", [])
-	var verified_languages: Array = reviewer.get("verified_languages", [])
-	if enabled:
-		if language_code not in native_languages:
-			native_languages.append(language_code)
-		if language_code not in verified_languages:
-			verified_languages.append(language_code)
-		if language_code not in demo_languages:
-			demo_languages.append(language_code)
-		reviewer["trust_score"] = maxi(int(reviewer.get("trust_score", 0)), 70)
-		reviewer["careless_flags"] = 0
-		reviewer["is_active"] = true
-	else:
-		if language_code not in demo_languages:
-			return {"ok": false, "message": "Không gỡ xác thực đã được cấp từ bài kiểm tra thật."}
-		demo_languages.erase(language_code)
-		native_languages.erase(language_code)
-		verified_languages.erase(language_code)
-	reviewer["demo_verified_languages"] = demo_languages
-	reviewer["native_languages"] = native_languages
-	reviewer["verified_languages"] = verified_languages
-	store.translator["reviewer"] = reviewer
-	store._save()
-	return {"ok": true, "message": "Đã bật xác thực mô phỏng." if enabled else "Đã tắt xác thực mô phỏng."}
+		return {"ok": true, "waitlisted": true, "message": "Phiên 10 ngày đã chốt muộn. Ngôn ngữ này đã có dịch giả nên hồ sơ vào hàng chờ 30 ngày, giữ nguyên kết quả đánh giá.", "report": report}
+	return {"ok": true, "message": "Phiên 10 ngày đã chốt. Cọc %s INK vẫn giữ trong ESCROW chờ tác giả quyết định." % UiKit.token(TYPES.CANDIDATE_STAKE_INK), "report": report}
 
 static func author_candidates(store: NetStore, author: String) -> Array:
 	var hub := AUTHOR_STATE.ensure(store, author)
@@ -636,8 +371,9 @@ static func _author_candidate(application: Dictionary, job: Dictionary, session:
 		target_code = str(job.get("target_language", job.get("code", "en"))).strip_edges()
 	if target_code.is_empty():
 		target_code = "en"
-	var translator_pct := float(application.get("proposed_translator_pct", profile.get("translator_percent", job.get("translator_pct", job.get("share", 30)))))
-	var author_pct := float(application.get("proposed_author_pct", 90.0 - translator_pct))
+	# Dịch giả không đề xuất tỷ lệ: tỷ lệ luôn lấy từ tin tuyển tác giả đã đăng.
+	var translator_pct := float(job.get("translator_pct", job.get("share", 30)))
+	var author_pct := 90.0 - translator_pct
 	if application.has("agreed_translator_pct"):
 		translator_pct = float(application.get("agreed_translator_pct", translator_pct))
 		author_pct = float(application.get("agreed_author_pct", author_pct))
@@ -676,6 +412,19 @@ static func _author_candidate(application: Dictionary, job: Dictionary, session:
 		"sort_time": int(session.get("started_at", application.get("submitted_at", 0)))
 	}
 
+static func _candidate_wallet(wallet: WalletState, candidate: Dictionary) -> Variant:
+	if wallet == null:
+		return null
+	var account_id := str(candidate.get("applicant_account_id", candidate.get("translator_id", candidate.get("translator_user_id", ""))))
+	if account_id.is_empty():
+		return wallet
+	if wallet.author_wallet_resolver.is_valid():
+		var resolved: Variant = wallet.author_wallet_resolver.call(account_id)
+		if resolved != null:
+			return resolved
+	return wallet
+
+
 static func author_decision(store: NetStore, author: String, application_id: String, accept: bool, note: String, wallet: WalletState = null) -> Dictionary:
 	var candidates := author_candidates(store, author)
 	var candidate: Dictionary = {}
@@ -698,6 +447,10 @@ static func author_decision(store: NetStore, author: String, application_id: Str
 		var taken_session := _accepted_session_for_language(store, author, candidate)
 		if not taken_session.is_empty():
 			return {"ok": false, "message": "Ngôn ngữ %s của tác phẩm đã có dịch giả được chấp nhận. Mỗi ngôn ngữ chỉ nhận 1 dịch giả; các hồ sơ còn lại sẽ vào hàng chờ 30 ngày." % TYPES.language_name(str(candidate.get("target_language", "")))}
+		if wallet != null:
+			var candidate_wallet: Variant = _candidate_wallet(wallet, candidate)
+			if candidate_wallet != null and float(candidate_wallet.available_leaf) + 0.000001 < TYPES.TRANSLATOR_ESCROW_INK:
+				return {"ok": false, "code": "translator_insufficient_escrow", "message": "Dịch giả cần giữ 1.000 INK khả dụng để ký quỹ 365 ngày của tác phẩm."}
 	var action := "approve" if accept else "reject"
 	var decision := AUTHOR_STATE.review_application(store, author, ("store_" if str(candidate.get("source", "")) == "store" else "") + application_id, action, {
 		"note": note,
@@ -710,7 +463,7 @@ static func author_decision(store: NetStore, author: String, application_id: Str
 	if not bool(decision.get("ok", false)):
 		return decision
 	var state := ensure(store, author)
-	var session := _session_by_application(state, application_id)
+	var session: Dictionary = _session_by_application(state, application_id)
 	if not session.is_empty():
 		session["status"] = TYPES.SESSION_ACCEPTED if accept else TYPES.SESSION_REJECTED
 		session["decision_note"] = note.strip_edges()
@@ -743,6 +496,20 @@ static func author_decision(store: NetStore, author: String, application_id: Str
 		deposit_committed = true
 	if accept:
 		_pay_accepted_application(store, wallet, state, session, candidate)
+		if wallet != null:
+			var candidate_wallet: Variant = _candidate_wallet(wallet, candidate)
+			if candidate_wallet != null:
+				var escrow: Dictionary = candidate_wallet.lock_translator_escrow(
+					str(candidate.get("story_id", "")),
+					str(candidate.get("story_title", "Tác phẩm")),
+					str(candidate.get("pen_name", "Dịch giả")),
+					str(candidate.get("applicant_account_id", candidate.get("translator_id", ""))),
+					str(candidate.get("id", "")),
+					int(Time.get_unix_time_from_system())
+				)
+				if not bool(escrow.get("ok", false)):
+					return {"ok": false, "code": "translator_escrow_failed", "message": str(escrow.get("message", "Không thể tạo ký quỹ dịch giả."))}
+				session["translator_escrow"] = escrow.get("record", {})
 		_grant_translator_project(store, candidate)
 		_register_translation(store, author, candidate)
 		contract = _activate_translator_contract(store, candidate)
@@ -905,9 +672,14 @@ static func _activate_translator_contract(store: NetStore, candidate: Dictionary
 	return contract
 
 
+static func legacy_quality_message() -> String:
+	return "Luồng báo cáo chất lượng cũ đã khóa. Dùng Trung tâm tố cáo: chỉ sau khi Kiểm duyệt viên kết luận ĐÚNG VI PHẠM, vụ việc mới về mục Dịch thuật / Sáng tác để tác giả chọn Nhắc nhở hoặc Chấm dứt hợp đồng."
+
+
 ## Độc giả báo cáo chất lượng một chương của bản dịch đang có hợp đồng.
 # Báo cáo đi thẳng tới tác giả giữ hợp đồng; hệ thống không hoàn tiền mở chương.
 static func report_translation_quality(store: NetStore, story_id: String, language: String, chapter_index: int, note: String, reporter: String = "Độc giả ẩn danh") -> Dictionary:
+	return {"ok": false, "code": "legacy_quality_disabled", "message": legacy_quality_message()}
 	var clean_note := note.strip_edges()
 	if clean_note.length() < 12:
 		return {"ok": false, "message": "Mô tả lỗi chất lượng cần tối thiểu 12 ký tự để tác giả đối chiếu."}
@@ -1020,6 +792,7 @@ static func translator_contracts(store: NetStore) -> Array:
 # lượng. Chỉ mở cho báo cáo đã bị tác giả giữ hợp đồng kèm cảnh cáo và chưa
 # từng khiếu nại. Cọc chuyển từ INK khả dụng sang cọc giữ, không in thêm INK.
 static func file_translator_appeal(store: NetStore, wallet: WalletState, case_id: String, note: String = "") -> Dictionary:
+	return {"ok": false, "code": "legacy_quality_disabled", "message": legacy_quality_message()}
 	if wallet == null:
 		return {"ok": false, "message": "Ví chưa sẵn sàng để đặt cọc khiếu nại."}
 	var me := str(store.current_author_name())
@@ -1072,6 +845,7 @@ static func file_translator_appeal(store: NetStore, wallet: WalletState, case_id
 # tịch thu 100 INK, giữ cảnh cáo và tác giả có thể chấm dứt hợp đồng. Cả hai
 # nhánh đều không hoàn tiền mở chương.
 static func resolve_translator_appeal(store: NetStore, wallet: WalletState, case_id: String, won: bool) -> Dictionary:
+	return {"ok": false, "code": "legacy_quality_disabled", "message": legacy_quality_message()}
 	var state := ensure(store)
 	var cases: Dictionary = state.get("quality_cases", {})
 	if not cases.has(case_id):
@@ -1159,127 +933,36 @@ static func appeal_results_for_translator(store: NetStore) -> Array:
 ## Dữ liệu mẫu cho màn Dịch thuật (Độc giả & Dịch giả): một cảnh cáo còn mở
 # khiếu nại, một khiếu nại thắng đã gỡ cảnh báo và một khiếu nại thua. Chỉ chạy
 # trên bản lưu có tin tuyển mẫu thật của ứng dụng và chưa từng nạp mẫu này.
-static func _seed_portal_quality_demo(store: NetStore, state: Dictionary) -> bool:
-	if bool(state.get("portal_quality_demo_seeded", false)):
-		return false
-	var real_demo := false
-	for post in store.translator.get("hiring_posts", []):
-		if str(post.get("id", "")) == "authorjob_s1_en":
-			real_demo = true
-			break
-	if not real_demo:
-		return false
-	var me := str(store.current_author_name())
-	if me.is_empty():
-		return false
-	var cases: Dictionary = state.get("quality_cases", {})
-	if cases.has("qcase_demo_warning"):
-		state["portal_quality_demo_seeded"] = true
-		return false
-	var now := int(Time.get_unix_time_from_system())
-	var base := {
-		"contract_id": "contract_demo_warning",
-		"application_id": "",
-		"story_id": "s3",
-		"story_title": "Bản Đồ Những Ngày Đã Mất",
-		"author": "Linh San",
-		"translator": me,
-		"language": "en",
-		"language_name": "Tiếng Anh",
-		"chapter_refund_policy": TYPES.CHAPTER_REFUND_NO,
-		"chapter_refund_ink": 0.0,
-		"reader_refunded": false,
-		"demo": true
-	}
-	var warning: Dictionary = base.duplicate(true)
-	warning.merge({
-		"id": "qcase_demo_warning",
-		"chapter_index": 4,
-		"published_chapters": 4,
-		"total_chapters": 12,
-		"note": "Nhiều đoạn giữ cấu trúc dịch máy, cách xưng hô lệch vai nhân vật và một số câu lược nghĩa so với bản gốc.",
-		"reporter": "Độc giả Linh Chi",
-		"reported_at": now - 3 * 86400,
-		"status": TYPES.QUALITY_RETAINED,
-		"decision_note": "Giữ hợp đồng kèm cảnh cáo, yêu cầu biên tập lại chương 4 trong 7 ngày.",
-		"decided_at": now - 2 * 86400,
-		"warning_cleared": false
-	}, true)
-	var won: Dictionary = base.duplicate(true)
-	won.merge({
-		"id": "qcase_demo_won",
-		"contract_id": "contract_demo_won",
-		"story_id": "s6",
-		"story_title": "Học Viện Bóng Đêm",
-		"chapter_index": 2,
-		"published_chapters": 2,
-		"total_chapters": 18,
-		"note": "Bị báo cáo lệch nghĩa ở đoạn đối thoại, nhưng bản dịch giữ đúng ý và sắc thái khi đối chiếu bản gốc.",
-		"reporter": "Độc giả Hoàng Nam",
-		"reported_at": now - 26 * 86400,
-		"status": TYPES.QUALITY_RETAINED,
-		"decision_note": "Giữ hợp đồng kèm cảnh cáo trong lúc chờ hội đồng bản ngữ.",
-		"decided_at": now - 25 * 86400,
-		"warning_cleared": true,
-		"appeal": {
-			"state": "won", "deposit_ink": 100.0, "requested_at": now - 24 * 86400,
-			"deadline": now - 21 * 86400, "decided_at": now - 22 * 86400,
-			"note": "Đề nghị đối chiếu lại đoạn 12 đến 18 với bản gốc tiếng Việt.",
-			"verdict": "KHÔNG VI PHẠM", "refunded": true, "forfeited": false
-		}
-	}, true)
-	var lost: Dictionary = base.duplicate(true)
-	lost.merge({
-		"id": "qcase_demo_lost",
-		"contract_id": "contract_demo_lost",
-		"story_id": "s2",
-		"story_title": "Mùa Hạ Không Có Mưa",
-		"author": "Trần Mộc",
-		"chapter_index": 3,
-		"published_chapters": 3,
-		"total_chapters": 16,
-		"note": "Ba đoạn dịch sát mẫu máy, sai đại từ nhân xưng và bỏ một câu thoại quan trọng.",
-		"reporter": "Độc giả Thu Hà",
-		"reported_at": now - 16 * 86400,
-		"status": TYPES.QUALITY_RETAINED,
-		"decision_note": "Giữ hợp đồng kèm cảnh cáo; không hoàn tiền mở chương.",
-		"decided_at": now - 15 * 86400,
-		"warning_cleared": false,
-		"appeal": {
-			"state": "lost", "deposit_ink": 100.0, "requested_at": now - 14 * 86400,
-			"deadline": now - 11 * 86400, "decided_at": now - 12 * 86400,
-			"note": "Cho rằng bản dịch đã bám sát nguyên tác và chỉ khác cách diễn đạt.",
-			"verdict": "VI PHẠM", "refunded": false, "forfeited": true
-		}
-	}, true)
-	cases["qcase_demo_warning"] = warning
-	cases["qcase_demo_won"] = won
-	cases["qcase_demo_lost"] = lost
-	state["quality_cases"] = cases
-	var results: Array = state.get("quality_results", [])
-	for row in [warning, won, lost]:
-		results.push_front({
-			"case_id": str(row.get("id", "")),
-			"contract_id": str(row.get("contract_id", "")),
-			"story_title": str(row.get("story_title", "")),
-			"translator": str(row.get("translator", "")),
-			"language": str(row.get("language", "")),
-			"chapter_index": int(row.get("chapter_index", 0)),
-			"terminated": false,
-			"status": str(row.get("status", "")),
-			"note": str(row.get("decision_note", "")),
-			"chapter_refund_ink": 0.0,
-			"at": int(row.get("decided_at", 0)),
-			"demo": true
-		})
-	state["quality_results"] = results
-	state["portal_quality_demo_seeded"] = true
-	return true
+static func successful_complaint_count(store: NetStore, story_id: String) -> int:
+	if story_id.is_empty():
+		return 0
+	var state := ensure(store)
+	var count := 0
+	for raw in state.get("quality_cases", {}).values():
+		if typeof(raw) != TYPE_DICTIONARY:
+			continue
+		var case_data: Dictionary = raw
+		if str(case_data.get("story_id", "")) != story_id:
+			continue
+		var status := str(case_data.get("status", ""))
+		if status != TYPES.QUALITY_RETAINED and status != TYPES.QUALITY_TERMINATED:
+			continue
+		if int(case_data.get("decided_at", 0)) <= 0:
+			continue
+		count += 1
+	return count
+
+
+## Lần tố cáo thành công thứ hai của cùng một bộ truyện chỉ được chấm dứt hợp
+# đồng; cảnh cáo đã dùng hết ở lần đầu.
+static func can_send_warning(store: NetStore, story_id: String) -> bool:
+	return successful_complaint_count(store, story_id) <= 0
 
 
 ## Tác giả xem xét báo cáo chất lượng: chấm dứt hợp đồng hoặc giữ lại kèm
 # cảnh cáo. Cả hai nhánh đều không hoàn tiền mở chương đã trả.
 static func author_quality_decision(store: NetStore, author: String, case_id: String, terminate: bool, note: String) -> Dictionary:
+	return {"ok": false, "code": "legacy_quality_disabled", "message": legacy_quality_message()}
 	var state := ensure(store, author)
 	var cases: Dictionary = state.get("quality_cases", {})
 	if not cases.has(case_id):
@@ -1289,6 +972,8 @@ static func author_quality_decision(store: NetStore, author: String, case_id: St
 		return {"ok": false, "message": "Chỉ tác giả của hợp đồng được quyết định báo cáo này."}
 	if str(case.get("status", "")) != TYPES.QUALITY_PENDING:
 		return {"ok": false, "message": "Báo cáo này đã được xử lý."}
+	if not terminate and not can_send_warning(store, str(case.get("story_id", ""))):
+		return {"ok": false, "message": "Bộ truyện này đã bị tố cáo thành công một lần; lần thứ hai chỉ được chấm dứt hợp đồng."}
 	var now := int(Time.get_unix_time_from_system())
 	var clean_note := note.strip_edges()
 	if clean_note.length() < 8:
@@ -1440,7 +1125,7 @@ static func _pay_accepted_application(store: NetStore, wallet: WalletState, stat
 		var reviewer_id := str(reviewer_id_value)
 		var outcome: Dictionary = outcomes.get(reviewer_id, {})
 		var valid := bool(outcome.get("valid", false))
-		var reward := float(report.get("share_each_leaf", 0.0)) if valid else 0.0
+		var reward := float(outcome.get("reward_leaf", 0.0))
 		if reviewer_id == current_reviewer_id:
 			wallet.settle_recruitment_review(session_id, reviewer_id, valid, reward, str(outcome.get("reason", "")))
 			if not valid:
@@ -1469,7 +1154,7 @@ static func _refund_rejected_application(store: NetStore, wallet: WalletState, s
 	for reviewer_id_value in session.get("staked_reviewer_ids", []):
 		if str(reviewer_id_value) != current_reviewer_id:
 			continue
-		wallet.release_recruitment_review_stake(session_id, current_reviewer_id, "Hồ sơ không được chọn · hoàn cọc", "Tác giả không chọn ứng viên này; cọc 1 INK đánh giá được hoàn đủ về số dư khả dụng.")
+		wallet.release_recruitment_review_stake(session_id, current_reviewer_id, "Hồ sơ không được chọn · hoàn cọc", "Tác giả không chọn ứng viên này; cọc 2 INK đánh giá được hoàn đủ về số dư khả dụng.")
 	state["treasury_leaf"] = float(state.get("treasury_leaf", 0.0))
 
 

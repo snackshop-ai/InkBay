@@ -42,6 +42,7 @@ static func _restore_author_jobs(store: NetStore, author: String, hub: Dictionar
 		var story_id := str(post.get("story_id", ""))
 		if not mine or not owned.has(story_id):
 			continue
+		var restored_translator_pct := int(post.get("translator_pct", post.get("share", 30)))
 		jobs.append({
 			"id": post_id,
 			"author": author,
@@ -55,8 +56,8 @@ static func _restore_author_jobs(store: NetStore, author: String, hub: Dictionar
 			"target_language": str(post.get("target_language", post.get("code", "en"))),
 			"sample_source": str(post.get("sample_source", "")),
 			"criteria": ["Sát nghĩa & mạch truyện", "Văn phong tự nhiên", "Chuẩn thuật ngữ / xưng hô"],
-			"author_pct": int(post.get("author_pct", 60)),
-			"translator_pct": int(post.get("translator_pct", 30)),
+			"author_pct": int(post.get("author_pct", 90 - restored_translator_pct)),
+			"translator_pct": restored_translator_pct,
 			"platform_pct": int(post.get("platform_pct", 10)),
 			"allow_negotiation": false,
 			"unlock_price_leaf": float(post.get("unlock_price_leaf", 10)),
@@ -235,8 +236,12 @@ static func create_job(store: NetStore, author: String, payload: Dictionary) -> 
 	var author_pct := float(payload.get("author_pct", 60.0))
 	var translator_pct := float(payload.get("translator_pct", 30.0))
 	var platform_pct := float(payload.get("platform_pct", TYPES.PLATFORM_PERCENT))
-	if not is_equal_approx(author_pct + translator_pct + platform_pct, 100.0) or not is_equal_approx(platform_pct, TYPES.PLATFORM_PERCENT):
-		return {"ok": false, "message": "Tỷ lệ chia phải đủ 100%, trong đó nền tảng cố định 10%."}
+	if translator_pct < TYPES.MIN_TRANSLATOR_PCT or translator_pct > TYPES.MAX_TRANSLATOR_PCT:
+		return {"ok": false, "message": "Tỷ lệ dịch giả phải trong khoảng 10–80%."}
+	if not is_equal_approx(translator_pct, roundf(translator_pct)):
+		return {"ok": false, "message": "Tỷ lệ dịch giả phải theo bước 1%."}
+	if not is_equal_approx(author_pct + translator_pct + platform_pct, 100.0) or not is_equal_approx(platform_pct, TYPES.PLATFORM_PERCENT) or not is_equal_approx(author_pct, 90.0 - translator_pct):
+		return {"ok": false, "message": "Tỷ lệ chia phải đủ 100%, trong đó nền tảng cố định 10% và tác giả nhận 90% trừ phần dịch giả."}
 	if float(payload.get("unlock_price_leaf", 0.0)) <= 0.0:
 		return {"ok": false, "message": "Giá mở khóa dự kiến phải lớn hơn 0 INK."}
 	if not bool(payload.get("blind_review", false)):
@@ -252,6 +257,12 @@ static func create_job(store: NetStore, author: String, payload: Dictionary) -> 
 	var jobs: Array = hub.get("jobs", [])
 	for translation in hub.get("translations", []):
 		if str(translation.get("story_id", "")) != story_id:
+			continue
+		# Hợp đồng đã chấm dứt do vi phạm chất lượng không còn giữ suất dịch:
+		# ngôn ngữ đó phải mở lại cho dịch giả khác (1 dịch giả / ngôn ngữ / tác phẩm).
+		if str(translation.get("quality_breach_status", "")) == "TERMINATED":
+			continue
+		if str(translation.get("status", "")).contains("chấm dứt") or str(translation.get("status", "")).contains("Tạm dừng"):
 			continue
 		var covered := str(translation.get("code", translation.get("target_language", "")))
 		if covered == target_language:
@@ -322,27 +333,57 @@ static func set_job_status(store: NetStore, author: String, job_id: String, stat
 		return true
 	return false
 
+
+## Tác giả chỉnh tỷ lệ chia INK mở khóa của một tin tuyển đã có.
+# Nền tảng cố định 10%, tác giả + dịch giả = 90%; chỉ đổi con số trên tin
+# tuyển, không trừ ví, không hoàn tiền và không in thêm INK.
+static func update_job_split(store: NetStore, author: String, job_id: String, translator_pct: float) -> Dictionary:
+	var hub := ensure(store, author)
+	for job in hub.get("jobs", []):
+		if str(job.get("id", "")) != job_id:
+			continue
+		var story_id := str(job.get("story_id", ""))
+		var language := str(job.get("target_language", "")).to_lower()
+		for translation in hub.get("translations", []):
+			if str(translation.get("story_id", "")) != story_id:
+				continue
+			var code := str(translation.get("target_language", translation.get("code", ""))).to_lower()
+			if code != language:
+				continue
+			var status := str(translation.get("status", ""))
+			if not (status.contains("chấm dứt") or status.contains("Tạm dừng")):
+				return {"ok": false, "code": "language_taken", "message": "Ngôn ngữ này đã có dịch giả chính thức; không thể đổi tỷ lệ của tin tuyển."}
+		if translator_pct < TYPES.MIN_TRANSLATOR_PCT or translator_pct > TYPES.MAX_TRANSLATOR_PCT:
+			return {"ok": false, "code": "out_of_range", "message": "Tỷ lệ dịch giả phải trong khoảng 10–80%."}
+		var share := snappedf(translator_pct, 1.0)
+		var platform := float(TYPES.PLATFORM_PERCENT)
+		var author_pct := 100.0 - platform - share
+		job["translator_pct"] = share
+		job["author_pct"] = author_pct
+		job["platform_pct"] = platform
+		for post in store.translator.get("hiring_posts", []):
+			if str(post.get("id", "")) != job_id:
+				continue
+			post["translator_pct"] = share
+			post["author_pct"] = author_pct
+			post["platform_pct"] = platform
+			post["share"] = int(share)
+		_save_hub(store, author, hub)
+		return {"ok": true, "job": job, "translator_pct": share, "author_pct": author_pct}
+	return {"ok": false, "code": "not_found", "message": "Không tìm thấy tin tuyển này."}
+
 static func applications_for(store: NetStore, author: String) -> Array:
 	var hub := ensure(store, author)
 	var result: Array = []
 	var seen := {}
 	for application in hub.get("applications", []):
 		var item: Dictionary = application.duplicate(true)
-		item["source"] = "demo"
+		item["source"] = "author_hub"
 		result.append(item)
 		seen[str(item.get("id", ""))] = true
 	var jobs_by_id := {}
 	for job in hub.get("jobs", []):
 		jobs_by_id[str(job.get("id", ""))] = job
-	for item in result:
-		if str(item.get("source", "")) == "demo" and jobs_by_id.has(str(item.get("job_id", ""))):
-			var demo_job: Dictionary = jobs_by_id[str(item.get("job_id", ""))]
-			var source_text := DATA.demo_source_for(str(item.get("id", "")))
-			var sample_translation := DATA.demo_translation_for(str(item.get("id", "")))
-			item["sample_source"] = source_text if not source_text.is_empty() else str(demo_job.get("sample_source", ""))
-			if not sample_translation.is_empty():
-				item["sample_translation"] = sample_translation
-				item["word_count"] = DATA.count_words(sample_translation)
 	for application in store.translator_hiring_applications():
 		var post_id := str(application.get("post_id", ""))
 		if not jobs_by_id.has(post_id) or str(application.get("status", "")) == "Đã rút đơn":
@@ -363,8 +404,6 @@ static func applications_for(store: NetStore, author: String) -> Array:
 			"sample_translation": str(profile.get("sample_translation", application.get("sample_translation", ""))),
 			"glossary_notes": str(profile.get("glossary_notes", "")),
 			"word_count": DATA.count_words(str(profile.get("sample_translation", application.get("sample_translation", "")))),
-			"proposed_author_pct": int(90 - float(profile.get("translator_percent", job.get("translator_pct", 30)))),
-			"proposed_translator_pct": int(float(profile.get("translator_percent", job.get("translator_pct", 30)))),
 			"platform_pct": 10, "review_scores": {"natural": 0, "voice": 0},
 			"review_note": str(application.get("decision_note", "")), "submitted_at": str(application.get("submitted_at", "")),
 			"source": "store", "stake_id": str(application.get("id", ""))
@@ -383,6 +422,16 @@ static func filtered_applications(store: NetStore, author: String, job_id: Strin
 			continue
 		result.append(item)
 	return result
+
+
+static func _job_of_application(hub: Dictionary, item: Dictionary) -> Dictionary:
+	var job_id := str(item.get("job_id", ""))
+	if job_id.is_empty():
+		return {}
+	for job in hub.get("jobs", []):
+		if typeof(job) == TYPE_DICTIONARY and str((job as Dictionary).get("id", "")) == job_id:
+			return job
+	return {}
 
 static func review_application(store: NetStore, author: String, application_id: String, action: String, review_data: Dictionary) -> Dictionary:
 	var hub := ensure(store, author)
@@ -403,11 +452,18 @@ static func review_application(store: NetStore, author: String, application_id: 
 	if str(item.get("status", "")) in [TYPES.APPLICATION_APPROVED, TYPES.APPLICATION_REJECTED]:
 		return {"ok": false, "message": "Hồ sơ này đã được chốt trước đó."}
 	var note := str(review_data.get("note", "")).strip_edges()
-	var author_pct := float(review_data.get("author_pct", item.get("proposed_author_pct", 60)))
-	var translator_pct := float(review_data.get("translator_pct", item.get("proposed_translator_pct", 30)))
 	var platform_pct := TYPES.PLATFORM_PERCENT
-	if action == "approve" and not is_equal_approx(author_pct + translator_pct + platform_pct, 100.0):
-		return {"ok": false, "message": "Tỷ lệ chốt phải đủ 100% (Nền tảng cố định 10%)."}
+	var author_pct := float(review_data.get("author_pct", -1.0))
+	var translator_pct := float(review_data.get("translator_pct", -1.0))
+	if author_pct < 0.0 or translator_pct < 0.0:
+		var job := _job_of_application(hub, item)
+		translator_pct = float(job.get("translator_pct", -1.0))
+		author_pct = 90.0 - translator_pct if translator_pct >= 0.0 else -1.0
+	if action == "approve":
+		if translator_pct < TYPES.MIN_TRANSLATOR_PCT or translator_pct > TYPES.MAX_TRANSLATOR_PCT:
+			return {"ok": false, "message": "Tin tuyển chưa có tỷ lệ dịch giả hợp lệ (10–80%). Cập nhật tỷ lệ trên tin trước khi chọn dịch giả."}
+		if not is_equal_approx(author_pct + translator_pct + platform_pct, 100.0):
+			return {"ok": false, "message": "Tỷ lệ chốt phải đủ 100% (Nền tảng cố định 10%)."}
 	if action in ["more", "reject"] and note.length() < 8:
 		return {"ok": false, "message": "Ghi nhận xét tối thiểu 8 ký tự trước khi gửi."}
 	var next_status := TYPES.APPLICATION_PENDING
@@ -427,15 +483,17 @@ static func review_application(store: NetStore, author: String, application_id: 
 			application["decision_note"] = note
 			application["review_scores"] = scores
 			application["stake_locked"] = action != "reject"
-			application["revenue_split"] = {"author_pct": author_pct, "translator_pct": translator_pct, "platform_pct": platform_pct}
+			if action == "approve":
+				application["revenue_split"] = {"author_pct": author_pct, "translator_pct": translator_pct, "platform_pct": platform_pct}
 			break
 	else:
 		item["status"] = next_status
 		item["review_note"] = note
 		item["review_scores"] = scores
-		item["agreed_author_pct"] = author_pct
-		item["agreed_translator_pct"] = translator_pct
-		item["platform_pct"] = platform_pct
+		if author_pct >= 0.0 and translator_pct >= 0.0:
+			item["agreed_author_pct"] = author_pct
+			item["agreed_translator_pct"] = translator_pct
+			item["platform_pct"] = platform_pct
 		item["reviewed_at"] = _today_label()
 	if action == "approve":
 		_add_translation_if_missing(hub, item, author_pct, translator_pct, platform_pct)
@@ -455,6 +513,7 @@ static func _add_translation_if_missing(hub: Dictionary, application: Dictionary
 		"story_title": str(application.get("story_title", "")), "pen_name": str(application.get("pen_name", "")),
 		"target_language": str(application.get("target_language", "en")),
 		"author_pct": author_pct, "translator_pct": translator_pct, "platform_pct": platform_pct,
+		"revenue_split": {"author_pct": author_pct, "translator_pct": translator_pct, "platform_pct": platform_pct},
 		"published_chapters": 0, "unlocks": 0, "first_pass_rate": 0.0,
 		"chapters": [], "status": "Chờ bản dịch đầu tiên"
 	})

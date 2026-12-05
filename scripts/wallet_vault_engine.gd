@@ -33,6 +33,14 @@ static func date_label(unix_time: int) -> String:
 	return "%02d/%02d/%04d" % [int(date.day), int(date.month), int(date.year)]
 
 
+static func date_time_label(unix_time: int) -> String:
+	var date_time := Time.get_datetime_dict_from_unix_time(unix_time + _local_offset_seconds())
+	return "%02d/%02d/%04d · %02d:%02d" % [
+		int(date_time.day), int(date_time.month), int(date_time.year),
+		int(date_time.hour), int(date_time.minute)
+	]
+
+
 static func short_date_label(unix_time: int) -> String:
 	var date := Time.get_datetime_dict_from_unix_time(unix_time + _local_offset_seconds())
 	return "%02d/%02d · %02d:%02d" % [int(date.day), int(date.month), int(date.hour), int(date.minute)]
@@ -45,6 +53,23 @@ static func _local_offset_seconds() -> int:
 
 static func days_left(target_at: int, now: int) -> int:
 	return maxi(0, int(ceil(float(target_at - now) / 86400.0)))
+
+
+static func remaining_time_label(target_at: int, now: int) -> String:
+	var remaining_minutes := int(ceil(float(target_at - now) / 60.0))
+	if remaining_minutes <= 0:
+		return "đã đến thời điểm mở khóa"
+	var days := int(floor(float(remaining_minutes) / 1440.0))
+	var hours := int(floor(float(remaining_minutes % 1440) / 60.0))
+	var minutes := remaining_minutes % 60
+	var label := "còn "
+	if days > 0:
+		label += "%d ngày " % days
+	if hours > 0:
+		label += "%d giờ " % hours
+	if minutes > 0 or (days == 0 and hours == 0):
+		label += "%d phút" % maxi(1, minutes)
+	return label.strip_edges()
 
 
 static func days_elapsed(started_at: int, now: int) -> int:
@@ -120,21 +145,34 @@ static func report_progress(window: Dictionary) -> float:
 
 static func report_state(window: Dictionary, now: int) -> String:
 	var status := str(window.get("status", WalletVaultTypes.REPORT_COLLECTING))
-	if status == WalletVaultTypes.REPORT_COLLECTING and window.get("readers", []).size() >= WalletVaultTypes.REPORT_MIN_READERS:
-		return WalletVaultTypes.REPORT_OPEN
-	if status == WalletVaultTypes.REPORT_COLLECTING and now >= report_deadline(int(window.get("opened_at", now))):
-		return WalletVaultTypes.REPORT_EXPIRED
+	if status == WalletVaultTypes.REPORT_COLLECTING:
+		var deadline := report_deadline(int(window.get("opened_at", now)))
+		if now >= deadline:
+			if window.get("readers", []).size() >= WalletVaultTypes.REPORT_MIN_READERS:
+				return WalletVaultTypes.REPORT_OPEN
+			return WalletVaultTypes.REPORT_EXPIRED
 	return status
 
 
 # ---------------------------------------------------------------- chia quỹ 20% / 80%
 
+## Chia quỹ 20% / 80% bằng phép chia LÀM TRÒN XUỐNG theo đơn vị INK (cent).
+# Tổng các phần chia + phần dư luôn bằng đúng quỹ thực có: phần dư không bao
+# giờ được thổi thành INK ảo mà quay về "Quỹ dư đối soát" của quỹ phạt.
 static func violation_split(pool_ink: float, reporters: Array, moderators: Array) -> Dictionary:
 	var total_cents := to_cents(pool_ink)
-	var reporter_pool_cents := int(round(float(total_cents) * WalletVaultTypes.REPORTER_POOL_RATIO))
+	var reporter_pool_cents := int(floor(float(total_cents) * WalletVaultTypes.REPORTER_POOL_RATIO))
 	var moderator_pool_cents := total_cents - reporter_pool_cents
-	var reporter_shares := _split_even(reporter_pool_cents, maxi(1, reporters.size()))
-	var moderator_shares := _split_weighted(moderator_pool_cents, moderators)
+	var reporter_even := _split_even_floor(reporter_pool_cents, reporters.size())
+	var moderator_weighted := _split_weighted_floor(moderator_pool_cents, moderators)
+	var reporter_shares: Array = reporter_even["shares"]
+	var moderator_shares: Array = moderator_weighted["shares"]
+	var split_cents := 0
+	for cents in reporter_shares:
+		split_cents += int(cents)
+	for cents in moderator_shares:
+		split_cents += int(cents)
+	var remainder_cents := total_cents - split_cents
 	var reporter_rows: Array = []
 	var reporter_refund_cents := 0
 	for index in reporter_shares.size():
@@ -175,48 +213,40 @@ static func violation_split(pool_ink: float, reporters: Array, moderators: Array
 		"reporter_refund_total_ink": from_cents(reporter_refund_cents),
 		"moderator_stake_refund_total_ink": snappedf(_sum(moderator_rows, "stake_refund_ink"), 0.01),
 		"reporter_count": reporter_rows.size(),
-		"moderator_count": moderator_rows.size()
+		"moderator_count": moderator_rows.size(),
+		"allocated_ink": from_cents(split_cents),
+		"remainder_ink": from_cents(remainder_cents),
+		"reconciliation_id": "RCN-VS-%d" % total_cents,
+		"balanced": split_cents + remainder_cents == total_cents
 	}
 
 
-static func _split_even(total_cents: int, count: int) -> Array:
+static func _split_even_floor(total_cents: int, count: int) -> Dictionary:
 	if count <= 0:
-		return []
-	var base := total_cents / count
-	var remainder := total_cents - base * count
+		return {"shares": [], "remainder_cents": maxi(0, total_cents)}
+	var base := int(floor(float(total_cents) / float(count)))
 	var shares: Array = []
 	for index in count:
-		shares.append(base + (1 if index < remainder else 0))
-	return shares
+		shares.append(base)
+	return {"shares": shares, "remainder_cents": total_cents - base * count}
 
 
-static func _split_weighted(total_cents: int, entries: Array) -> Array:
+static func _split_weighted_floor(total_cents: int, entries: Array) -> Dictionary:
 	if entries.is_empty():
-		return []
+		return {"shares": [], "remainder_cents": maxi(0, total_cents)}
 	var total_weight := 0
 	for entry in entries:
 		total_weight += maxi(0, int(entry.get("weight_permille", 1000)))
 	if total_weight <= 0:
-		return _split_even(total_cents, entries.size())
+		return _split_even_floor(total_cents, entries.size())
 	var shares: Array = []
-	var remainders: Array = []
 	var given := 0
-	for index in entries.size():
-		var weight := maxi(0, int(entries[index].get("weight_permille", 1000)))
-		var numerator := total_cents * weight
-		var share := numerator / total_weight
+	for entry in entries:
+		var weight := maxi(0, int(entry.get("weight_permille", 1000)))
+		var share := int(floor(float(total_cents) * float(weight) / float(total_weight)))
 		shares.append(share)
-		remainders.append([numerator - share * total_weight, index])
 		given += share
-	var leftover := total_cents - given
-	remainders.sort_custom(func(a: Array, b: Array) -> bool:
-		if int(a[0]) == int(b[0]):
-			return int(a[1]) < int(b[1])
-		return int(a[0]) > int(b[0])
-	)
-	for index in leftover:
-		shares[int(remainders[index][1])] += 1
-	return shares
+	return {"shares": shares, "remainder_cents": total_cents - given}
 
 
 static func _sum(rows: Array, key: String) -> float:
