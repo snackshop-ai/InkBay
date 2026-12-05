@@ -125,22 +125,30 @@ jobs:
 
       - name: Attach custom domains
         if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' && steps.cloudflare.outputs.enabled == 'true' }}
-        uses: cloudflare/wrangler-action@v3
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages domain add inkbay.fun --project-name=inkbay
-
-      - name: Attach www custom domain
-        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' && steps.cloudflare.outputs.enabled == 'true' }}
-        uses: cloudflare/wrangler-action@v3
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages domain add www.inkbay.fun --project-name=inkbay
+        shell: pwsh
+        run: |
+          $headers = @{
+            Authorization = "Bearer $env:CLOUDFLARE_API_TOKEN"
+            "Content-Type" = "application/json"
+          }
+          foreach ($domain in @("inkbay.fun", "www.inkbay.fun")) {
+            $uri = "https://api.cloudflare.com/client/v4/accounts/$env:CLOUDFLARE_ACCOUNT_ID/pages/projects/inkbay/domains"
+            $body = @{ name = $domain } | ConvertTo-Json -Compress
+            try {
+              $response = Invoke-RestMethod -Method Post -Uri $uri -Headers $headers -Body $body
+              if (-not $response.success) {
+                throw "Cloudflare domain API rejected $domain: $($response.errors | ConvertTo-Json -Compress)"
+              }
+              Write-Output "Attached custom domain: $domain"
+            } catch {
+              $message = $_.ErrorDetails.Message
+              if ($message -match "already|exists") {
+                Write-Output "Custom domain already attached: $domain"
+              } else {
+                throw
+              }
+            }
+          }
