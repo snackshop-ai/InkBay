@@ -37,9 +37,7 @@ jobs:
       - name: Export Web download
         shell: pwsh
         run: |
-          $project = "${{ github.workspace }}".Replace('\', '/')
-          $exportArgs = '{"project":"' + $project + '","out":"' + $project + '/inkbay-web.zip","targets":["web"],"format":"download","debug":false,"timeoutSeconds":7200}'
-          npx.cmd -y summer-engine@4.8.0 tool export-game --args="$exportArgs"
+          npx.cmd -y summer-engine@4.8.0 tool export-game --args '{\"project\":\"D:/a/InkBay/InkBay\",\"out\":\"D:/a/InkBay/InkBay/inkbay-web.zip\",\"targets\":[\"web\"],\"format\":\"download\",\"debug\":false,\"timeoutSeconds\":7200}'
 
       - name: Extract and patch export
         shell: pwsh
