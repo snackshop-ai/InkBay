@@ -60,6 +60,24 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Godot Web export failed with exit code $LASTEXITCODE" }
           $env:INKBAY_PI_API_BASE_URL = "/api/pi"
           node tools/pi_web_patch.mjs build/web
+          $wasmPath = Join-Path "${{ github.workspace }}/build/web" "index.wasm"
+          if (-not (Test-Path $wasmPath)) { throw "Godot Web export did not produce index.wasm" }
+          $bytes = [System.IO.File]::ReadAllBytes($wasmPath)
+          $partSize = 8MB
+          $partCount = [Math]::Ceiling($bytes.Length / $partSize)
+          for ($part = 1; $part -le $partCount; $part++) {
+            $start = ($part - 1) * $partSize
+            $length = [Math]::Min($partSize, $bytes.Length - $start)
+            [System.IO.File]::WriteAllBytes(
+              (Join-Path "${{ github.workspace }}/build/web" ("index.wasm.part" + $part)),
+              $bytes[$start..($start + $length - 1)]
+            )
+          }
+          $bytes = $null
+          Remove-Item -LiteralPath $wasmPath -Force
+          '{"parts":' + $partCount + '}' | Set-Content "${{ github.workspace }}/build/web/index.wasm.parts.json" -Encoding utf8
+          New-Item -ItemType Directory -Force "${{ github.workspace }}/build/web/functions" | Out-Null
+          Copy-Item "${{ github.workspace }}/functions/index.wasm.js" "${{ github.workspace }}/build/web/functions/index.wasm.js" -Force
 
       - name: Verify presentation PCK
         shell: pwsh

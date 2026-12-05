@@ -19,8 +19,20 @@ function findFile(name) {
 
 const htmlPath = findFile('index.html');
 const pckPath = findFile('index.pck');
-if (!htmlPath || !pckPath) {
-  throw new Error(`Web export is incomplete: index.html=${Boolean(htmlPath)} index.pck=${Boolean(pckPath)} root=${root}`);
+const manifestPath = findFile('index.wasm.parts.json');
+if (!htmlPath || !pckPath || !manifestPath) {
+  throw new Error(`Web export is incomplete: index.html=${Boolean(htmlPath)} index.pck=${Boolean(pckPath)} manifest=${Boolean(manifestPath)} root=${root}`);
+}
+
+const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+const partCount = Number(manifest.parts);
+if (!Number.isInteger(partCount) || partCount < 1) {
+  throw new Error('WASM part manifest is invalid');
+}
+for (let part = 1; part <= partCount; part += 1) {
+  if (!findFile(`index.wasm.part${part}`)) {
+    throw new Error(`Missing WASM part ${part}`);
+  }
 }
 
 const pck = fs.readFileSync(pckPath);
