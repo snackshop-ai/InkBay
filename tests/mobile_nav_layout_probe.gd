@@ -50,7 +50,7 @@ func _check_mobile(app: Control, viewport: Vector2) -> void:
 	var entries: Dictionary = app.get("tab_items")
 
 	_expect(nav.size.x * scale_factor >= viewport.x - 32.0, "mobile dock is near full width")
-	_expect(nav.size.y * scale_factor >= 70.0, "mobile dock is taller than desktop dock")
+	_expect(nav.size.y >= 96.0, "mobile dock matches the CiDi reference height")
 	_expect(row.get_child_count() == TAB_KEYS.size(), "all five tab items are present")
 
 	for index in range(TAB_KEYS.size()):
@@ -95,8 +95,8 @@ func _check_wide_touch_mobile(app: Control) -> void:
 
 	var nav := app.get("nav") as Control
 	_expect(str(app.get("presentation_profile")) == "mobile", "wide touch input selects Mobile presentation")
-	_expect(nav.size.y >= 70.0, "wide touch input keeps the Mobile dock")
-	_expect(nav.size.x <= 720.0, "wide touch input keeps the Mobile dock comfortably bounded")
+	_expect(nav.size.y >= 96.0, "wide touch input keeps the enlarged Mobile dock")
+	_expect(nav.size.x <= 860.0, "wide touch input keeps the Mobile dock bounded to the reference width")
 	var entries: Dictionary = app.get("tab_items")
 	for key in TAB_KEYS:
 		var item := (entries[key] as Dictionary)["item"] as Control
