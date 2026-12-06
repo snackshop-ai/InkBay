@@ -1190,7 +1190,7 @@ func _layout() -> void:
 		return
 	# Viewport dọc như điện thoại: phủ hết chiều rộng,
 	# chiều cao logic bám đúng khung nên nội dung chạm sát mép trên dưới.
-	# Máy tính (ngang >= 960): khung logic rộng theo cửa sổ, nội dung full-width.
+	# Máy tính (ngang >= 960): giữ khung logic theo cửa sổ nhưng giới hạn cột nội dung.
 	var wide := PresentationRouterScript.is_desktop(presentation_profile)
 	var s := 1.0 if wide else minf(clampf(size.x / DESIGN.x, 0.55, 1.5), maxf(size.y / 560.0, 0.55))
 	shell_h = clampf(roundf(size.y / s), 560.0, 4096.0)
@@ -1230,7 +1230,8 @@ func _relayout_shell() -> void:
 	if nav:
 		PresentationRouterScript.layout_nav(presentation_profile, nav, shell_w, shell_h)
 		_set_tab_active(active_tab)
-	var content_width := shell_w if wide else minf(shell_w, MobileShellScript.CONTENT_MAX_WIDTH)
+	var content_max_width := DesktopShellScript.CONTENT_MAX_WIDTH if wide else MobileShellScript.CONTENT_MAX_WIDTH
+	var content_width := minf(shell_w, content_max_width)
 	content.position = Vector2((shell_w - content_width) * 0.5, 0)
 	var content_bottom := shell_h
 	if nav and nav.visible and not detail:

@@ -1,5 +1,6 @@
 extends SceneTree
 
+const DesktopShellScript = preload("res://scripts/presentation/desktop_shell.gd")
 const TAB_KEYS := ["explore", "library", "studio", "wallet", "profile"]
 
 var failures := 0
@@ -90,9 +91,12 @@ func _check_desktop(app: Control) -> void:
 	var explore_icon := (entries["explore"] as Dictionary)["icon"] as NavIcon
 	var active_item := entries["explore"]["item"] as PanelContainer
 	var active_style := active_item.get_theme_stylebox("panel") as StyleBoxFlat
-	_expect(is_equal_approx(nav.size.x, 720.0), "desktop dock keeps its 720px maximum width")
+	var content := app.get("content") as Control
+	_expect(is_equal_approx(nav.size.x, DesktopShellScript.CONTENT_MAX_WIDTH), "desktop dock matches the content column width")
+	_expect(is_equal_approx(content.size.x, DesktopShellScript.CONTENT_MAX_WIDTH), "desktop content uses the centered narrow column")
+	_expect(is_equal_approx(nav.position.x, content.position.x), "desktop dock aligns with the content column")
 	_expect(is_equal_approx(nav.size.y, 72.0), "desktop dock uses the enlarged height")
-	_expect(is_equal_approx(nav.position.x, 280.0), "desktop dock remains centered")
+	_expect(is_equal_approx(nav.position.x, 260.0), "desktop dock remains centered")
 	_expect(explore_label.get_theme_font_size("font_size") >= 20, "desktop labels are prominent")
 	_expect(explore_icon.custom_minimum_size.x >= 28.0 and explore_icon.custom_minimum_size.y >= 28.0, "desktop icons are prominent")
 	_expect(active_style.bg_color == UiKit.ACCENT_SOFT, "active desktop tab highlights its full target")

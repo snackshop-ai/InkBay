@@ -27,7 +27,7 @@ The first mobile dock enlargement still looked too small beside the CiDi Games r
 - Use a coordinated icon set: compass, open book, pen, wallet, and profile, drawn with consistent line weight.
 - Make the entire tab item a touch target at least 48 design pixels high; preserve existing tab routing for pointer and touch input.
 - Keep the dock anchored to the bottom with a 12 design pixel inset. The scrollable page content must end above the dock.
-- On desktop, keep the dock centered at a 720 design pixel maximum width and 72 design pixel height, with 28 design pixel icon slots, 20 design pixel labels, and five equal-width tab targets.
+- On desktop, constrain the content column to 760 design pixels and align the centered dock to that same width, with a 72 design pixel height, 28 design pixel icon slots, 20 design pixel labels, and five equal-width tab targets.
 - Keep the active desktop tab highlighted across its full target.
 - Keep the desktop dock anchored to the bottom with an 18 design pixel inset.
 - Navigation dimensions must not depend on whether the current page has stories or other content.
@@ -45,5 +45,5 @@ The first mobile dock enlargement still looked too small beside the CiDi Games r
 - Run the layout probe at 390×844 and 360×780 to check dock dimensions, tab labels and scaled icons, and touch targets.
 - Verify the dock remains the same size with an empty Explore page.
 - Verify tab switching and Profile access still work.
-- At 1280×800, verify the desktop dock remains centered at 720×72 with enlarged icons and labels.
+- At 1280×800, verify the desktop content and dock share a centered 760 design pixel width, with the dock height and enlarged icons and labels intact.
 - Inspect running-game screenshots at mobile and desktop sizes before considering the work complete.

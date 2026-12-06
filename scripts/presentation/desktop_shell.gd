@@ -3,7 +3,8 @@ extends RefCounted
 const HEIGHT := 72.0
 const BOTTOM := 18.0
 const SIDE := 14.0
-const MAX_WIDTH := 720.0
+const CONTENT_MAX_WIDTH := 760.0
+const MAX_WIDTH := CONTENT_MAX_WIDTH
 
 
 static func build_nav(tab_item_factory: Callable, tabs: Array) -> Panel:

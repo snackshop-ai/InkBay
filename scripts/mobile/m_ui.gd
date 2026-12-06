@@ -5,8 +5,8 @@ extends RefCounted
 ## khung điện thoại (Pi Sandbox) giữ cột logic 390 như cũ.
 static var wide_mode := false
 
-const DESKTOP_CONTENT_MAX_WIDTH := 1440.0
-const DESKTOP_CONTENT_WIDTH := 1240.0
+const DESKTOP_CONTENT_MAX_WIDTH := 760.0
+const DESKTOP_CONTENT_WIDTH := 720.0
 
 
 static func set_wide_mode(value: bool) -> void:
