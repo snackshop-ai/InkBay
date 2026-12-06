@@ -304,9 +304,9 @@ func _style_seg(chip: Button, active: bool) -> void:
 	chip.add_theme_stylebox_override("normal", UiKit.box(UiKit.ACCENT if active else UiKit.SURFACE, 999, UiKit.ACCENT if active else UiKit.LINE_STRONG, 1, Vector4(10, 5, 10, 5)))
 	chip.add_theme_stylebox_override("hover", UiKit.box(UiKit.ACCENT_DARK if active else UiKit.PAPER_2, 999, UiKit.ACCENT_DARK if active else UiKit.INK_2, 1, Vector4(10, 5, 10, 5)))
 	chip.add_theme_stylebox_override("pressed", UiKit.box(UiKit.ACCENT_DARK, 999, UiKit.ACCENT_DARK, 1, Vector4(10, 5, 10, 5)))
-	chip.add_theme_color_override("font_color", Color("#fff8f2") if active else UiKit.INK_2)
-	chip.add_theme_color_override("font_hover_color", Color("#fff8f2") if active else UiKit.INK)
-	chip.add_theme_color_override("font_pressed_color", Color("#fff8f2"))
+	chip.add_theme_color_override("font_color", UITokens.TEXT_ON_BRAND if active else UiKit.INK_2)
+	chip.add_theme_color_override("font_hover_color", UITokens.TEXT_ON_BRAND if active else UiKit.INK)
+	chip.add_theme_color_override("font_pressed_color", UITokens.TEXT_ON_BRAND)
 
 
 func _set_seg_active(key: String) -> void:
@@ -1684,7 +1684,7 @@ func _overview(col: VBoxContainer) -> void:
 
 
 func _hiring_intro() -> Control:
-	var card := UiKit.panel(UiKit.PINE, 17, Color("#536b5c"), 1, Vector4(14, 12, 14, 12))
+	var card := UiKit.panel(UiKit.PINE, 17, UiKit.PINE_LINE, 1, Vector4(14, 12, 14, 12))
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 6)
 	card.add_child(box)
@@ -1803,9 +1803,9 @@ func _style_format_chip(chip: Button, active: bool) -> void:
 	chip.add_theme_stylebox_override("normal", UiKit.box(UiKit.ACCENT if active else UiKit.PAPER_2, 999, UiKit.ACCENT if active else UiKit.LINE, 1, Vector4(9, 5, 9, 5)))
 	chip.add_theme_stylebox_override("hover", UiKit.box(UiKit.ACCENT_DARK if active else UiKit.PAPER_DEEP, 999, UiKit.ACCENT_DARK if active else UiKit.INK_2, 1, Vector4(9, 5, 9, 5)))
 	chip.add_theme_stylebox_override("pressed", UiKit.box(UiKit.ACCENT_DARK, 999, UiKit.ACCENT_DARK, 1, Vector4(9, 5, 9, 5)))
-	chip.add_theme_color_override("font_color", Color("#fff8f2") if active else UiKit.INK_2)
-	chip.add_theme_color_override("font_hover_color", Color("#fff8f2") if active else UiKit.INK)
-	chip.add_theme_color_override("font_pressed_color", Color("#fff8f2"))
+	chip.add_theme_color_override("font_color", UITokens.TEXT_ON_BRAND if active else UiKit.INK_2)
+	chip.add_theme_color_override("font_hover_color", UITokens.TEXT_ON_BRAND if active else UiKit.INK)
+	chip.add_theme_color_override("font_pressed_color", UITokens.TEXT_ON_BRAND)
 
 
 func _portal_rows() -> Array:

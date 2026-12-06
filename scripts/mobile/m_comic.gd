@@ -115,7 +115,7 @@ func _back_row() -> Control:
 func _header_card() -> Control:
 	var badges: Dictionary = state.badge_state()
 	var pairs: Array = state.active_pairs()
-	var card := UiKit.panel(UiKit.PINE, 16, Color("#536b5c"), 1, Vector4(14, 12, 14, 12))
+	var card := UiKit.panel(UiKit.PINE, 16, UiKit.PINE_LINE, 1, Vector4(14, 12, 14, 12))
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 6)
 	card.add_child(col)
@@ -135,7 +135,7 @@ func _header_card() -> Control:
 	var moderation_locked := bool(badges.get("moderation_locked", false))
 	role_flow.add_child(UiKit.badge("TÁC GIẢ: ĐANG HOẠT ĐỘNG" if author_on else "TÁC GIẢ: CHƯA BẬT", UiKit.GOLD_BRIGHT if author_on else UiKit.CREAM, Color(1, 1, 1, 0.08)))
 	role_flow.add_child(UiKit.badge("DỊCH GIẢ: %s" % str(badges.get("pairs_label", "CHƯA CÓ CHỨNG CHỈ")), UiKit.CREAM, Color(1, 1, 1, 0.08)))
-	role_flow.add_child(UiKit.badge("KIỂM DUYỆT: ĐÃ KHÓA" if moderation_locked else "KIỂM DUYỆT: MỞ", UiKit.WARN_BG if moderation_locked else Color("#9fd4b4"), Color(1, 1, 1, 0.08)))
+	role_flow.add_child(UiKit.badge("KIỂM DUYỆT: ĐÃ KHÓA" if moderation_locked else "KIỂM DUYỆT: MỞ", UITokens.WARNING if moderation_locked else UITokens.POSITIVE, UITokens.WARNING_SOFT if moderation_locked else UITokens.POSITIVE_SOFT))
 	col.add_child(role_flow)
 	if pairs.is_empty():
 		col.add_child(UiKit.wrap("Bạn chưa có Chứng chỉ Dịch giả ACTIVE nên danh sách đơn đang trống. Thi chứng chỉ trong Trung tâm dịch thuật để mở đơn khớp ngôn ngữ.", 8, Color(0.96, 0.88, 0.78, 0.9)))

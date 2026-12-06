@@ -5,7 +5,7 @@
 ## Cấu trúc
 
 - `main.tscn` - một `Control` gắn `scripts/app.gd`; mọi giao diện dựng bằng code.
-- `scripts/app.gd` - shell mobile 390 × 844: khung máy, thanh trạng thái, thanh tab nổi dưới cùng, điều hướng màn chi tiết / trình đọc, toast và bottom sheet.
+- `scripts/app.gd` - shell mobile 390 × 844: khung máy, thanh trạng thái, thanh tab nổi dưới cùng, điều hướng màn chi tiết / trình đọc, toast và bottom sheet. Mọi bottom sheet dùng cùng bề ngang với dock/cột nội dung (desktop tối đa 760 px, mobile tối đa 720 px), căn giữa theo khung ứng dụng và cuộn nội dung khi thiếu chiều cao.
 - `scripts/mobile/` - `m_ui.gd` (helper mobile), `m_explore.gd`, `m_library.gd`, `m_studio.gd`, `m_wallet.gd` — bốn tab chính.
 - `scripts/nav_icon.gd` - icon tab vẽ bằng code (la bàn, sách, bút, ví; thêm icon tìm kiếm).
 - `scripts/store.gd` - trạng thái: nội dung, ví, chương đã mở khoá, tiến độ đọc, bình luận; lưu tại `user://netchu_save.json`.

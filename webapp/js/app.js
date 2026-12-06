@@ -13,10 +13,7 @@
   const Router = {
     render() {
       const { segments, params } = parse();
-      let view, key = 'home', title = 'Nét Chữ';
-
-      const as = params.get('as');
-      if (as && Store.user(as) && Store.currentUser().id !== as) Store.setUser(as);
+      let view, key = 'home', title = 'INKBAY';
 
       if (segments[0] === 'tim-kiem') { view = Views.search(params); key = 'home'; }
       else if (segments[0] === 'truyen' && segments[1]) { view = Views.story(segments[1]); key = 'home'; }
@@ -34,7 +31,7 @@
       if (view.mount) cleanup = view.mount(app);
       if (key !== 'reader') window.scrollTo(0, 0);
       currentKey = key;
-      document.title = view.title ? view.title + ' · Nét Chữ' : 'Nét Chữ — đọc truyện của tác giả Việt';
+      document.title = view.title ? view.title + ' · INKBAY' : 'INKBAY — đọc và viết truyện';
     }
   };
 
@@ -68,12 +65,12 @@
     const m = UI.modal({
       title: 'Tạo truyện mới',
       body: '<form id="new-story-form">' +
-        '<div class="field"><label>Tên truyện</label><input name="title" required maxlength="120" placeholder="Ví dụ: Người Giữ Đèn Biển"></div>' +
+        '<div class="field"><label>Tên truyện</label><input name="title" required maxlength="120" placeholder="Nhập tên tác phẩm"></div>' +
         '<div class="field-row"><div class="field"><label>Thể loại</label><input name="genre" placeholder="Trinh thám"></div>' +
         '<div class="field"><label>Tags (cách nhau bởi dấu phẩy)</label><input name="tags" placeholder="Đô thị, Bí ẩn"></div></div>' +
         '<div class="field"><label>Tóm tắt</label><textarea name="synopsis" rows="3" maxlength="500"></textarea></div>' +
         '<div class="field-row"><div class="field"><label>Số chương miễn phí</label><input type="number" name="freeCount" value="3" min="0" max="50"></div>' +
-        '<div class="field"><label>Giá mỗi chương (đ)</label><input type="number" name="price" value="2000" step="500" min="0"></div></div>' +
+        '<div class="field"><label>Giá mỗi chương (INK)</label><input type="number" name="price" value="100" step="10" min="0"></div></div>' +
         '</form>',
       footer: '<button class="btn" data-close>Huỷ</button><button class="btn btn--primary" data-create>Tạo truyện</button>'
     });
@@ -82,6 +79,7 @@
       const data = Object.fromEntries(new FormData(f).entries());
       if (!data.title || !data.title.trim()) { UI.toast('Cần nhập tên truyện', 'err'); return; }
       const story = Store.createStory(data);
+      if (!story) { UI.toast('Cần đăng nhập thật để tạo truyện.', 'err'); return; }
       m.close();
       UI.toast('Đã tạo truyện ở dạng nháp', 'ok');
       location.hash = '#/studio/truyen/' + story.id;
@@ -91,10 +89,8 @@
 
   /* ---------------- actions ---------------- */
   const Actions = {
-    topup: () => UI.topupModal(),
     tip: (el) => UI.tipModal(el.dataset.id, el.dataset.story),
     membership: (el) => UI.memberModal(el.dataset.id),
-    account: () => UI.accountModal(),
     notifications: () => UI.notificationsModal(),
     report: (el) => reportModal(el.dataset.id),
     'reader-settings': () => {
@@ -105,9 +101,9 @@
       const ch = Store.chapter(el.dataset.id);
       const me = Store.currentUser();
       if (!ch) return;
+      if (!me) { UI.toast('Cần đăng nhập thật để mở khoá chương.', 'err'); return; }
       if (Store.wallet(me.id) < ch.price) {
-        UI.toast('Số dư không đủ — ví còn ' + UI.money(Store.wallet(me.id)) + '. Nạp thêm nhé.', 'err');
-        UI.topupModal();
+        UI.toast('Số dư không đủ. Cổng thanh toán chưa được kết nối.', 'err');
         return;
       }
       UI.confirmUnlock(ch);
@@ -123,7 +119,8 @@
     },
     release: () => {
       const me = Store.currentUser();
-      const authorId = me.role === 'author' ? me.id : 'a-havu';
+      if (!me) { UI.toast('Cần đăng nhập thật để giải phóng doanh thu.', 'err'); return; }
+      const authorId = me.id;
       const res = Store.releaseHoldings(authorId);
       if (!res.ok) { UI.toast(res.message, 'err'); return; }
       UI.toast('Đã giải phóng ' + UI.money(res.amount) + ' sang số dư khả dụng', 'ok');
@@ -165,20 +162,6 @@
       input.focus();
       form.dataset.parent = el.dataset.id;
     },
-    'reset-demo': () => {
-      const m = UI.modal({
-        title: 'Đặt lại dữ liệu demo',
-        body: '<p style="margin-top:0">Mọi giao dịch, mở khoá và bình luận bạn tạo trong trình duyệt này sẽ bị xoá và nạp lại dữ liệu mẫu.</p>',
-        footer: '<button class="btn" data-close>Huỷ</button><button class="btn btn--primary" data-ok>Đặt lại</button>'
-      });
-      m.root.querySelector('[data-ok]').addEventListener('click', () => {
-        Store.reset();
-        m.close();
-        location.hash = '#/';
-        Router.render();
-        UI.toast('Đã nạp lại dữ liệu mẫu', 'ok');
-      });
-    }
   };
 
   document.addEventListener('click', (e) => {

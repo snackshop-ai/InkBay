@@ -549,7 +549,7 @@ static func comic_panel(app: Control, screen: Control, draft: Dictionary) -> Con
 	col.add_theme_constant_override("separation", 8)
 	card.add_child(col)
 	col.add_child(step_head(4, "Phát hành chương & giá mở khóa", "Truyện tranh"))
-	var spec := UiKit.panel(UiKit.PINE, 11, Color("#536b5c"), 1, Vector4(11, 9, 11, 9))
+	var spec := UiKit.panel(UiKit.PINE, 11, UiKit.PINE_LINE, 1, Vector4(11, 9, 11, 9))
 	var spec_col := VBoxContainer.new()
 	spec_col.add_theme_constant_override("separation", 4)
 	spec.add_child(spec_col)
@@ -764,7 +764,7 @@ static func published_card(app: Control, screen: Control, draft: Dictionary) -> 
 	var published: Dictionary = draft.get("published", {})
 	if published.is_empty():
 		return Control.new()
-	var card := UiKit.panel(UiKit.PINE, 14, Color("#536b5c"), 1, Vector4(13, 12, 13, 12))
+	var card := UiKit.panel(UiKit.PINE, 14, UiKit.PINE_LINE, 1, Vector4(13, 12, 13, 12))
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 6)
 	card.add_child(col)

@@ -154,7 +154,7 @@ func _account_card() -> Control:
 	row.add_theme_constant_override("separation", 12)
 	var avatar := PanelContainer.new()
 	avatar.custom_minimum_size = Vector2(40, 40)
-	avatar.add_theme_stylebox_override("panel", UiKit.box(Color("#5a6f63"), 20, Color(0, 0, 0, 0), 0, Vector4(0, 0, 0, 0)))
+	avatar.add_theme_stylebox_override("panel", UiKit.box(UITokens.BRAND, 20, Color(0, 0, 0, 0), 0, Vector4(0, 0, 0, 0)))
 	var account_name := str(app.store.creator_author)
 	var account_id := str(app.store.current_account_id)
 	var role_key := str(app.store.account_role())
@@ -166,7 +166,7 @@ func _account_card() -> Control:
 	var initials_text := ""
 	for word in account_name.split(" ", false):
 		initials_text += str(word).substr(0, 1)
-	var initials := UiKit.label(initials_text.substr(0, 2).to_upper(), 12, Color("#f7f3ea"))
+	var initials := UiKit.label(initials_text.substr(0, 2).to_upper(), 12, UITokens.TEXT_ON_BRAND)
 	initials.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	initials.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	avatar.add_child(initials)

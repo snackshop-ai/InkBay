@@ -45,9 +45,42 @@ class StubStore extends RefCounted:
 
 class StubStaking extends RefCounted:
 	var totals := {"s1": 1200.0, "s2": 500.0, "s3": 2500.0, "s4": 99000.0}
+	# Boost = INK × hệ số thời lượng (kèm trần 40% điểm tác giả) theo đúng
+	# effective_boost_score của StoryStakingEngine.
+	var boosts := {"s1": 2400.0, "s2": 750.0, "s3": 7500.0, "s4": 10.0}
 
 	func ranking_for(story_id: String) -> Dictionary:
-		return {"total_staked_leaf": float(totals.get(story_id, 0.0))}
+		return {
+			"total_staked_leaf": float(totals.get(story_id, 0.0)),
+			"effective_boost_score": float(boosts.get(story_id, 0.0))
+		}
+
+
+class StubStoreTie extends RefCounted:
+	var stories: Array = [
+		{"id": "t1", "slug": "t1", "title": "Truyện B", "author": "An", "genre": "Kỳ ảo",
+			"status": "Đang ra", "featured": false, "reads": 5},
+		{"id": "t2", "slug": "t2", "title": "Truyện A", "author": "An", "genre": "Kỳ ảo",
+			"status": "Đang ra", "featured": false, "reads": 999},
+		{"id": "t3", "slug": "t3", "title": "Truyện C", "author": "An", "genre": "Kỳ ảo",
+			"status": "Đang ra", "featured": false, "reads": 999}
+	]
+
+	func translator_languages_for_story(_story_id: String) -> Array:
+		return []
+
+
+class StubStakingTie extends RefCounted:
+	# t1 ít INK hơn nhưng boost cao nhất; t2/t3 boost bằng nhau dù INK bằng nhau
+	# → tie-break đọc bằng nhau (999) nên phân định bằng tên A–Z.
+	var data := {
+		"t1": {"total_staked_leaf": 800.0, "effective_boost_score": 3200.0},
+		"t2": {"total_staked_leaf": 1200.0, "effective_boost_score": 800.0},
+		"t3": {"total_staked_leaf": 5000.0, "effective_boost_score": 800.0}
+	}
+
+	func ranking_for(story_id: String) -> Dictionary:
+		return data.get(story_id, {})
 
 
 class StubReads extends RefCounted:
@@ -155,6 +188,15 @@ func _check_rankings(out: Dictionary) -> void:
 	_check(out, "most_read_desc", int((most_read[0] as Dictionary).get("reads", 0)) > int((most_read[1] as Dictionary).get("reads", 0)))
 	var comic_top := ExploreRankingEngine.top_stake_entries(store, staking, reads, ExploreTypes.FORMAT_COMIC, "", "", 5)
 	_check(out, "top_stake_respects_filter", _ids(comic_top) == ["s3"], str(_ids(comic_top)))
+	_check(out, "top_stake_boost_recorded", is_equal_approx(float((top[0] as Dictionary).get("boost_score", 0.0)), 7500.0))
+	var tie := ExploreRankingEngine.top_stake_entries(StubStoreTie.new(), StubStakingTie.new(), null, ExploreTypes.FORMAT_ALL, "", "", 5)
+	# t1 ít INK + ít đọc hơn nhưng boost cao nhất → vẫn đứng đầu; t2/t3 hòa boost
+	# và hòa lượt đọc → tách bằng tên A–Z.
+	_check(out, "top_stake_boost_beats_reads", _ids(tie) == ["t1", "t2", "t3"], str(_ids(tie)))
+	var tie_read := ExploreRankingEngine.most_read_entries(StubStoreTie.new(), StubStakingTie.new(), null, ExploreTypes.FORMAT_ALL, "", "", 5)
+	# t3 stake 5.000 INK nhưng hòa lượt đọc với t2 → t2 ("Truyện A") thắng nhờ A–Z,
+	# stake không còn là tie-break của Đọc nhiều nhất.
+	_check(out, "most_read_tie_uses_title_only", _ids(tie_read) == ["t2", "t3", "t1"], str(_ids(tie_read)))
 
 
 func _check_languages(out: Dictionary) -> void:
@@ -172,7 +214,13 @@ func _check_languages(out: Dictionary) -> void:
 	_check(out, "available_languages_two", s2_langs.size() == 2 and str((s2_langs[0] as Dictionary).get("code", "")) == "en" and str((s2_langs[1] as Dictionary).get("code", "")) == "ko", str(s2_langs))
 	_check(out, "available_matches_count", int(s2.get("translation_count", 0)) == s2_langs.size())
 	var catalog := ExploreRankingEngine.catalog_translation_languages(store)
-	_check(out, "catalog_language_order", catalog.size() == 2 and str((catalog[0] as Dictionary).get("code", "")) == "en" and str((catalog[1] as Dictionary).get("code", "")) == "ko", str(catalog))
+	_check(out, "catalog_has_all_supported", catalog.size() == 9, str(catalog))
+	_check(out, "catalog_language_order", str((catalog[0] as Dictionary).get("code", "")) == "en" and str((catalog[1] as Dictionary).get("code", "")) == "vi", str(catalog))
+	var catalog_counts := {}
+	for option in catalog:
+		catalog_counts[str((option as Dictionary).get("code", ""))] = int((option as Dictionary).get("count", -1))
+	_check(out, "catalog_counts", int(catalog_counts.get("en", -1)) == 2 and int(catalog_counts.get("ko", -1)) == 1 and int(catalog_counts.get("ja", -1)) == 0 and int(catalog_counts.get("de", -1)) == 0, str(catalog_counts))
+	_check(out, "native_labels", ExploreTypes.native_language_label("en") == "English" and ExploreTypes.native_language_label("zh") == "中文" and ExploreTypes.native_language_label("de") == "Deutsch" and ExploreTypes.native_language_label("xx") == "Tiếng Việt")
 	_check(out, "language_labels", ExploreTypes.language_label("ja") == "Tiếng Nhật" and ExploreTypes.language_label("ko") == "Tiếng Hàn" and ExploreTypes.language_label("fr") == "Tiếng Pháp")
 	_check(out, "language_unknown_falls_back", ExploreTypes.language_label("xx") == "Tiếng Việt")
 

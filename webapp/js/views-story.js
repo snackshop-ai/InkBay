@@ -28,7 +28,7 @@
   V.story = function (slug) {
     const story = Store.story(slug);
     if (!story) return { html: UI.shell('home', '<div class="wrap empty">Không tìm thấy truyện.</div>') };
-    const author = Store.author(story.authorId);
+    const author = Store.author(story.authorId) || { penName: '—' };
     const authorUser = Store.user(story.authorId);
     const chapters = Store.chapters(story.id);
     const me = Store.currentUser();

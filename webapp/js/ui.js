@@ -63,7 +63,7 @@
     const unread = Store.db.notifications.filter((n) => n.userId === me.id).length;
 
     return '<header class="site-header"><div class="wrap site-header__inner">' +
-      '<a class="brand" href="#/"><span class="brand__mark">N</span><span>Nét Chữ<small>Đọc · Viết · Ủng hộ</small></span></a>' +
+      '<a class="brand" href="#/"><span class="brand__mark">I</span><span>INKBAY<small>Đọc · Viết · Ủng hộ</small></span></a>' +
       '<nav class="nav">' + nav.map((n) =>
         '<a href="' + n.href + '" class="' + (active === n.key ? 'is-active' : '') + '">' + n.label + '</a>').join('') +
       '</nav>' +
@@ -85,9 +85,7 @@
 
   UI.footer = function () {
     return '<footer class="site-footer"><div class="wrap row">' +
-      '<span>Nét Chữ · bản demo giao diện và luồng tiền. Dữ liệu lưu trong trình duyệt của bạn.</span>' +
-      '<span class="row-gap"><span class="chip chip--demo">Thanh toán mô phỏng</span>' +
-      '<button class="btn btn--ghost btn--sm" data-action="reset-demo">Đặt lại dữ liệu</button></span>' +
+      '<span>INKBAY · NOVEL và COMIC.</span>' +
       '</div></footer>';
   };
 
@@ -96,7 +94,7 @@
   };
 
   UI.storyCard = function (s) {
-    const a = Store.author(s.authorId);
+    const a = Store.author(s.authorId) || { penName: '—' };
     return '<a class="story-card" href="#/truyen/' + s.slug + '">' + UI.cover(s, 'cover--card') +
       '<div><h3 class="story-card__title">' + UI.esc(s.title) + '</h3>' +
       '<div class="story-card__sub">' + UI.esc(a.penName) + ' · ' + UI.compact(s.reads) + ' lượt đọc</div></div>' +
@@ -159,24 +157,6 @@
     });
   };
 
-  UI.topupModal = function () {
-    const me = Store.currentUser();
-    const m = UI.modal({
-      title: 'Nạp tiền vào ví',
-      body: '<p class="small muted" style="margin-top:0">Đây là bản demo: nút bên dưới mô phỏng webhook đã xác thực của VNPay và ghi sổ ngay lập tức.</p>' +
-        '<div class="row-gap" style="margin:16px 0">' +
-        [50000, 100000, 200000, 500000].map((v) => '<button class="btn" data-amount="' + v + '">' + UI.money(v) + '</button>').join('') + '</div>' +
-        '<div class="pill-note">Ví hiện tại: <strong>' + UI.money(Store.wallet(me.id)) + '</strong>. Phí cổng ' + (Store.db.config.gatewayFee * 100).toFixed(2) + '% trừ vào khoản nạp và được ghi thành một bút toán riêng.</div>',
-      footer: null
-    });
-    m.root.querySelectorAll('[data-amount]').forEach((b) => b.addEventListener('click', () => {
-      const res = Store.topup(Number(b.dataset.amount));
-      m.close();
-      UI.toast('Đã cộng ' + UI.money(res.credited) + ' (phí cổng ' + UI.money(res.fee) + ')', 'ok');
-      Router.render();
-    }));
-  };
-
   UI.tipModal = function (authorId, storyId) {
     const me = Store.currentUser();
     const a = Store.author(authorId);
@@ -222,29 +202,6 @@
       UI.toast('Đã đăng ký hội viên 30 ngày', 'ok');
       Router.render();
     });
-  };
-
-  UI.accountModal = function () {
-    const me = Store.currentUser();
-    const rows = Store.db.users.map((u) => {
-      const sub = u.role === 'author' ? 'Tác giả · kiếm tiền từ truyện' : u.role === 'admin' ? 'Kiểm duyệt · đối soát' : 'Độc giả';
-      return '<button class="ledger-entry" style="grid-template-columns:34px 1fr auto;width:100%;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 0;text-align:left;cursor:pointer" data-user="' + u.id + '">' +
-        UI.avatar(u, 32) + '<span><strong style="display:block;font-size:14px">' + UI.esc(u.name) + (u.id === me.id ? ' · đang dùng' : '') + '</strong>' +
-        '<span class="small muted">' + sub + '</span></span>' +
-        '<span class="small mono">' + (u.role === 'author' ? UI.money(Store.available(u.id)) : u.role === 'reader' ? UI.money(Store.wallet(u.id)) : '') + '</span></button>';
-    }).join('');
-    const m = UI.modal({
-      title: 'Đổi tài khoản demo',
-      body: '<p class="small muted" style="margin-top:0">Bản demo cho phép vào thẳng từng vai trò để xem cùng một dữ liệu từ ba góc nhìn.</p>' + rows,
-      footer: '<button class="btn" data-close>Đóng</button>'
-    });
-    m.root.querySelectorAll('[data-user]').forEach((b) => b.addEventListener('click', () => {
-      Store.setUser(b.dataset.user);
-      m.close();
-      const u = Store.currentUser();
-      location.hash = u.role === 'admin' ? '#/quan-tri' : u.role === 'author' ? '#/studio' : '#/';
-      Router.render();
-    }));
   };
 
   UI.notificationsModal = function () {

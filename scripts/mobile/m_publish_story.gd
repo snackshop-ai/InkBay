@@ -167,7 +167,7 @@ func _back_row() -> Control:
 
 
 func _header_card() -> Control:
-	var card := UiKit.panel(UiKit.PINE, 16, Color("#536b5c"), 1, Vector4(15, 13, 15, 13))
+	var card := UiKit.panel(UiKit.PINE, 16, UiKit.PINE_LINE, 1, Vector4(15, 13, 15, 13))
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 6)
 	card.add_child(col)

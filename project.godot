@@ -12,7 +12,10 @@ config_version=5
 
 config/name="InkBay"
 config/description="InkBay · nền tảng đọc và sáng tác truyện chữ, kinh tế Pi ↔ INK"
+config/version="1.0.0"
 run/main_scene="res://main.tscn"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="InkBay-Ibay1"
 config/features=PackedStringArray("4.7", "Forward Plus")
 config/icon="res://icon.svg"
 

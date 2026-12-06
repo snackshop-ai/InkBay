@@ -1,29 +1,30 @@
 class_name UiKit
 extends RefCounted
 
-const PAPER := Color("#f5efe3")
-const PAPER_2 := Color("#fbf7ee")
-const PAPER_DEEP := Color("#ece2d1")
-const SURFACE := Color("#fffcf5")
-const INK := Color("#1d1915")
-const INK_2 := Color("#4d453c")
-const MUTED := Color("#8a7f71")
-const LINE := Color("#e7ddcb")
-const LINE_STRONG := Color("#d6c8b2")
-const ACCENT := Color("#a6382a")
-const ACCENT_DARK := Color("#86291e")
-const ACCENT_SOFT := Color("#f3e0d9")
-const ACCENT_LIGHT := Color("#9e3527")
-const GOLD := Color("#9a6c24")
-const GOLD_BRIGHT := Color("#e7c184")
-const OK := Color("#2c6a52")
-const OK_SOFT := Color("#e2efe7")
-const WARN_BG := Color("#f7ecd8")
-const WARN_LINE := Color("#ead6b0")
-const WARN_INK := Color("#8a5a15")
-const PINE := Color("#1d2a24")
-const PINE_2 := Color("#263830")
-const CREAM := Color("#f8f1e4")
+const PAPER := UITokens.CANVAS
+const PAPER_2 := UITokens.SURFACE_ALT
+const PAPER_DEEP := UITokens.SURFACE_SUNK
+const SURFACE := UITokens.SURFACE
+const INK := UITokens.TEXT
+const INK_2 := UITokens.TEXT_2
+const MUTED := UITokens.TEXT_MUTED
+const LINE := UITokens.LINE
+const LINE_STRONG := UITokens.LINE_STRONG
+const ACCENT := UITokens.BRAND
+const ACCENT_DARK := UITokens.BRAND_DARK
+const ACCENT_SOFT := UITokens.BRAND_SOFT
+const ACCENT_LIGHT := UITokens.BRAND_LIGHT
+const GOLD := UITokens.GOLD
+const GOLD_BRIGHT := UITokens.GOLD_BRIGHT
+const OK := UITokens.POSITIVE
+const OK_SOFT := UITokens.POSITIVE_SOFT
+const WARN_BG := UITokens.WARNING_SOFT
+const WARN_LINE := UITokens.WARNING_LINE
+const WARN_INK := UITokens.WARNING
+const PINE := UITokens.SURFACE_DARK
+const PINE_2 := UITokens.SURFACE_DARK_2
+const PINE_LINE := UITokens.SURFACE_DARK_LINE
+const CREAM := UITokens.TEXT_ON_DARK
 
 static var _ui: SystemFont
 static var _serif_base: Font
@@ -132,7 +133,7 @@ static func box(bg: Color, radius: int = 10, border: Color = Color(0, 0, 0, 0), 
 	sb.content_margin_right = pad.z
 	sb.content_margin_bottom = pad.w
 	if border_w > 0:
-		var visible_border_w := maxi(border_w, 2)
+		var visible_border_w := maxi(border_w, 1)
 		sb.border_width_left = visible_border_w
 		sb.border_width_top = visible_border_w
 		sb.border_width_right = visible_border_w
@@ -148,22 +149,22 @@ static func button(text: String, primary: bool = false, font_size: int = 14) -> 
 	b.add_theme_font_size_override("font_size", readable_font_size(font_size, 16))
 	b.add_theme_constant_override("outline_size", 0)
 	if primary:
-		b.add_theme_stylebox_override("normal", box(ACCENT, 10, ACCENT, 1, Vector4(18, 10, 18, 10)))
-		b.add_theme_stylebox_override("hover", box(ACCENT_DARK, 10, ACCENT_DARK, 1, Vector4(18, 10, 18, 10)))
-		b.add_theme_stylebox_override("pressed", box(ACCENT_DARK, 10, ACCENT_DARK, 1, Vector4(18, 10, 18, 10)))
-		b.add_theme_stylebox_override("focus", box(Color(0, 0, 0, 0), 10))
-		b.add_theme_color_override("font_color", Color("#fff8f2"))
-		b.add_theme_color_override("font_hover_color", Color("#fff8f2"))
-		b.add_theme_color_override("font_pressed_color", Color("#fff8f2"))
+		b.add_theme_stylebox_override("normal", box(ACCENT, UITokens.R_SM, ACCENT, 1, Vector4(18, 10, 18, 10)))
+		b.add_theme_stylebox_override("hover", box(ACCENT_DARK, UITokens.R_SM, ACCENT_DARK, 1, Vector4(18, 10, 18, 10)))
+		b.add_theme_stylebox_override("pressed", box(ACCENT_DARK, UITokens.R_SM, ACCENT_DARK, 1, Vector4(18, 10, 18, 10)))
+		b.add_theme_stylebox_override("focus", box(Color(0, 0, 0, 0), UITokens.R_SM))
+		b.add_theme_color_override("font_color", UITokens.TEXT_ON_BRAND)
+		b.add_theme_color_override("font_hover_color", UITokens.TEXT_ON_BRAND)
+		b.add_theme_color_override("font_pressed_color", UITokens.TEXT_ON_BRAND)
 	else:
-		b.add_theme_stylebox_override("normal", box(SURFACE, 10, LINE_STRONG, 1, Vector4(18, 10, 18, 10)))
-		b.add_theme_stylebox_override("hover", box(PAPER_2, 10, INK_2, 1, Vector4(18, 10, 18, 10)))
-		b.add_theme_stylebox_override("pressed", box(PAPER_2, 10, INK_2, 1, Vector4(18, 10, 18, 10)))
-		b.add_theme_stylebox_override("focus", box(Color(0, 0, 0, 0), 10))
+		b.add_theme_stylebox_override("normal", box(SURFACE, UITokens.R_SM, LINE_STRONG, 1, Vector4(18, 10, 18, 10)))
+		b.add_theme_stylebox_override("hover", box(PAPER_2, UITokens.R_SM, INK_2, 1, Vector4(18, 10, 18, 10)))
+		b.add_theme_stylebox_override("pressed", box(PAPER_DEEP, UITokens.R_SM, INK_2, 1, Vector4(18, 10, 18, 10)))
+		b.add_theme_stylebox_override("focus", box(Color(0, 0, 0, 0), UITokens.R_SM))
 		b.add_theme_color_override("font_color", INK)
 		b.add_theme_color_override("font_hover_color", INK)
 		b.add_theme_color_override("font_pressed_color", INK)
-	b.add_theme_stylebox_override("disabled", box(Color(1, 1, 1, 0.05), 10, LINE, 1, Vector4(18, 10, 18, 10)))
+	b.add_theme_stylebox_override("disabled", box(Color(1, 1, 1, 0.05), UITokens.R_SM, LINE, 1, Vector4(18, 10, 18, 10)))
 	b.add_theme_color_override("font_disabled_color", MUTED)
 	return b
 
@@ -173,15 +174,15 @@ static func ghost_button(text: String, font_size: int = 14) -> Button:
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_override("font", ui_font())
 	b.add_theme_font_size_override("font_size", readable_font_size(font_size, 16))
-	b.add_theme_stylebox_override("normal", box(Color(0, 0, 0, 0), 8))
-	b.add_theme_stylebox_override("hover", box(Color(1, 1, 1, 0.07), 8))
-	b.add_theme_stylebox_override("pressed", box(Color(1, 1, 1, 0.12), 8))
-	b.add_theme_stylebox_override("focus", box(Color(0, 0, 0, 0), 8))
+	b.add_theme_stylebox_override("normal", box(Color(0, 0, 0, 0), UITokens.R_SM))
+	b.add_theme_stylebox_override("hover", box(Color(1, 1, 1, 0.07), UITokens.R_SM))
+	b.add_theme_stylebox_override("pressed", box(Color(1, 1, 1, 0.12), UITokens.R_SM))
+	b.add_theme_stylebox_override("focus", box(Color(0, 0, 0, 0), UITokens.R_SM))
 	b.add_theme_color_override("font_color", INK_2)
 	b.add_theme_color_override("font_hover_color", INK)
 	b.add_theme_color_override("font_pressed_color", INK)
-	b.add_theme_stylebox_override("disabled", box(Color(0, 0, 0, 0), 8))
-	b.add_theme_color_override("font_disabled_color", Color("#b3a798"))
+	b.add_theme_stylebox_override("disabled", box(Color(0, 0, 0, 0), UITokens.R_SM))
+	b.add_theme_color_override("font_disabled_color", MUTED)
 	return b
 
 
@@ -202,10 +203,10 @@ static func cream_button(text: String, font_size: int = 13) -> Button:
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_override("font", ui_font())
 	b.add_theme_font_size_override("font_size", readable_font_size(font_size, 16))
-	b.add_theme_stylebox_override("normal", box(CREAM, 10, Color(0, 0, 0, 0), 0, Vector4(16, 9, 16, 9)))
-	b.add_theme_stylebox_override("hover", box(Color("#ffffff"), 10, Color(0, 0, 0, 0), 0, Vector4(16, 9, 16, 9)))
-	b.add_theme_stylebox_override("pressed", box(Color("#eee3d0"), 10, Color(0, 0, 0, 0), 0, Vector4(16, 9, 16, 9)))
-	b.add_theme_stylebox_override("focus", box(Color(0, 0, 0, 0), 10))
+	b.add_theme_stylebox_override("normal", box(CREAM, UITokens.R_SM, Color(0, 0, 0, 0), 0, Vector4(16, 9, 16, 9)))
+	b.add_theme_stylebox_override("hover", box(SURFACE, UITokens.R_SM, Color(0, 0, 0, 0), 0, Vector4(16, 9, 16, 9)))
+	b.add_theme_stylebox_override("pressed", box(PAPER_DEEP, UITokens.R_SM, Color(0, 0, 0, 0), 0, Vector4(16, 9, 16, 9)))
+	b.add_theme_stylebox_override("focus", box(Color(0, 0, 0, 0), UITokens.R_SM))
 	b.add_theme_color_override("font_color", PINE)
 	b.add_theme_color_override("font_hover_color", PINE)
 	b.add_theme_color_override("font_pressed_color", PINE)
@@ -218,15 +219,15 @@ static func white_button(text: String, font_size: int = 13) -> Button:
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_override("font", ui_font())
 	b.add_theme_font_size_override("font_size", readable_font_size(font_size, 16))
-	b.add_theme_stylebox_override("normal", box(Color("#ffffff"), 10, Color(0, 0, 0, 0), 0, Vector4(16, 9, 16, 9)))
-	b.add_theme_stylebox_override("hover", box(Color("#f2ece1"), 10, Color(0, 0, 0, 0), 0, Vector4(16, 9, 16, 9)))
-	b.add_theme_stylebox_override("pressed", box(Color("#e8dfd0"), 10, Color(0, 0, 0, 0), 0, Vector4(16, 9, 16, 9)))
-	b.add_theme_stylebox_override("focus", box(Color(0, 0, 0, 0), 10))
+	b.add_theme_stylebox_override("normal", box(SURFACE, UITokens.R_SM, LINE_STRONG, 1, Vector4(16, 9, 16, 9)))
+	b.add_theme_stylebox_override("hover", box(PAPER_2, UITokens.R_SM, LINE_STRONG, 1, Vector4(16, 9, 16, 9)))
+	b.add_theme_stylebox_override("pressed", box(PAPER_DEEP, UITokens.R_SM, LINE_STRONG, 1, Vector4(16, 9, 16, 9)))
+	b.add_theme_stylebox_override("focus", box(Color(0, 0, 0, 0), UITokens.R_SM))
 	b.add_theme_color_override("font_color", PINE)
 	b.add_theme_color_override("font_hover_color", PINE)
 	b.add_theme_color_override("font_pressed_color", PINE)
 	b.add_theme_color_override("font_disabled_color", MUTED)
-	b.add_theme_stylebox_override("disabled", box(Color(1, 1, 1, 0.35), 10, LINE, 1, Vector4(16, 9, 16, 9)))
+	b.add_theme_stylebox_override("disabled", box(Color(1, 1, 1, 0.35), UITokens.R_SM, LINE, 1, Vector4(16, 9, 16, 9)))
 	return b
 
 
@@ -236,16 +237,16 @@ static func ghost_light(text: String, font_size: int = 12) -> Button:
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_override("font", ui_font())
 	b.add_theme_font_size_override("font_size", readable_font_size(font_size, 16))
-	b.add_theme_stylebox_override("normal", box(Color(1, 1, 1, 0.04), 10, Color(1, 1, 1, 0.22), 1, Vector4(14, 8, 14, 8)))
-	b.add_theme_stylebox_override("hover", box(Color(1, 1, 1, 0.1), 10, Color(1, 1, 1, 0.35), 1, Vector4(14, 8, 14, 8)))
-	b.add_theme_stylebox_override("pressed", box(Color(1, 1, 1, 0.16), 10, Color(1, 1, 1, 0.35), 1, Vector4(14, 8, 14, 8)))
-	b.add_theme_stylebox_override("focus", box(Color(0, 0, 0, 0), 10))
+	b.add_theme_stylebox_override("normal", box(Color(1, 1, 1, 0.04), UITokens.R_SM, Color(1, 1, 1, 0.22), 1, Vector4(14, 8, 14, 8)))
+	b.add_theme_stylebox_override("hover", box(Color(1, 1, 1, 0.1), UITokens.R_SM, Color(1, 1, 1, 0.35), 1, Vector4(14, 8, 14, 8)))
+	b.add_theme_stylebox_override("pressed", box(Color(1, 1, 1, 0.16), UITokens.R_SM, Color(1, 1, 1, 0.35), 1, Vector4(14, 8, 14, 8)))
+	b.add_theme_stylebox_override("focus", box(Color(0, 0, 0, 0), UITokens.R_SM))
 	b.add_theme_color_override("font_color", CREAM)
 	b.add_theme_color_override("font_hover_color", Color.WHITE)
 	b.add_theme_color_override("font_pressed_color", Color.WHITE)
 	return b
 
-static func panel(bg: Color = SURFACE, radius: int = 16, border: Color = LINE, border_w: int = 1, pad: Vector4 = Vector4(0, 0, 0, 0)) -> PanelContainer:
+static func panel(bg: Color = SURFACE, radius: int = UITokens.R_LG, border: Color = LINE, border_w: int = 1, pad: Vector4 = Vector4(0, 0, 0, 0)) -> PanelContainer:
 	var p := PanelContainer.new()
 	var sb := box(bg, radius, border, border_w, pad)
 	p.add_theme_stylebox_override("panel", sb)
@@ -255,7 +256,7 @@ static func badge(text: String, fg: Color, bg: Color, wrap: bool = false) -> Pan
 	var p := PanelContainer.new()
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL if wrap else Control.SIZE_SHRINK_BEGIN
 	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	p.add_theme_stylebox_override("panel", box(bg, 6, Color(0, 0, 0, 0), 0, Vector4(8, 3, 8, 3)))
+	p.add_theme_stylebox_override("panel", box(bg, UITokens.R_SM, Color(0, 0, 0, 0), 0, Vector4(8, 3, 8, 3)))
 	var l := label(text, 11, fg)
 	if wrap:
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -366,9 +367,9 @@ static func set_chip_state(b: Button, active: bool) -> void:
 	b.add_theme_stylebox_override("hover", box(ACCENT_DARK if active else PAPER_2, 999, ACCENT_DARK if active else INK_2, 1, Vector4(14, 6, 14, 6)))
 	b.add_theme_stylebox_override("pressed", box(ACCENT_DARK, 999, ACCENT_DARK, 1, Vector4(14, 6, 14, 6)))
 	b.add_theme_stylebox_override("focus", box(Color(0, 0, 0, 0), 999))
-	b.add_theme_color_override("font_color", Color("#fff8f2") if active else INK_2)
-	b.add_theme_color_override("font_hover_color", Color("#fff8f2") if active else INK)
-	b.add_theme_color_override("font_pressed_color", Color("#fff8f2"))
+	b.add_theme_color_override("font_color", UITokens.TEXT_ON_BRAND if active else INK_2)
+	b.add_theme_color_override("font_hover_color", UITokens.TEXT_ON_BRAND if active else INK)
+	b.add_theme_color_override("font_pressed_color", UITokens.TEXT_ON_BRAND)
 
 
 static func hscroll(height: float) -> ScrollContainer:

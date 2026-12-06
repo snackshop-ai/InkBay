@@ -97,7 +97,7 @@ func _back_row() -> Control:
 
 
 func _header_card(chapter: Dictionary, images: Array) -> Control:
-	var card := UiKit.panel(UiKit.PINE, 14, Color("#536b5c"), 1, Vector4(12, 10, 12, 10))
+	var card := UiKit.panel(UiKit.PINE, 14, UiKit.PINE_LINE, 1, Vector4(12, 10, 12, 10))
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 4)
 	card.add_child(col)

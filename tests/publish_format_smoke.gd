@@ -7,6 +7,7 @@ const ENGINE = preload("res://scripts/publish_story_engine.gd")
 const STATE = preload("res://scripts/publish_story_state.gd")
 const COMIC_ENGINE = preload("res://scripts/comic_engine.gd")
 const PUBLISH_TYPES = preload("res://scripts/author_publish_types.gd")
+const SAMPLES := preload("res://tests/sample_drafts.gd")
 
 
 class StubStore extends RefCounted:
@@ -32,6 +33,7 @@ class StubStore extends RefCounted:
 			"primary_genre": str(payload.get("primary_genre", "")),
 			"format": str(payload.get("format", "NOVEL")),
 			"is_comic": bool(payload.get("is_comic", false)),
+			"source_language": str(payload.get("source_language", "vi")),
 			"free_count": int(payload.get("free_chapters_count", 3)),
 			"free_chapters_count": int(payload.get("free_chapters_count", 3)),
 			"price": int(payload.get("price", 0)),
@@ -169,13 +171,13 @@ func _state(store: StubStore, wallet: WalletState) -> PublishStoryState:
 
 
 func _ready_novel() -> Dictionary:
-	var draft := ENGINE.sample_novel_draft()
+	var draft := SAMPLES.publish_novel_draft()
 	draft["rights_confirmed"] = true
 	return draft
 
 
 func _ready_comic() -> Dictionary:
-	var draft := ENGINE.sample_comic_draft()
+	var draft := SAMPLES.publish_comic_draft()
 	draft["rights_confirmed"] = true
 	return draft
 
@@ -198,10 +200,10 @@ func _check_catalog(out: Dictionary) -> void:
 	_check(out, "genre_last", ENGINE.GENRES[7] == "Hài Hước / Đời Vui")
 	_check(out, "format_labels", ENGINE.format_label(ENGINE.NOVEL) == "Truyện chữ" and ENGINE.format_label(ENGINE.COMIC) == "Truyện tranh")
 	_check(out, "origin_labels", ENGINE.origin_label(ENGINE.ORIGINAL) == "Tự sáng tác" and ENGINE.origin_label(ENGINE.WEB2) == "Nguồn Web2")
-	var novel := ENGINE.sample_novel_draft()
+	var novel := SAMPLES.publish_novel_draft()
 	_check(out, "sample_novel_complete", str(novel.get("title", "")).length() >= 3 and str(novel.get("synopsis", "")).length() >= 50 and str(novel.get("chapter_body", "")).length() >= ENGINE.MIN_CHAPTER_CHARS)
 	_check(out, "sample_novel_pricing", int(novel.get("free_chapters_count", -1)) == 3 and int(novel.get("chapter_price_ink", -1)) == 8, novel.get("free_chapters_count"))
-	var comic := ENGINE.sample_comic_draft()
+	var comic := SAMPLES.publish_comic_draft()
 	_check(out, "sample_comic_twelve", (comic.get("comic_images", []) as Array).size() == 12)
 	_check(out, "sample_comic_pricing", int(comic.get("free_chapters_count", -1)) == 1 and int(comic.get("chapter_price_ink", -1)) == 6, comic.get("chapter_price_ink"))
 	_check(out, "sample_no_translation_challenge", not novel.has("challenge_text") and not comic.has("test_image_ids") and not novel.has("test_image_ids"))
@@ -256,6 +258,12 @@ func _check_novel_rules(out: Dictionary) -> void:
 	_check(out, "novel_payload_no_split", not payload.has("open_for_translation") and not payload.has("author_pct") and not payload.has("translator_pct"))
 	_check(out, "novel_payload_pricing", int(payload.get("free_chapters_count", -1)) == 3 and int(payload.get("default_chapter_price_leaf", -1)) == 8 and int(payload.get("price", -1)) == 8, payload)
 	_check(out, "novel_payload_no_translation_challenge", not payload.has("translation_challenge") and not payload.has("challenge_text"))
+	var lang_draft := draft.duplicate(true)
+	lang_draft["source_language"] = "zh"
+	_check(out, "source_language_default_vi", str(ENGINE.empty_draft(ENGINE.NOVEL).get("source_language", "")) == "vi")
+	_check(out, "novel_payload_source_language", str(ENGINE.novel_payload(lang_draft, "author").get("source_language", "")) == "zh")
+	_check(out, "source_language_normalised", ENGINE.source_language({"source_language": " KO "}) == "ko")
+	_check(out, "draft_from_story_keeps_language", str(ENGINE.draft_from_story({"title": "S", "source_language": "ja"}).get("source_language", "")) == "ja")
 
 	var cover_draft := draft.duplicate(true)
 	cover_draft["cover_preset_id"] = "night"
@@ -338,6 +346,9 @@ func _check_comic_rules(out: Dictionary) -> void:
 	var free_zero_record := ENGINE.comic_record("c11", free_zero, "Hạ Vũ", "author_havu")
 	_check(out, "comic_record_first_paid", int((free_zero_record.get("chapters", [])[0] as Dictionary).get("price", -1)) == 18 and int(free_zero_record.get("free_count", -1)) == 0 and int(free_zero_record.get("price", -1)) == 18, free_zero_record.get("chapters", []))
 	_check(out, "comic_record_no_translation_challenge", not record.has("translation_challenge") and not free_zero_record.has("translation_challenge"))
+	var lang_comic := draft.duplicate(true)
+	lang_comic["source_language"] = "zh"
+	_check(out, "comic_record_source_language", str(ENGINE.comic_record("c12", lang_comic, "author", "author_1").get("source_language", "")) == "zh")
 
 
 # ---------------------------------------------------------------- ký quỹ
@@ -375,6 +386,11 @@ func _check_publish_novel(out: Dictionary) -> void:
 	_check(out, "novel_no_translation_challenge", not saved_story.has("translation_challenge"))
 	_check(out, "novel_story_pricing_saved", int(saved_story.get("free_chapters_count", -1)) == 3 and int(saved_story.get("default_chapter_price_leaf", -1)) == 8 and int(saved_story.get("price", -1)) == 8, saved_story)
 	_check(out, "novel_chapter_saved", store.chapters.size() == 1 and str((store.chapters[0] as Dictionary).get("title", "")).length() > 3 and int((store.chapters[0] as Dictionary).get("price", -1)) == 0)
+	var lang_store := StubStore.new()
+	var lang_draft := _ready_novel()
+	lang_draft["source_language"] = "zh"
+	var lang_result := _state(lang_store, _wallet(5000.0)).publish(lang_draft)
+	_check(out, "novel_publish_source_language", bool(lang_result.get("ok", false)) and str((lang_result.get("story", {}) as Dictionary).get("source_language", "")) == "zh", lang_result)
 	var paid_store := StubStore.new()
 	var paid_wallet := _wallet(5000.0)
 	var paid_draft := _ready_novel()

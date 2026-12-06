@@ -1022,7 +1022,7 @@ func _build_sandbox_bar() -> void:
 	sandbox_bar = PanelContainer.new()
 	sandbox_bar.position = Vector2(9, 2)
 	sandbox_bar.size = Vector2(DESIGN.x - 18, SANDBOX_BAR_HEIGHT - 4)
-	sandbox_bar.add_theme_stylebox_override("panel", UiKit.box(UiKit.PINE, 11, Color(UiKit.GOLD_BRIGHT.r, UiKit.GOLD_BRIGHT.g, UiKit.GOLD_BRIGHT.b, 0.45), 1, Vector4(7, 3, 7, 3)))
+	sandbox_bar.add_theme_stylebox_override("panel", UiKit.box(UiKit.PINE, UITokens.R_LG, Color(UiKit.GOLD_BRIGHT.r, UiKit.GOLD_BRIGHT.g, UiKit.GOLD_BRIGHT.b, 0.45), 1, Vector4(7, 3, 7, 3)))
 	sandbox_bar.mouse_filter = Control.MOUSE_FILTER_STOP
 	screen.add_child(sandbox_bar)
 	var rows := VBoxContainer.new()
@@ -1111,7 +1111,7 @@ func _tab_item(key: String, label_text: String, icon_kind: String) -> Control:
 	item.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var wide := PresentationRouterScript.is_desktop(presentation_profile)
 	item.custom_minimum_size.y = 60.0 if wide else 96.0
-	item.add_theme_stylebox_override("panel", UiKit.box(Color(0, 0, 0, 0), 24, Color(0, 0, 0, 0), 0, Vector4(2, 2, 2, 2)))
+	item.add_theme_stylebox_override("panel", UiKit.box(Color(0, 0, 0, 0), UITokens.R_SM, Color(0, 0, 0, 0), 0, Vector4(2, 2, 2, 2)))
 	item.mouse_filter = Control.MOUSE_FILTER_STOP
 	item.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	item.gui_input.connect(func(event: InputEvent) -> void:
@@ -1129,7 +1129,7 @@ func _tab_item(key: String, label_text: String, icon_kind: String) -> Control:
 	holder.custom_minimum_size = Vector2(36, 36) if wide else Vector2(48, 48)
 	holder.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	holder.add_theme_stylebox_override("panel", UiKit.box(Color(0, 0, 0, 0), 13, Color(0, 0, 0, 0), 0, Vector4(0, 0, 0, 0)))
+	holder.add_theme_stylebox_override("panel", UiKit.box(Color(0, 0, 0, 0), UITokens.R_SM, Color(0, 0, 0, 0), 0, Vector4(0, 0, 0, 0)))
 	var icon := NavIcon.new().setup(icon_kind, UiKit.MUTED, 1.45 if wide else 1.9)
 	icon.custom_minimum_size = Vector2(28, 28) if wide else Vector2(42, 42)
 	icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -1153,23 +1153,23 @@ func _set_tab_active(key: String) -> void:
 		var is_active: bool = tab_key == key
 		var item: PanelContainer = entry["item"]
 		var icon: NavIcon = entry["icon"]
-		icon.set_color(Color.WHITE if is_active else UiKit.MUTED)
+		icon.set_color(UiKit.ACCENT if is_active else UiKit.MUTED)
 		icon.custom_minimum_size = Vector2(28, 28) if wide else Vector2(42, 42)
 		item.custom_minimum_size.y = 60.0 if wide else 96.0
 		entry["label"].add_theme_color_override("font_color", UiKit.ACCENT if is_active else UiKit.MUTED)
 		entry["label"].add_theme_font_size_override("font_size", 20 if wide else 21)
 		var holder: PanelContainer = entry["holder"]
 		if is_active:
-			item.add_theme_stylebox_override("panel", UiKit.box(UiKit.ACCENT_SOFT, 24 if not wide else 18, Color(0, 0, 0, 0), 0, Vector4(2, 2, 2, 2)))
+			item.add_theme_stylebox_override("panel", UiKit.box(UiKit.ACCENT_SOFT, UITokens.R_SM, UiKit.ACCENT, 1, Vector4(2, 2, 2, 2)))
 			if wide:
-				holder.add_theme_stylebox_override("panel", UiKit.box(UiKit.ACCENT, 13, Color(0, 0, 0, 0), 0, Vector4(0, 0, 0, 0)))
+				holder.add_theme_stylebox_override("panel", UiKit.box(Color(0, 0, 0, 0), UITokens.R_SM, Color(0, 0, 0, 0), 0, Vector4(0, 0, 0, 0)))
 				holder.custom_minimum_size = Vector2(36, 36)
 			else:
-				holder.add_theme_stylebox_override("panel", UiKit.box(UiKit.ACCENT, 16, Color(0, 0, 0, 0), 0, Vector4(0, 0, 0, 0)))
+				holder.add_theme_stylebox_override("panel", UiKit.box(Color(0, 0, 0, 0), UITokens.R_SM, Color(0, 0, 0, 0), 0, Vector4(0, 0, 0, 0)))
 				holder.custom_minimum_size = Vector2(48, 48)
 		else:
-			item.add_theme_stylebox_override("panel", UiKit.box(Color(0, 0, 0, 0), 24 if not wide else 18, Color(0, 0, 0, 0), 0, Vector4(2, 2, 2, 2)))
-			holder.add_theme_stylebox_override("panel", UiKit.box(Color(0, 0, 0, 0), 13, Color(0, 0, 0, 0), 0, Vector4(0, 0, 0, 0)))
+			item.add_theme_stylebox_override("panel", UiKit.box(Color(0, 0, 0, 0), UITokens.R_SM, Color(0, 0, 0, 0), 0, Vector4(2, 2, 2, 2)))
+			holder.add_theme_stylebox_override("panel", UiKit.box(Color(0, 0, 0, 0), UITokens.R_SM, Color(0, 0, 0, 0), 0, Vector4(0, 0, 0, 0)))
 			holder.custom_minimum_size = Vector2(36, 36) if wide else Vector2(48, 48)
 
 
@@ -1201,6 +1201,7 @@ func _layout() -> void:
 		MobileUi.set_wide_mode(wide)
 		_rebuild_current_screen.call_deferred()
 	_relayout_shell()
+	_layout_open_sheets()
 
 
 ## Dựng lại màn hình đang mở khi trình duyệt/cửa sổ đổi giữa khung điện thoại
@@ -2118,16 +2119,16 @@ func open_sheet(title_text: String, height: float = 560.0) -> Dictionary:
 			_close_sheets()
 	)
 
-	var panel := UiKit.panel(UiKit.SURFACE, 26, UiKit.LINE, 1, Vector4(18, 12, 18, 16))
+	var panel := UiKit.panel(UiKit.SURFACE, UITokens.R_LG, UiKit.LINE_STRONG, 1, Vector4(18, 12, 18, 16))
+	panel.name = "SheetPanel"
 	panel.anchor_left = 0.0
-	panel.anchor_right = 1.0
-	panel.anchor_top = 1.0
-	panel.anchor_bottom = 1.0
-	panel.offset_left = 10
-	panel.offset_right = -10
-	panel.offset_top = -height + 30.0
-	panel.offset_bottom = -10
+	panel.anchor_right = 0.0
+	panel.anchor_top = 0.0
+	panel.anchor_bottom = 0.0
+	panel.offset_top = shell_h - height + 30.0
+	panel.offset_bottom = shell_h - 10.0
 	overlay.add_child(panel)
+	_layout_sheet(panel)
 
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 10)
@@ -2175,21 +2176,42 @@ func open_sheet(title_text: String, height: float = 560.0) -> Dictionary:
 	return {"overlay": overlay, "box": body, "panel": panel, "footer": footer}
 
 
+func _layout_open_sheets() -> void:
+	if sheet_layer == null:
+		return
+	for overlay in sheet_layer.get_children():
+		var panel := overlay.get_node_or_null("SheetPanel") as Control
+		if panel != null:
+			_layout_sheet(panel)
+			var panel_height := panel.size.y
+			if panel_height <= 0.0:
+				panel_height = panel.offset_bottom - panel.offset_top
+			panel.offset_bottom = shell_h - 10.0
+			panel.offset_top = panel.offset_bottom - panel_height
+
+
+func _layout_sheet(panel: Control) -> void:
+	var wide := PresentationRouterScript.is_desktop(presentation_profile)
+	var max_width := DesktopShellScript.CONTENT_MAX_WIDTH if wide else MobileShellScript.CONTENT_MAX_WIDTH
+	var side := DesktopShellScript.SIDE if wide else MobileShellScript.SIDE
+	var width := minf(maxf(shell_w - side * 2.0, 0.0), max_width)
+	panel.offset_left = (shell_w - width) * 0.5
+	panel.offset_right = panel.offset_left + width
+
+
 func _fit_sheet(panel: Control, scroll: ScrollContainer, body: VBoxContainer, dim: ColorRect, max_height: float) -> void:
 	await get_tree().process_frame
 	if not is_instance_valid(panel):
 		return
-	var screen_h := 800.0
-	if panel.get_parent() is Control:
-		screen_h = (panel.get_parent() as Control).size.y
+	var screen_h := shell_h
 	var limit := minf(max_height, maxf(320.0, screen_h - 44.0))
 	var chrome := maxf(0.0, panel.size.y - scroll.size.y)
 	var target := clampf(body.size.y + chrome + 14.0, 240.0, limit)
-	panel.offset_top = -target + 30.0
+	panel.offset_top = shell_h - target + 30.0
 	var tw := panel.create_tween()
 	tw.set_parallel(true)
 	tw.tween_property(panel, "modulate:a", 1.0, 0.16)
-	tw.tween_property(panel, "offset_top", -target - 10.0, 0.24).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(panel, "offset_top", shell_h - target - 10.0, 0.24).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	var dim_tw := dim.create_tween()
 	dim_tw.tween_property(dim, "color", Color(0.06, 0.045, 0.03, 0.56), 0.2)
 	await get_tree().create_timer(0.3).timeout
@@ -2200,7 +2222,7 @@ func _fit_sheet(panel: Control, scroll: ScrollContainer, body: VBoxContainer, di
 		var grown := minf(panel.size.y + missing + 6.0, limit)
 		if grown > panel.size.y:
 			var grow_tw := panel.create_tween()
-			grow_tw.tween_property(panel, "offset_top", -grown - 10.0, 0.12).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			grow_tw.tween_property(panel, "offset_top", shell_h - grown - 10.0, 0.12).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 
 

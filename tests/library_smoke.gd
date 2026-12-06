@@ -8,6 +8,14 @@ const ENGINE := preload("res://scripts/library_engine.gd")
 const TYPES := preload("res://scripts/explore_types.gd")
 
 
+class InMemoryAccountStore extends NetStore:
+	func _load_save() -> void:
+		pass
+
+	func _save() -> bool:
+		return true
+
+
 class StubStore extends RefCounted:
 	var stories: Array = [
 		{
@@ -87,10 +95,12 @@ func run() -> Dictionary:
 	_check_tabs(out, store, staking)
 	_check_languages(out, store)
 	_check_filters(out, store, staking)
+	_check_card_ui(out)
 	_check_sorting(out, store, staking)
 	_check_stakes(out)
 	_check_progress(out, store)
 	_check_roles(out, store)
+	_check_current_author_works_and_access(out)
 	out["smoke_total"] = _bool_count(out)
 	var failed := 0
 	for key in out.keys():
@@ -107,7 +117,7 @@ func _check_tabs(out: Dictionary, store: StubStore, staking: StubStaking) -> voi
 	out["tab_reading_kept"] = ENGINE.normalize_tab("reading") == ENGINE.TAB_READING
 	out["tab_roles_kept"] = ENGINE.normalize_tab("roles") == ENGINE.TAB_ROLES
 	out["tab_unknown_falls_back"] = ENGINE.normalize_tab("xyz") == ENGINE.TAB_SAVED
-	out["tab_labels"] = ENGINE.tab_label("staked") == "Đã Stake" and ENGINE.tab_label("roles") == "Vai trò của tôi"
+	out["tab_labels"] = ENGINE.tab_label("staked") == "Đã Stake" and ENGINE.tab_label("roles") == "Tác phẩm của tôi"
 	var counts := ENGINE.shelf_counts(["s1", "s2"], ["s2", "s3"], ["s1"], 0)
 	out["shelf_counts_saved"] = int(counts.get(ENGINE.TAB_SAVED, -1)) == 2
 	out["shelf_counts_reading"] = int(counts.get(ENGINE.TAB_READING, -1)) == 2
@@ -139,6 +149,16 @@ func _check_filters(out: Dictionary, store: StubStore, staking: StubStaking) -> 
 	out["query_no_match"] = ENGINE.filter_stories(all_stories, store, TYPES.FORMAT_ALL, "all", "khong-ton-tai").is_empty()
 	out["language_filter_vi_translation"] = ENGINE.filter_stories(all_stories, store, TYPES.FORMAT_ALL, "ko", "").size() == 1
 	out["hidden_story_removed"] = ENGINE.filter_stories(all_stories, store, TYPES.FORMAT_ALL, "all", "", {"s1": true}).size() == 3
+
+
+func _check_card_ui(out: Dictionary) -> void:
+	var labels: Array = []
+	for row in ENGINE.format_filter_options():
+		labels.append(str(row[0]))
+	out["format_filter_labels"] = labels == ["Tất cả", "Truyện chữ", "Truyện tranh"]
+	out["format_filter_labels_plain"] = not str(labels).contains("NOVEL") and not str(labels).contains("COMIC")
+	out["story_card_action_count"] = ENGINE.CARD_ACTIONS.size() == 3
+	out["story_card_action_labels"] = ENGINE.CARD_ACTIONS == ["Chi tiết", "Stake", "Bỏ lưu"]
 
 
 func _check_sorting(out: Dictionary, store: StubStore, staking: StubStaking) -> void:
@@ -204,6 +224,30 @@ func _check_roles(out: Dictionary, store: StubStore) -> void:
 	var contracts: Array = summary.get("contracts", [])
 	out["role_translator_active_contracts_only"] = contracts.size() == 1
 	out["role_translator_deposit"] = contracts.size() == 1 and is_equal_approx(float(contracts[0].get("deposit_ink", 0.0)), 200.0)
+
+
+func _check_current_author_works_and_access(out: Dictionary) -> void:
+	var store := InMemoryAccountStore.new()
+	store.current_account_id = "account_author"
+	store.creator_author = "Hạ Vũ"
+	store.stories = [
+		{"id": "owned_by_id", "author": "Bút danh cũ", "author_account_id": "account_author", "status": "Đang ra"},
+		{"id": "owned_by_name", "author": "Hạ Vũ", "status": "Hoàn thành"},
+		{"id": "same_name_other_account", "author": "Hạ Vũ", "author_account_id": "another_account", "status": "Đang ra"},
+		{"id": "owned_draft", "author": "Hạ Vũ", "author_account_id": "account_author", "status": "Bản nháp"}
+	]
+	store.chapters = [
+		{"id": "paid_owned_chapter", "story_id": "owned_by_id", "index": 1, "price": 25}
+	]
+	var works := store.published_stories_by_current_author()
+	var owned_ids: Array = []
+	for story in works:
+		owned_ids.append(str(story.get("id", "")))
+	out["my_works_include_account_and_legacy_name"] = owned_ids.size() == 2 and owned_ids.has("owned_by_id") and owned_ids.has("owned_by_name")
+	out["my_works_exclude_other_account_and_drafts"] = not owned_ids.has("same_name_other_account") and not owned_ids.has("owned_draft")
+	var access: Dictionary = store.can_read(store.chapters[0])
+	out["author_can_read_paid_chapter"] = bool(access.get("ok", false)) and str(access.get("reason", "")) == "author"
+	out["author_read_does_not_record_unlock"] = store.unlocks.is_empty()
 
 
 func _has_option(options: Array, code: String, label: String) -> bool:

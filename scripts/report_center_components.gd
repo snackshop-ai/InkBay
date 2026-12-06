@@ -40,9 +40,9 @@ func tab_bar(current: String, on_pick: Callable, entries: Array = []) -> Control
 		chip.add_theme_stylebox_override("hover", UiKit.box(UiKit.ACCENT_DARK if active else UiKit.PAPER_DEEP, 11, Color(0, 0, 0, 0), 0, Vector4(4, 4, 4, 4)))
 		chip.add_theme_stylebox_override("pressed", UiKit.box(UiKit.ACCENT_DARK, 11, Color(0, 0, 0, 0), 0, Vector4(4, 4, 4, 4)))
 		chip.add_theme_stylebox_override("focus", UiKit.box(Color(0, 0, 0, 0), 11))
-		chip.add_theme_color_override("font_color", Color("#fff8f2") if active else UiKit.INK_2)
-		chip.add_theme_color_override("font_hover_color", Color("#fff8f2") if active else UiKit.INK)
-		chip.add_theme_color_override("font_pressed_color", Color("#fff8f2"))
+		chip.add_theme_color_override("font_color", UITokens.TEXT_ON_BRAND if active else UiKit.INK_2)
+		chip.add_theme_color_override("font_hover_color", UITokens.TEXT_ON_BRAND if active else UiKit.INK)
+		chip.add_theme_color_override("font_pressed_color", UITokens.TEXT_ON_BRAND)
 		chip.add_theme_constant_override("outline_size", 0)
 		var target := key
 		chip.pressed.connect(func() -> void: on_pick.call(target))
@@ -89,7 +89,7 @@ func status_badge(case_data: Dictionary) -> Control:
 func status_tone(key: String) -> Array:
 	match key:
 		"violation":
-			return [Color("#fff6f1"), UiKit.ACCENT]
+			return [UITokens.TEXT_ON_BRAND, UiKit.ACCENT]
 		"clean":
 			return [UiKit.OK, UiKit.OK_SOFT]
 		"neutral":

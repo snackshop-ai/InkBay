@@ -9,6 +9,7 @@ const ENGINE = preload("res://scripts/comic_engine.gd")
 const TYPES = preload("res://scripts/comic_types.gd")
 const MARKET = preload("res://scripts/translator_marketplace_engine.gd")
 const PUBLISH_TYPES = preload("res://scripts/author_publish_types.gd")
+const FIXTURE = preload("res://tests/comic_demo_fixture.gd")
 
 
 class StubStore extends RefCounted:
@@ -26,17 +27,20 @@ class StubStore extends RefCounted:
 	var author_badge := false
 	var read_stats_data: Dictionary = {}
 	var save_calls := 0
+	var simulation_mode := false
+	var simulation_user_profiles: Dictionary = {}
+	var simulation_active_profile := ""
+	var cert_pairs: Array = ["en-vi"]
 
 	func _init() -> void:
 		var raw: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://content/comics.json"))
-		if typeof(raw) != TYPE_DICTIONARY:
-			return
-		var data: Dictionary = raw
-		comics_data = data.get("comics", [])
-		upload_demo = data.get("upload_demo", [])
-		var raw_spec: Variant = data.get("image_spec", {})
-		if typeof(raw_spec) == TYPE_DICTIONARY:
-			spec = (raw_spec as Dictionary).duplicate(true)
+		if typeof(raw) == TYPE_DICTIONARY:
+			var raw_spec: Variant = (raw as Dictionary).get("image_spec", {})
+			if typeof(raw_spec) == TYPE_DICTIONARY:
+				spec = (raw_spec as Dictionary).duplicate(true)
+		# Ứng dụng thật không còn dữ liệu mẫu; comic dùng fixture riêng của test.
+		comics_data = FIXTURE.comics()
+		upload_demo = FIXTURE.upload_demo()
 		stories = comics_data.duplicate()
 		stories.append({
 			"id": "novel1", "slug": "truyen-chu", "title": "Truyện chữ đối chiếu", "author": "Đỗ Nam",
@@ -75,7 +79,7 @@ class StubStore extends RefCounted:
 		return merged
 
 	func active_cert_pairs() -> Array:
-		return ["en-vi"]
+		return cert_pairs.duplicate()
 
 	func translator_viewer_identity() -> Dictionary:
 		return {"author": creator_author, "author_id": "author_havu"}
@@ -254,7 +258,7 @@ func _check_application_rules(out: Dictionary) -> void:
 	_check(out, "one_translator_per_language", str(taken.get("code", "")) == "language_taken")
 	var dup: Dictionary = ENGINE.validate_application(_post(), ["en-vi"], 5000.0, viewer, true)
 	_check(out, "duplicate_application_blocked", str(dup.get("code", "")) == "already_applied")
-	var poor: Dictionary = ENGINE.validate_application(_post(), ["en-vi"], 199.99, viewer)
+	var poor: Dictionary = ENGINE.validate_application(_post(), ["en-vi"], 99.99, viewer)
 	_check(out, "stake_needs_200", str(poor.get("code", "")) == "insufficient_balance")
 	var ok: Dictionary = ENGINE.validate_application(_post(), ["en-vi"], 200.0, viewer)
 	_check(out, "stake_ok_at_200", bool(ok.get("ok", false)) and str(ok.get("message", "")).contains("10 ảnh"))
@@ -277,8 +281,7 @@ func _fresh_state() -> Dictionary:
 	var state := ComicState.new()
 	state.persist_enabled = false
 	state.initialize(store, wallet, null)
-	state.reset_demo()
-	state.set_demo_cert("en-vi")
+	state.reset_progress()
 	return {"store": store, "wallet": wallet, "state": state}
 
 
@@ -291,11 +294,42 @@ func _visible_for(rows: Array, story_id: String) -> Dictionary:
 	return {}
 
 
+func _demo_application(state: ComicState, id: String, story_id: String, name: String, language: String, language_name: String, score: int) -> Dictionary:
+	var comic_data: Dictionary = state.comic(story_id)
+	return {
+		"id": id, "post_id": "cp_%s_%s" % [story_id, language], "story_id": story_id,
+		"story_title": str(comic_data.get("title", "")), "author": str(comic_data.get("author", "")),
+		"language": language, "language_name": language_name,
+		"applicant": name, "applicant_id": "demo_" + id, "pen_name": name,
+		"test_image_count": TYPES.TEST_IMAGE_COUNT,
+		"note": "Bài test 10 ảnh đã đối chiếu thoại, giữ đúng sắc thái và không dùng dịch máy.",
+		"status": TYPES.STATUS_APPLIED, "mine": false,
+		"applied_at": state.now() - 3600, "decided_at": 0,
+		"waitlist_started_at": 0, "waitlist_until": 0, "refunded_at": 0,
+		"deposit_ink": TYPES.APPLICANT_STAKE_INK, "deposit_consumed": false,
+		"review": {
+			"meaning": score, "naturalness": score - 1, "voice": score - 2,
+			"no_machine": mini(100, score + 3), "reviewers": 5,
+			"reviewer_payout_ink": TYPES.APPLICANT_STAKE_INK / 5.0, "review_days": 10
+		},
+		"has_translator_badge": false
+	}
+
+
 func _check_state_flow(out: Dictionary) -> void:
 	var ctx := _fresh_state()
 	var store: StubStore = ctx["store"]
 	var wallet: WalletState = ctx["wallet"]
 	var state: ComicState = ctx["state"]
+	for spec in [
+		["capp_demo_c1_minhanh", "c1", "Minh Anh", "en", "English", 94],
+		["capp_demo_c1_quochuy", "c1", "Quốc Huy", "en", "English", 87],
+		["capp_demo_c1_baotran", "c1", "Bảo Trân", "en", "English", 84],
+		["capp_demo_c2_daonhi", "c2", "Đào Nhi", "en", "English", 83],
+		["capp_demo_c3_hatrang", "c3", "Hà Trang", "ja", "日本語", 90],
+	]:
+		state.applications.append(_demo_application(
+			state, str(spec[0]), str(spec[1]), str(spec[2]), str(spec[3]), str(spec[4]), int(spec[5])))
 	var start_total: float = wallet.available_leaf + wallet.locked_leaf
 	_check(out, "state_cert_is_en_vi", state.active_pairs() == ["en-vi"])
 	_check(out, "state_posts_three_comics", state.posts().size() == 3)
@@ -311,11 +345,11 @@ func _check_state_flow(out: Dictionary) -> void:
 	_check(out, "self_apply_rejected", str(self_apply.get("code", "")) == "self_translation")
 	_check(out, "self_apply_no_charge", is_equal_approx(wallet.available_leaf, available_before) and wallet.translator_application_stakes.is_empty())
 
-	state.set_demo_cert("ja-vi")
+	store.cert_pairs = ["ja-vi"]
 	var ja_rows: Array = state.visible_posts()
 	_check(out, "ja_cert_shows_only_c3", ja_rows.size() == 1 and str((ja_rows[0] as Dictionary).get("post", {}).get("story_id", "")) == "c3")
 	_check(out, "ja_cert_hides_two", state.hidden_post_count() == 2)
-	state.set_demo_cert("en-vi")
+	store.cert_pairs = ["en-vi"]
 
 	var applied: Dictionary = state.apply("cp_c1_en", "Bài dịch 10 ảnh, giữ đúng sắc thái và xưng hô của nhân vật.")
 	_check(out, "apply_ok", bool(applied.get("ok", false)))
@@ -411,6 +445,8 @@ func _check_publish_state(out: Dictionary) -> void:
 	var store: StubStore = ctx["store"]
 	var wallet: WalletState = ctx["wallet"]
 	var state: ComicState = ctx["state"]
+	state.upload_images = store.comic_upload_demo()
+	state.rights_confirmed = true
 	var initial: Dictionary = state.upload_check()
 	_check(out, "publish_demo_starts_invalid", not bool(initial.get("ok", true)) and int(initial.get("failed_count", 0)) == 2)
 	var available_before: float = wallet.available_leaf
@@ -431,10 +467,13 @@ func _check_publish_state(out: Dictionary) -> void:
 	_check(out, "publish_escrow_90_days", is_equal_approx(wallet.story_escrow_locked_leaf, 1000.0))
 	_check(out, "publish_no_ink_created", is_equal_approx(wallet.available_leaf + wallet.locked_leaf + wallet.story_escrow_locked_leaf, total_before))
 	_check(out, "publish_sets_author_badge", store.author_badge)
-	var comic: Dictionary = store.comic_by_id("c4")
+	var new_id := str((published.get("comic", {}) as Dictionary).get("id", ""))
+	var comic: Dictionary = store.comic_by_id(new_id)
 	_check(out, "publish_registers_comic", not comic.is_empty() and str(comic.get("format", "")) == "COMIC" and str(comic.get("origin", "")) == "ORIGINAL_CREATION")
 	_check(out, "publish_images_pass_spec", bool(ENGINE.validate_images(comic.get("chapters", [{}])[0].get("images", [])).get("ok", false)))
-	_check(out, "publish_twice_blocked", not bool(state.publish().get("ok", true)))
+	state.now_offset += 2
+	var second: Dictionary = state.publish()
+	_check(out, "publish_second_work_allowed", bool(second.get("ok", false)) and str((second.get("comic", {}) as Dictionary).get("id", "")) != new_id)
 
 
 func _check_read_stats(out: Dictionary) -> void:

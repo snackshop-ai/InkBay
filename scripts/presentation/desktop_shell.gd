@@ -25,8 +25,8 @@ static func layout_nav(nav: Control, shell_width: float, shell_height: float) ->
 	var width := minf(shell_width - SIDE * 2.0, MAX_WIDTH)
 	nav.position = Vector2((shell_width - width) * 0.5, shell_height - BOTTOM - HEIGHT)
 	nav.size = Vector2(width, HEIGHT)
-	var style := UiKit.box(Color(1, 0.99, 0.97, 0.97), 18, UiKit.LINE, 1, Vector4(0, 0, 0, 0))
-	style.shadow_color = Color(0.15, 0.1, 0.06, 0.14)
-	style.shadow_size = 18
-	style.shadow_offset = Vector2(0, 8)
+	var style := UiKit.box(UiKit.SURFACE, UITokens.R_LG, UiKit.LINE_STRONG, 1, Vector4(0, 0, 0, 0))
+	style.shadow_color = Color(0.15, 0.1, 0.06, 0.1)
+	style.shadow_size = 8
+	style.shadow_offset = Vector2(0, 3)
 	nav.add_theme_stylebox_override("panel", style)

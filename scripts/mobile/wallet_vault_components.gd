@@ -19,7 +19,7 @@ static func hero_card(app: Control) -> Control:
 	var total_ink := float(summary.get("total_assets", 0.0))
 	var available_ink := float(summary.get("available", 0.0))
 	var dim := Color(0.9, 0.88, 0.81, 0.55)
-	var card := UiKit.panel(UiKit.PINE, 20, Color("#475a4f"), 1, Vector4(16, 15, 16, 15))
+	var card := UiKit.panel(UiKit.PINE, 20, UiKit.PINE_LINE, 1, Vector4(16, 15, 16, 15))
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 9)
 	card.add_child(col)

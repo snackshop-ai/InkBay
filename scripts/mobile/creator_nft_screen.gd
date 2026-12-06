@@ -22,7 +22,7 @@ static func build() -> Control:
 	badge_row.add_child(UiKit.badge(STATUS, UiKit.PINE, UiKit.GOLD_BRIGHT))
 	box.add_child(badge_row)
 
-	var title := UiKit.label(TITLE, 26, Color("#fbf7ee"), true)
+	var title := UiKit.label(TITLE, 26, UiKit.CREAM, true)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(title)

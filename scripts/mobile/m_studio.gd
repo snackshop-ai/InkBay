@@ -112,9 +112,9 @@ func _tabs() -> Control:
 		chip.add_theme_stylebox_override("hover", UiKit.box(UiKit.ACCENT_DARK if active else UiKit.PAPER_DEEP, 11, Color(0, 0, 0, 0), 0, Vector4(4, 4, 4, 4)))
 		chip.add_theme_stylebox_override("pressed", UiKit.box(UiKit.ACCENT_DARK, 11, Color(0, 0, 0, 0), 0, Vector4(4, 4, 4, 4)))
 		chip.add_theme_stylebox_override("focus", UiKit.box(Color(0, 0, 0, 0), 11))
-		chip.add_theme_color_override("font_color", Color("#fff8f2") if active else UiKit.INK_2)
-		chip.add_theme_color_override("font_hover_color", Color("#fff8f2") if active else UiKit.INK)
-		chip.add_theme_color_override("font_pressed_color", Color("#fff8f2"))
+		chip.add_theme_color_override("font_color", UITokens.TEXT_ON_BRAND if active else UiKit.INK_2)
+		chip.add_theme_color_override("font_hover_color", UITokens.TEXT_ON_BRAND if active else UiKit.INK)
+		chip.add_theme_color_override("font_pressed_color", UITokens.TEXT_ON_BRAND)
 		chip.add_theme_constant_override("outline_size", 0)
 		var target := key
 		chip.pressed.connect(func() -> void: _go(target))
@@ -1307,9 +1307,9 @@ func _ok_button(text: String, font_size: int = 10) -> Button:
 	button.add_theme_stylebox_override("hover", UiKit.box(UiKit.OK.lightened(0.08), 9, UiKit.OK, 1, Vector4(12, 8, 12, 8)))
 	button.add_theme_stylebox_override("pressed", UiKit.box(UiKit.OK.darkened(0.1), 9, UiKit.OK, 1, Vector4(12, 8, 12, 8)))
 	button.add_theme_stylebox_override("focus", UiKit.box(Color(0, 0, 0, 0), 9))
-	button.add_theme_color_override("font_color", Color("#f8f4ec"))
-	button.add_theme_color_override("font_hover_color", Color.WHITE)
-	button.add_theme_color_override("font_pressed_color", Color.WHITE)
+	button.add_theme_color_override("font_color", UITokens.TEXT_ON_DARK)
+	button.add_theme_color_override("font_hover_color", UITokens.TEXT_ON_DARK)
+	button.add_theme_color_override("font_pressed_color", UITokens.TEXT_ON_DARK)
 	return button
 
 

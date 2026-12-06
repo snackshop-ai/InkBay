@@ -4,7 +4,6 @@ extends RefCounted
 ## Chỉ dùng hàm thuần + state trong bộ nhớ, không đọc/ghi user:// và không phát sinh INK.
 
 const TYPES := preload("res://scripts/story_chat_types.gd")
-const DATA := preload("res://scripts/story_chat_data.gd")
 const ENGINE := preload("res://scripts/story_chat_engine.gd")
 const STATE := preload("res://scripts/story_chat_state.gd")
 
@@ -19,7 +18,6 @@ func run() -> Dictionary:
 	_check_validation(out)
 	_check_send_and_reply(out)
 	_check_pinning(out)
-	_check_simulation(out)
 	_check_isolation(out)
 	_check_labels_and_economy(out)
 	out["smoke_total"] = _bool_count(out)
@@ -36,7 +34,29 @@ func _story_two() -> Dictionary:
 	return {"id": "s2", "title": "Mùa Hạ Không Có Mưa", "author": "Trần Mộc", "origin": "ORIGINAL_CREATION"}
 
 
+# Ứng dụng khởi động sạch: phòng chat không còn bản tin mẫu. Suite tự nạp
+# phòng giống dữ liệu từng có để kiểm machinery ghim / trả lời / đếm thành viên.
+func _seed_room() -> Dictionary:
+	var messages: Array = []
+	var now := STATE.now_minute()
+	for i in 7:
+		var author := i == 0
+		messages.append({
+			"id": "s1-msg-%d" % (i + 1),
+			"story_id": "s1",
+			"sender_id": "author_havu" if author else "reader_%d" % i,
+			"name": "Hạ Vũ" if author else "Bạn đọc %d" % i,
+			"role": TYPES.ROLE_AUTHOR if author else TYPES.ROLE_READER,
+			"text": "Chào mừng bạn đến với phòng truyện." if author else "Tin nhắn cộng đồng %d." % (i + 1),
+			"at_minute": now - 120 + i * 10,
+			"reply_to": "",
+			"pinned": author
+		})
+	return {"messages": messages, "next_seq": 8, "member_count": 128, "active_today": 37}
+
+
 func _check_room(out: Dictionary) -> void:
+	STATE.restore_room("s1", _seed_room())
 	var room := STATE.ensure_story(_story_one(), "author_havu", ["translator_minhanh"])
 	_check(out, "room_story_id", str(room.get("story_id", "")) == "s1")
 	_check(out, "room_has_seed_messages", (room.get("messages", []) as Array).size() >= 7)
@@ -53,8 +73,9 @@ func _check_roles(out: Dictionary) -> void:
 	_check(out, "role_translator", ENGINE.role_for_viewer(story, "translator_minhanh", "author_havu", ["translator_minhanh"]) == TYPES.ROLE_TRANSLATOR)
 	_check(out, "role_reader", ENGINE.role_for_viewer(story, "reader_demo", "author_havu", ["translator_minhanh"]) == TYPES.ROLE_READER)
 	_check(out, "role_author_other_story_reads", ENGINE.role_for_viewer(_story_two(), "author_havu", "author_tranmoc", []) == TYPES.ROLE_READER)
-	_check(out, "display_reader", TYPES.display_name("reader_demo") == "Ngọc Hân")
-	_check(out, "display_author", TYPES.display_name("author_havu") == "Hạ Vũ")
+	# Bảng tên mẫu đã xóa khỏi ứng dụng: mọi id lạ rơi về nhãn "Bạn đọc".
+	_check(out, "display_reader", TYPES.display_name("reader_demo") == "Bạn đọc")
+	_check(out, "display_author", TYPES.display_name("author_havu") == "Bạn đọc")
 	_check(out, "display_fallback", TYPES.display_name_for("unknown", "Bạn đọc") == "Bạn đọc")
 
 
@@ -108,19 +129,6 @@ func _check_pinning(out: Dictionary) -> void:
 	_check(out, "author_can_unpin", bool(author_unpin.get("ok", false)) and ENGINE.pinned_messages(room).is_empty())
 
 
-func _check_simulation(out: Dictionary) -> void:
-	var room := STATE.room_for("s1")
-	var before := (room.get("messages", []) as Array).size()
-	var active_before := ENGINE.active_today(room)
-	var sender := DATA.fan_sender(3)
-	var result := ENGINE.simulate_incoming(room, sender, DATA.fan_text(2), STATE.now_minute())
-	_check(out, "simulate_ok", bool(result.get("ok", false)))
-	_check(out, "simulate_appends", (room.get("messages", []) as Array).size() == before + 1)
-	_check(out, "simulate_reader_role", str((result.get("entry", {}) as Dictionary).get("role", "")) == TYPES.ROLE_READER)
-	_check(out, "simulate_active_increment", ENGINE.active_today(room) == active_before + 1)
-	_check(out, "fan_text_not_empty", not DATA.fan_text(0).is_empty() and str(DATA.fan_sender(0).get("name", "")) != "")
-
-
 func _check_isolation(out: Dictionary) -> void:
 	var room_one := STATE.room_for("s1")
 	var room_two := STATE.ensure_story(_story_two(), "author_tranmoc", [])
@@ -140,10 +148,7 @@ func _check_labels_and_economy(out: Dictionary) -> void:
 	_check(out, "time_days", ENGINE.time_label(NOW, NOW - 1500) == "Hôm qua")
 	_check(out, "pi_ratio", is_equal_approx(TYPES.pi_from_ink(100.0), 1.0) and is_equal_approx(TYPES.ink_from_pi(2.0), 200.0))
 	_check(out, "max_message_chars", TYPES.MAX_MESSAGE_CHARS == 500)
-	_check(out, "state_perspective_reader", STATE.viewer_id("author_havu") == "author_havu")
-	STATE.set_perspective("reader_demo")
-	_check(out, "state_perspective_override", STATE.viewer_id("author_havu") == "reader_demo")
-	STATE.clear_perspective()
+	_check(out, "state_viewer_passthrough", STATE.viewer_id("author_havu") == "author_havu")
 
 
 func _check(out: Dictionary, key: String, value: bool, detail: Variant = null) -> void:

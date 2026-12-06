@@ -14,7 +14,6 @@ const AUTHOR_TRANSLATION = preload("res://scripts/author_translation_state.gd")
 const AUTHOR_TYPES = preload("res://scripts/author_translation_types.gd")
 const OVERVIEW = preload("res://scripts/author_overview_state.gd")
 const AUTHOR_STORIES = preload("res://scripts/author_stories_state.gd")
-const COMMUNITY = preload("res://scripts/author_community_state.gd")
 const COMIC_ENGINE = preload("res://scripts/comic_engine.gd")
 const COMIC_TYPES = preload("res://scripts/comic_types.gd")
 const PUBLISH_ENGINE = preload("res://scripts/publish_story_engine.gd")
@@ -30,11 +29,21 @@ const REFUND_STATUS := "Hết 30 ngày hàng chờ · đã hoàn cọc"
 
 
 class InMemoryStore extends NetStore:
-	func _save() -> void:
-		pass
+	func _init() -> void:
+		super(false, "res://tests/data/seed_library.json", "res://tests/data/seed_comics.json")
+
+	func _save() -> bool:
+		return true
 
 	func _load_save() -> void:
 		pass
+
+	func author_account_id(name: String) -> String:
+		if name == "Ngọc Hân":
+			return "reader_demo"
+		if name == AUTHOR:
+			return "author_havu"
+		return "author_%d" % absi(name.hash())
 
 
 class InMemoryWallet extends WalletState:
@@ -61,6 +70,7 @@ func run() -> Dictionary:
 	_check_comic_rules(out, ctx)
 	_check_account_stats(out, ctx)
 	_check_author_access(out, ctx)
+	_check_translator_escrow(out, ctx)
 	out["smoke_total"] = _bool_count(out)
 	out["smoke_failed_count"] = _failed_count(out)
 	out["smoke_passed"] = _failed_count(out) == 0
@@ -179,13 +189,13 @@ func _report() -> Dictionary:
 	return {
 		"fidelity_median": 4.6, "naturalness_median": 4.4,
 		"voice_median": 4.2, "no_machine_median": 4.8, "median_score": 4.6,
-		"reviewer_count": 4, "share_each_leaf": 40.0,
+		"reviewer_count": 4, "weighted_split": true, "weight_total_permille": 4000,
 		"comments": ["Độ sát nghĩa tốt, xưng hô đúng vai và giữ được sắc thái của đoạn gốc."],
 		"outcomes": {
-			"rw_01": {"valid": true, "reason": "Đạt chuẩn"},
-			"rw_02": {"valid": true, "reason": "Đạt chuẩn"},
-			"rw_03": {"valid": true, "reason": "Đạt chuẩn"},
-			"rw_04": {"valid": true, "reason": "Đạt chuẩn"}
+			"rw_01": {"valid": true, "reason": "Đạt chuẩn", "tier": 1, "weight_permille": 1000, "reward_leaf": 52.0},
+			"rw_02": {"valid": true, "reason": "Đạt chuẩn", "tier": 1, "weight_permille": 1000, "reward_leaf": 52.0},
+			"rw_03": {"valid": true, "reason": "Đạt chuẩn", "tier": 1, "weight_permille": 1000, "reward_leaf": 52.0},
+			"rw_04": {"valid": true, "reason": "Đạt chuẩn", "tier": 1, "weight_permille": 1000, "reward_leaf": 52.0}
 		}
 	}
 
@@ -197,7 +207,7 @@ func _check_preview(out: Dictionary, ctx: Dictionary) -> void:
 	_check(out, "preview_ok", bool(preview.get("ok", false)), str(preview.get("code", "")))
 	_check(out, "preview_from_waitlist", bool(preview.get("from_waitlist", false)))
 	_check(out, "preview_deposit_held", str(preview.get("deposit_state", "")) == "held")
-	_check(out, "preview_deposit_200", is_equal_approx(float(preview.get("deposit_ink", 0.0)), 200.0))
+	_check(out, "preview_deposit_200", is_equal_approx(float(preview.get("deposit_ink", 0.0)), TYPES.CANDIDATE_STAKE_INK), preview.get("deposit_ink", 0.0))
 	var report: Dictionary = preview.get("preserved_report", {})
 	_check(out, "preview_keeps_fidelity", is_equal_approx(float(report.get("fidelity_median", 0.0)), 4.6))
 	_check(out, "preview_keeps_naturalness", is_equal_approx(float(report.get("naturalness_median", 0.0)), 4.4))
@@ -211,6 +221,8 @@ func _check_select(out: Dictionary, ctx: Dictionary) -> void:
 	var store: NetStore = ctx["store"]
 	var wallet: WalletState = ctx["wallet"]
 	var state: Dictionary = store.translator.get("recruitment_flow", {})
+	for reviewer_id in ["rw_01", "rw_02", "rw_03", "rw_04"]:
+		wallet.stake_recruitment_review("sess_a", reviewer_id)
 	var system_before := _system_total(wallet, state)
 	var available_before := wallet.available_leaf
 	var result: Dictionary = RECRUIT.select_waitlisted(store, AUTHOR, "app_a", wallet)
@@ -232,7 +244,8 @@ func _check_select(out: Dictionary, ctx: Dictionary) -> void:
 	for reviewer_id in balances.keys():
 		paid += float(balances[reviewer_id])
 	var treasury := float(state.get("treasury_leaf", 0.0))
-	_check(out, "select_pool_split_exact", is_equal_approx(paid + treasury, 200.0), "%s + %s" % [paid, treasury])
+	var expected_pool := TYPES.CANDIDATE_STAKE_INK + 4.0 * TYPES.REVIEWER_STAKE_INK
+	_check(out, "select_pool_split_exact", is_equal_approx(paid + treasury, expected_pool), "%s + %s vs %s" % [paid, treasury, expected_pool])
 	_check(out, "select_closed_economy", is_equal_approx(_system_total(wallet, state), system_before))
 
 
@@ -264,12 +277,12 @@ func _check_expiry(out: Dictionary, ctx: Dictionary) -> void:
 		if str((item as Dictionary).get("application_id", "")) == "app_b":
 			found = true
 	_check(out, "expiry_refunded_app_b", found)
-	_check(out, "expiry_available_plus_200", is_equal_approx(wallet.available_leaf, available_before + 200.0))
-	_check(out, "expiry_locked_minus_200", is_equal_approx(wallet.locked_leaf, locked_before - 200.0))
+	_check(out, "expiry_available_plus_200", is_equal_approx(wallet.available_leaf, available_before + TYPES.CANDIDATE_STAKE_INK))
+	_check(out, "expiry_locked_minus_200", is_equal_approx(wallet.locked_leaf, locked_before - TYPES.CANDIDATE_STAKE_INK))
 	_check(out, "expiry_no_ink_created", is_equal_approx(_system_total(wallet, state), system_before))
 	var session: Dictionary = RECRUIT.session_for_application(store, "app_b")
 	_check(out, "expiry_session_status", str(session.get("status", "")) == TYPES.SESSION_EXPIRED)
-	_check(out, "expiry_session_refunded", bool(session.get("expired_refunded", false)) and is_equal_approx(float(session.get("refund_ink", 0.0)), 200.0))
+	_check(out, "expiry_session_refunded", bool(session.get("expired_refunded", false)) and is_equal_approx(float(session.get("refund_ink", 0.0)), TYPES.CANDIDATE_STAKE_INK), session.get("refund_ink", 0.0))
 	var application := _store_application(store, "app_b")
 	_check(out, "expiry_application_unlocked", not bool(application.get("stake_locked", true)))
 	_check(out, "expiry_application_refunded", bool(application.get("deposit_refunded", false)))
@@ -416,7 +429,7 @@ func _check_comic_rules(out: Dictionary, ctx: Dictionary) -> void:
 	var state := InMemoryComicState.new()
 	state.persist_enabled = false
 	state.initialize(store, wallet, null)
-	state.reset_demo()
+	state.reset_progress()
 	var c2: Dictionary = store.comic_by_id("c2")
 	var ch2_images: Array = COMIC_ENGINE.chapter_images(c2, 1)
 	var valid_ids: Array = []
@@ -446,7 +459,7 @@ func _check_comic_rules(out: Dictionary, ctx: Dictionary) -> void:
 		"test_image_count": 10, "note": "Bài test tự dịch để kiểm tra rào chắn xung đột lợi ích.",
 		"status": COMIC_TYPES.STATUS_APPLIED, "mine": false, "applied_at": now, "decided_at": 0,
 		"waitlist_started_at": 0, "waitlist_until": 0, "refunded_at": 0,
-		"deposit_ink": 200.0, "deposit_consumed": false,
+		"deposit_ink": TYPES.CANDIDATE_STAKE_INK, "deposit_consumed": false,
 		"review": _comic_review(90), "has_translator_badge": false
 	})
 	var self_result: Dictionary = state.accept("capp_self")
@@ -460,7 +473,7 @@ func _check_comic_rules(out: Dictionary, ctx: Dictionary) -> void:
 		"test_image_count": 10, "note": "Bài test 10 ảnh đã đối chiếu thoại và sắc thái nhân vật.",
 		"status": COMIC_TYPES.STATUS_WAITLISTED, "mine": true, "applied_at": now - 40 * 86400, "decided_at": 0,
 		"waitlist_started_at": now - 5 * 86400, "waitlist_until": now + 25 * 86400, "refunded_at": 0,
-		"deposit_ink": 200.0, "deposit_consumed": false,
+		"deposit_ink": TYPES.CANDIDATE_STAKE_INK, "deposit_consumed": false,
 		"review": review.duplicate(true), "has_translator_badge": false
 	})
 	var stake: Dictionary = wallet.stake_translator_application("capp_wl_01", "Ký Ức Cửa Hàng Sách")
@@ -472,7 +485,7 @@ func _check_comic_rules(out: Dictionary, ctx: Dictionary) -> void:
 	var chosen_app: Dictionary = chosen.get("application", {})
 	_check(out, "comic_waitlist_report_preserved", int((chosen_app.get("preserved_report", {}) as Dictionary).get("meaning", 0)) == 88)
 	_check(out, "comic_waitlist_no_extra_charge", is_equal_approx(wallet.available_leaf, available_before))
-	_check(out, "comic_waitlist_deposit_committed", is_equal_approx(float(chosen.get("forfeited_ink", 0.0)), 200.0) and not wallet.translator_application_stakes.has("capp_wl_01"))
+	_check(out, "comic_waitlist_deposit_committed", is_equal_approx(float(chosen.get("forfeited_ink", 0.0)), COMIC_TYPES.APPLICANT_STAKE_INK) and not wallet.translator_application_stakes.has("capp_wl_01"), chosen.get("forfeited_ink", 0.0))
 	_check(out, "comic_waitlist_one_translator", state.accepted_name("c3", "ja") == "Ngọc Hân")
 	_check(out, "comic_waitlist_summary_satisfied", not bool(state.waitlist_summary("c3", "ja").get("requires_new_job", true)))
 
@@ -481,7 +494,7 @@ func _comic_review(score: int) -> Dictionary:
 	return {
 		"meaning": score, "naturalness": score - 1, "voice": score - 2,
 		"no_machine": mini(100, score + 3), "reviewers": 5,
-		"reviewer_payout_ink": 40.0, "review_days": 3
+		"reviewer_payout_ink": 40.0, "review_days": 10
 	}
 
 
@@ -491,8 +504,10 @@ func _check_account_stats(out: Dictionary, ctx: Dictionary) -> void:
 	_check(out, "stats_reader_revenue_zero", is_equal_approx(float(reader_revenue.get("total_leaf", -1.0)), 0.0))
 	_check(out, "stats_reader_translation_empty", (AUTHOR_TRANSLATION.ensure(store, "Ngọc Hân").get("jobs", []) as Array).is_empty())
 	_check(out, "stats_reader_stories_empty", AUTHOR_STORIES.filtered(store, "Ngọc Hân", "", "all").is_empty())
-	COMMUNITY.ensure_demo(store, "Ngọc Hân", [])
-	_check(out, "stats_reader_community_empty", COMMUNITY.visible_posts("all").is_empty())
+	store.creator[AUTHOR] = {
+		"revenue": 260, "holding": 0, "xp": 0,
+		"rank": "Hạng Nhì", "unlock_gross_ink": 288.0,
+	}
 	var author_revenue: Dictionary = OVERVIEW.revenue(store, AUTHOR, "all")
 	_check(out, "stats_author_revenue_positive", float(author_revenue.get("total_leaf", 0.0)) > 0.0)
 	var owned := false
@@ -520,7 +535,10 @@ func _check_author_access(out: Dictionary, ctx: Dictionary) -> void:
 	var author_publish := AUTHOR_PUBLISH.new(wallet, store)
 	var publish_state := PUBLISH_STATE.new()
 	publish_state.initialize(store, wallet, author_publish, "Ngọc Hân")
-	var draft: Dictionary = PUBLISH_ENGINE.sample_novel_draft()
+	var draft: Dictionary = PUBLISH_ENGINE.empty_draft()
+	draft["title"] = STORY_TITLE
+	draft["synopsis"] = "Một ngọn hải đăng cuối cùng cần người giữ, và bóng tối ngoài khơi đang chậm rãi tiến vào bờ khi không còn ai nhắc tới nó nữa."
+	draft["chapter_body"] = "Gió đêm quật vào mặt kính ngọn hải đăng. Cô thắp ngọn lửa lên đúng giờ, dù không còn con tàu nào đi ngang vịnh. Ngoài khơi, một ánh sáng lạ bắt đầu nhấp nháy đáp lại, gần hơn mỗi đêm."
 	draft["rights_confirmed"] = true
 	var poor: Dictionary = publish_state.publish(draft)
 	_check(out, "publish_blocks_under_1000", not bool(poor.get("ok", true)) and str(poor.get("code", "")) == "insufficient_balance")
@@ -581,6 +599,21 @@ func _system_total(wallet: WalletState, state: Dictionary) -> float:
 		total += float(balances[reviewer_id])
 	total += float(state.get("treasury_leaf", 0.0))
 	return snappedf(total, 0.01)
+
+
+func _check_translator_escrow(out: Dictionary, ctx: Dictionary) -> void:
+	var wallet: WalletState = ctx["wallet"]
+	var now := int(Time.get_unix_time_from_system())
+	var first: Dictionary = wallet.lock_translator_escrow(STORY_ID, STORY_TITLE, "Minh Anh", "translator_minhanh", "app_a", now)
+	_check(out, "translator_escrow_created", bool(first.get("ok", false)), str(first.get("message", "")))
+	_check(out, "translator_escrow_1000", is_equal_approx(float(wallet.translator_escrow_locked_leaf), 1000.0), str(wallet.translator_escrow_locked_leaf))
+	_check(out, "translator_escrow_one_per_story", wallet.translator_escrows.size() == 1, str(wallet.translator_escrows.size()))
+	var record: Dictionary = wallet.translator_escrow_record(STORY_ID)
+	_check(out, "translator_escrow_365_seconds", int(record.get("refund_due_at", 0)) - int(record.get("started_at", 0)) == 365 * 86400)
+	var second: Dictionary = wallet.lock_translator_escrow(STORY_ID, STORY_TITLE, "Bảo Trân", "reader_tier2", "app_b", now)
+	_check(out, "translator_escrow_no_duplicate", bool(second.get("ok", false)) and wallet.translator_escrows.size() == 1)
+	var refunded: Dictionary = wallet.refund_translator_escrow(STORY_ID)
+	_check(out, "translator_escrow_refund_1000", bool(refunded.get("ok", false)) and is_equal_approx(float(wallet.translator_escrow_locked_leaf), 0.0), str(refunded))
 
 
 func _check(out: Dictionary, key: String, value: bool, detail: Variant = null) -> void:

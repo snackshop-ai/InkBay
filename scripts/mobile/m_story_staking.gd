@@ -50,7 +50,7 @@ func _header() -> Control:
 
 func _wallet_role_switcher() -> Control:
 	var wallet: WalletState = app.wallet_state
-	var card := UiKit.panel(UiKit.PINE, 15, Color("#475a4f"), 1, Vector4(12, 10, 12, 10))
+	var card := UiKit.panel(UiKit.PINE, 15, UiKit.PINE_LINE, 1, Vector4(12, 10, 12, 10))
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 7)
 	card.add_child(box)

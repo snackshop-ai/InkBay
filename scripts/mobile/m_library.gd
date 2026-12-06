@@ -208,7 +208,7 @@ func _continue_hero() -> Control:
 		chapter = app.store.get_chapter(story_id, chapter_index)
 	var locked: bool = not chapter.is_empty() and not bool(app.store.can_read(chapter).get("ok", false))
 	var new_count := _new_chapters_count(story, progress)
-	var card := UiKit.panel(UiKit.PINE, 18, Color("#536457"), 1, Vector4(11, 10, 11, 10))
+	var card := UiKit.panel(UiKit.PINE, 18, UiKit.PINE_LINE, 1, Vector4(11, 10, 11, 10))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	card.add_child(row)

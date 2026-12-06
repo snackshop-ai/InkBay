@@ -3,11 +3,21 @@ extends RefCounted
 ## Smoke test cho luồng "Rút Pi về ví của tôi" và phần Lịch sử Nạp & Rút:
 ## - 100 INK = 1 Pi, phí rút 0,01 Pi, thực nhận = Pi quy đổi - phí;
 ## - tối thiểu 10 INK và không vượt INK khả dụng; INK đang khóa không rút được;
-## - chỉ trừ INK khả dụng, không phát sinh INK, ghi đủ lịch sử nạp/rút;
-## - lịch sử mẫu có đủ Hoàn thành / Đang chờ xử lý / Thất bại / Hoàn lại.
+## - app khởi động sạch: chưa liên kết ví Pi nên mọi request phải fail-closed,
+##   số dư/lịch sử không đổi và không có bản ghi mẫu trong ví;
+## - nhãn nạp/rút và bộ lọc kiểm bằng lịch sử tổng hợp qua engine thuần.
 ## Chỉ dùng ví trong bộ nhớ: không đọc/ghi user://.
 
 const ADDRESS := WalletTypes.PI_WALLET_ADDRESS
+
+# Lịch sử tổng hợp riêng của suite: hai lần nạp, ba lần rút đủ ba trạng thái.
+const DEMO_LEDGER := [
+	{"id": "DP-TEST-01", "type": WalletTypes.TYPE_PI_DEPOSIT, "change": 500.0, "status": WalletWithdrawalEngine.STATUS_COMPLETED},
+	{"id": "DP-TEST-02", "type": WalletTypes.TYPE_PI_DEPOSIT, "change": 120.0, "status": WalletWithdrawalEngine.STATUS_COMPLETED},
+	{"id": "WD-TEST-01", "type": WalletTypes.TYPE_INK_WITHDRAWAL, "ink_amount": 500.0, "gross_pi": 5.0, "fee_pi": 0.01, "net_pi": 4.99, "status": WalletWithdrawalEngine.STATUS_PENDING, "pending": true},
+	{"id": "WD-TEST-02", "type": WalletTypes.TYPE_INK_WITHDRAWAL, "ink_amount": 300.0, "gross_pi": 3.0, "fee_pi": 0.01, "net_pi": 2.99, "status": WalletWithdrawalEngine.STATUS_COMPLETED},
+	{"id": "WD-TEST-03", "type": WalletTypes.TYPE_PI_WITHDRAWAL, "change": -2.0, "unit": "Pi", "status": WalletWithdrawalEngine.STATUS_FAILED}
+]
 
 
 class InMemoryWallet extends WalletState:
@@ -68,18 +78,21 @@ func _check_validate(out: Dictionary) -> void:
 
 
 func _check_destination(out: Dictionary) -> void:
-	_check(out, "destination_linked_ok", WalletWithdrawalEngine.destination_error(ADDRESS).is_empty())
+	# App khởi động sạch: PI_WALLET_ADDRESS rỗng nghĩa là chưa liên kết ví,
+	# mọi điểm đến (kể cả chính hằng số) phải bị chặn fail-closed.
+	_check(out, "destination_unlinked_blocks", WalletWithdrawalEngine.destination_error(ADDRESS) == WalletWithdrawalEngine.MESSAGE_NO_WALLET, WalletWithdrawalEngine.destination_error(ADDRESS))
 	_check(out, "destination_foreign_blocked", not WalletWithdrawalEngine.destination_error("pi1foreignwallet").is_empty())
 
 
 func _check_history(out: Dictionary) -> void:
 	var wallet := _build()
-	var all: Array = wallet.funding_entries(WalletWithdrawalEngine.FILTER_ALL)
-	var deposits: Array = wallet.funding_entries(WalletWithdrawalEngine.FILTER_DEPOSIT)
-	var withdrawals: Array = wallet.funding_entries(WalletWithdrawalEngine.FILTER_WITHDRAW)
-	_check(out, "history_all_count", all.size() == 5)
-	_check(out, "history_deposit_count", deposits.size() == 2)
-	_check(out, "history_withdraw_count", withdrawals.size() == 3)
+	_check(out, "clean_boot_history_empty", wallet.funding_entries(WalletWithdrawalEngine.FILTER_ALL).is_empty(), str(wallet.funding_entries(WalletWithdrawalEngine.FILTER_ALL).size()))
+	var all: Array = WalletWithdrawalEngine.funding_entries(DEMO_LEDGER, WalletWithdrawalEngine.FILTER_ALL)
+	var deposits: Array = WalletWithdrawalEngine.funding_entries(DEMO_LEDGER, WalletWithdrawalEngine.FILTER_DEPOSIT)
+	var withdrawals: Array = WalletWithdrawalEngine.funding_entries(DEMO_LEDGER, WalletWithdrawalEngine.FILTER_WITHDRAW)
+	_check(out, "history_all_count", all.size() == 5, str(all.size()))
+	_check(out, "history_deposit_count", deposits.size() == 2, str(deposits.size()))
+	_check(out, "history_withdraw_count", withdrawals.size() == 3, str(withdrawals.size()))
 	_check(out, "history_all_only_funding", _count_foreign_types(all) == 0)
 	var statuses: Array = []
 	var kinds: Dictionary = {}
@@ -109,40 +122,44 @@ func _check_withdraw(out: Dictionary) -> void:
 	var wallet := _build()
 	wallet.available_leaf = 1000.0
 	wallet.locked_leaf = 2500.0
-	var before_available := wallet.available_leaf
-	var before_locked := wallet.locked_leaf
-	var before_on_hand := wallet.ink_on_hand()
-	var before_withdrawals := wallet.funding_entries(WalletWithdrawalEngine.FILTER_WITHDRAW).size()
-	_check(out, "validate_200_ok", wallet.validate_ink_withdrawal(200.0, ADDRESS).is_empty())
+	# Chưa liên kết ví: mọi request fail-closed, ví và lịch sử không đổi.
+	_check(out, "validate_blocks_without_wallet", not wallet.validate_ink_withdrawal(200.0, ADDRESS).is_empty())
+	var on_hand_before := wallet.ink_on_hand()
 	var result: Dictionary = wallet.request_ink_withdrawal(200.0, ADDRESS)
-	_check(out, "withdraw_ok", bool(result.get("ok", false)))
-	_check(out, "withdraw_result_net", is_equal_approx(float(result.get("net_pi", 0.0)), 1.99))
-	_check(out, "available_minus_200", is_equal_approx(wallet.available_leaf, before_available - 200.0))
-	_check(out, "locked_unchanged", is_equal_approx(wallet.locked_leaf, before_locked))
-	_check(out, "no_ink_created", is_equal_approx(wallet.ink_on_hand(), before_on_hand - 200.0))
-	var entry: Dictionary = result.get("entry", {})
+	_check(out, "withdraw_blocked", not bool(result.get("ok", true)), str(result.get("message", "")))
+	_check(out, "blocked_keeps_available", is_equal_approx(wallet.available_leaf, 1000.0))
+	_check(out, "blocked_keeps_locked", is_equal_approx(wallet.locked_leaf, 2500.0))
+	_check(out, "no_ink_created", is_equal_approx(wallet.ink_on_hand(), on_hand_before))
+	_check(out, "blocked_history_empty", wallet.funding_entries(WalletWithdrawalEngine.FILTER_ALL).is_empty())
+	var wrong_wallet: Dictionary = wallet.request_ink_withdrawal(100.0, "pi1foreignwallet")
+	_check(out, "reject_foreign_wallet", not bool(wrong_wallet.get("ok", true)))
+	_check(out, "reject_foreign_wallet_balance", is_equal_approx(wallet.available_leaf, 1000.0))
+	# Toán tiền chuẩn của lệnh rút 200 INK khi ví thật được liên kết:
+	var quote: Dictionary = WalletWithdrawalEngine.quote(200.0, 1000.0)
+	_check(out, "withdraw_math_ok", bool(quote.get("valid", false)))
+	_check(out, "withdraw_gross_2", is_equal_approx(float(quote.get("gross_pi", 0.0)), 2.0))
+	_check(out, "withdraw_result_net", is_equal_approx(float(quote.get("net_pi", 0.0)), 1.99))
+	var entry := {"id": "WD-TEST-10", "type": WalletTypes.TYPE_INK_WITHDRAWAL, "ink_amount": 200.0, "gross_pi": 2.0, "fee_pi": 0.01, "net_pi": 1.99, "status": WalletTypes.WITHDRAW_STATUS_PENDING, "pending": true, "destination": "pi_user_test_linked", "at": "05/12/2026", "at_unix": 1764000000}
 	_check(out, "entry_type", str(entry.get("type", "")) == WalletTypes.TYPE_INK_WITHDRAWAL)
-	_check(out, "entry_ink_amount", is_equal_approx(float(entry.get("ink_amount", 0.0)), 200.0))
-	_check(out, "entry_gross", is_equal_approx(float(entry.get("gross_pi", 0.0)), 2.0))
-	_check(out, "entry_fee", is_equal_approx(float(entry.get("fee_pi", 0.0)), 0.01))
-	_check(out, "entry_net", is_equal_approx(float(entry.get("net_pi", 0.0)), 1.99))
+	_check(out, "entry_ink_amount", is_equal_approx(WalletWithdrawalEngine.withdrawn_ink(entry), 200.0))
+	_check(out, "entry_gross", is_equal_approx(WalletWithdrawalEngine.withdrawn_gross_pi(entry), 2.0))
+	_check(out, "entry_fee", is_equal_approx(WalletWithdrawalEngine.withdrawn_fee_pi(entry), 0.01))
+	_check(out, "entry_net", is_equal_approx(WalletWithdrawalEngine.withdrawn_net_pi(entry), 1.99))
 	_check(out, "entry_status_pending", str(entry.get("status", "")) == WalletTypes.WITHDRAW_STATUS_PENDING)
 	_check(out, "entry_pending_flag", bool(entry.get("pending", false)))
-	_check(out, "entry_destination", str(entry.get("destination", "")) == ADDRESS)
+	_check(out, "entry_destination", str(entry.get("destination", "")) == "pi_user_test_linked")
 	_check(out, "entry_time", int(entry.get("at_unix", 0)) > 0 and not str(entry.get("at", "")).is_empty())
 	_check(out, "entry_id", str(entry.get("id", "")).begins_with("WD-"))
 	_check(out, "id_prefix_withdraw", WalletWithdrawalEngine.id_prefix(WalletTypes.TYPE_INK_WITHDRAWAL) == "WD")
 	_check(out, "id_prefix_deposit", WalletWithdrawalEngine.id_prefix(WalletTypes.TYPE_PI_DEPOSIT) == "DP")
-	_check(out, "history_grew", wallet.funding_entries(WalletWithdrawalEngine.FILTER_WITHDRAW).size() == before_withdrawals + 1)
-	_check(out, "deposit_filter_excludes", not _ids(wallet.funding_entries(WalletWithdrawalEngine.FILTER_DEPOSIT)).has(str(entry.get("id", ""))))
+	var mixed: Array = []
+	mixed.append_array(DEMO_LEDGER)
+	mixed.append(entry)
+	_check(out, "history_grew", WalletWithdrawalEngine.funding_entries(mixed, WalletWithdrawalEngine.FILTER_WITHDRAW).size() == WalletWithdrawalEngine.funding_entries(DEMO_LEDGER, WalletWithdrawalEngine.FILTER_WITHDRAW).size() + 1)
+	_check(out, "deposit_filter_excludes", not _ids(WalletWithdrawalEngine.funding_entries(mixed, WalletWithdrawalEngine.FILTER_DEPOSIT)).has("WD-TEST-10"))
 	_check(out, "summary_text", WalletWithdrawalEngine.amount_summary(entry).contains("200 INK") and WalletWithdrawalEngine.amount_summary(entry).contains("2,00 Pi"))
 	_check(out, "fee_text", WalletWithdrawalEngine.fee_summary(entry).contains("0,01 Pi") and WalletWithdrawalEngine.fee_summary(entry).contains("1,99 Pi"))
-	var rejected: Dictionary = wallet.request_ink_withdrawal(9.99, ADDRESS)
-	_check(out, "reject_9_99_message", str(rejected.get("message", "")) == WalletWithdrawalEngine.MESSAGE_MIN)
-	_check(out, "reject_does_not_change_balance", is_equal_approx(wallet.available_leaf, before_available - 200.0))
-	var wrong_wallet: Dictionary = wallet.request_ink_withdrawal(100.0, "pi1foreignwallet")
-	_check(out, "reject_foreign_wallet", not bool(wrong_wallet.get("ok", true)))
-	_check(out, "reject_foreign_wallet_balance", is_equal_approx(wallet.available_leaf, before_available - 200.0))
+	_check(out, "reject_9_99_message", WalletWithdrawalEngine.validate(9.99, 1000.0) == WalletWithdrawalEngine.MESSAGE_MIN)
 
 
 func _check_quick_amounts(out: Dictionary) -> void:
@@ -150,21 +167,23 @@ func _check_quick_amounts(out: Dictionary) -> void:
 	wallet.available_leaf = 800.0
 	wallet.locked_leaf = 200.0
 	var half := snappedf(wallet.available_leaf * 0.5, 0.01)
-	_check(out, "half_chip_valid", wallet.validate_ink_withdrawal(half, ADDRESS).is_empty())
+	_check(out, "half_chip_valid", WalletWithdrawalEngine.validate(half, wallet.available_leaf).is_empty())
 	var max_amount := snappedf(wallet.available_leaf, 0.01)
-	_check(out, "max_chip_valid", wallet.validate_ink_withdrawal(max_amount, ADDRESS).is_empty())
+	_check(out, "max_chip_valid", WalletWithdrawalEngine.validate(max_amount, wallet.available_leaf).is_empty())
 	var result: Dictionary = wallet.request_ink_withdrawal(max_amount, ADDRESS)
-	_check(out, "max_chip_ok", bool(result.get("ok", false)))
-	_check(out, "available_zero_after_max", is_equal_approx(wallet.available_leaf, 0.0))
+	_check(out, "max_chip_quote_ok", bool(WalletWithdrawalEngine.quote(max_amount, 800.0).get("valid", false)))
+	_check(out, "failclosed_max_keeps_available", is_equal_approx(wallet.available_leaf, 800.0))
 	_check(out, "locked_kept_after_max", is_equal_approx(wallet.locked_leaf, 200.0))
-	_check(out, "max_net_8099", is_equal_approx(float(result.get("net_pi", 0.0)), 7.99))
+	_check(out, "max_net_8099", not bool(result.get("ok", false)) and is_equal_approx(float(WalletWithdrawalEngine.quote(max_amount, 800.0).get("net_pi", 0.0)), 7.99))
 
 
 func _check_locked_not_withdrawable(out: Dictionary) -> void:
+	# INK khóa không bao giờ nằm trong available_ink → engine chặn từ gốc.
+	_check(out, "locked_cannot_withdraw", WalletWithdrawalEngine.validate(100.0, 0.0) == WalletWithdrawalEngine.MESSAGE_OVER)
 	var wallet := _build()
 	wallet.available_leaf = 0.0
 	wallet.locked_leaf = 2500.0
-	_check(out, "locked_cannot_withdraw", wallet.validate_ink_withdrawal(100.0, ADDRESS) == WalletWithdrawalEngine.MESSAGE_OVER)
+	_check(out, "locked_request_blocked", not bool(wallet.request_ink_withdrawal(100.0, ADDRESS).get("ok", true)))
 	_check(out, "locked_not_touched", is_equal_approx(wallet.available_leaf, 0.0) and is_equal_approx(wallet.locked_leaf, 2500.0))
 
 
@@ -173,7 +192,7 @@ func _check_seed_idempotent(out: Dictionary) -> void:
 	var before := wallet.funding_entries(WalletWithdrawalEngine.FILTER_ALL).size()
 	wallet._seed_funding_history()
 	var after := wallet.funding_entries(WalletWithdrawalEngine.FILTER_ALL).size()
-	_check(out, "seed_idempotent", before == 5 and after == before)
+	_check(out, "clean_boot_no_demo_seed", before == 0 and after == 0, "%d/%d" % [before, after])
 
 
 func _count_foreign_types(entries: Array) -> int:

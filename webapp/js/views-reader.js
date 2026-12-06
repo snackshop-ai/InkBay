@@ -68,7 +68,6 @@
               '<div class="lockwall__foot" style="margin-top:0;margin-bottom:16px">Ví của bạn: ' + UI.money(Store.wallet(me.id)) + '</div>' +
               '<div class="lockwall__actions">' +
                 '<button class="btn btn--primary" data-action="unlock" data-id="' + chapter.id + '">Mở khoá chương</button>' +
-                '<button class="btn" data-action="topup">Nạp thêm tiền</button>' +
                 '<button class="btn btn--ghost" data-action="membership" data-id="' + story.authorId + '">Hội viên ' + UI.money(49000) + '/tháng</button>' +
               '</div>') +
             '<div class="lockwall__foot">Tác giả nhận ' + Math.round(Store.db.config.authorShare * 100) + '% · nền tảng ' + Math.round((1 - Store.db.config.authorShare) * 100) + '% · tiền được giữ ' + Store.db.config.holdingDays + ' ngày để xử lý khiếu nại</div>' +

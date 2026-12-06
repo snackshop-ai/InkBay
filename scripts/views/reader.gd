@@ -692,7 +692,7 @@ func _notification(what: int) -> void:
 
 func _toast(text: String) -> void:
 	var panel := UiKit.panel(UiKit.INK, 999, UiKit.INK, 0, Vector4(18, 10, 18, 10))
-	var label := UiKit.label(text, 12, Color("#f8f2e8"))
+	var label := UiKit.label(text, 12, UITokens.TEXT_ON_DARK)
 	panel.add_child(label)
 	panel.anchor_left = 0.5
 	panel.anchor_right = 0.5

@@ -1,6 +1,11 @@
 .godot/
 .summer/local/
+.wrangler/
+.pi-onboard.json
+build/
 webapp/.shots/
 webapp/.probe.html
+pi_test_backend/.env
+pi_test_backend/data/
 export/
 *.tmp

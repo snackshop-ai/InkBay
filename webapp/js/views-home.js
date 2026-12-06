@@ -8,7 +8,10 @@
   V.home = function () {
     const stories = Store.stories();
     const featured = heroStory();
-    const author = Store.author(featured.authorId);
+    if (!featured) {
+      return { html: UI.shell('home', '<div class="wrap empty">Chưa có tác phẩm nào. Hãy quay lại sau.</div>') };
+    }
+    const author = Store.author(featured.authorId) || { penName: '—' };
     const trending = stories.filter((s) => s.featured).slice(0, 4);
     const updated = stories.slice().sort((a, b) => Date.parse(b.updated) - Date.parse(a.updated)).slice(0, 6);
     const authors = Store.db.authors.filter((a) => a.featured);
@@ -124,8 +127,7 @@
         '<div><div class="eyebrow">Tủ sách của ' + UI.esc(me.name) + '</div>' +
         '<h1 class="display" style="font-size:38px;margin:8px 0 6px">Đọc tiếp từ chỗ đã dừng</h1>' +
         '<p class="muted small">Tiến độ được lưu theo tài khoản, mở trên thiết bị khác vẫn đúng chỗ.</p></div>' +
-        '<div class="row-gap"><span class="chip mono">Ví: ' + UI.money(Store.wallet(me.id)) + '</span>' +
-        '<button class="btn btn--primary btn--sm" data-action="topup">Nạp tiền</button></div>' +
+        '<div class="row-gap"><span class="chip mono">Ví: ' + UI.money(Store.wallet(me.id)) + '</span></div>' +
       '</div></div>' +
       '<section class="wrap" style="padding:24px 0 10px">' +
         '<div class="panel"><div class="panel__head"><h3>Đang đọc</h3><span class="small muted">' + marks.length + ' truyện</span></div>' +

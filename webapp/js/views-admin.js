@@ -14,17 +14,14 @@
 
   V.admin = function () {
     const me = Store.currentUser();
-    if (me.role !== 'admin') {
-      return { html: UI.shell('home', '<div class="wrap empty" style="padding:100px 0">Trang này dành cho quản trị viên. Chuyển tài khoản để xem.<br><button class="btn" data-action="account" style="margin-top:14px">Đổi tài khoản</button></div>') };
+    if (!me || me.role !== 'admin') {
+      return { html: UI.shell('home', '<div class="wrap empty" style="padding:100px 0">Khu vực quản trị chỉ mở khi dịch vụ xác thực thực tế được kết nối.</div>') };
     }
     const open = Store.db.reports.filter((r) => r.status === 'open' || r.status === 'reviewing');
     const hidden = Store.db.stories.filter((s) => s.visibility === 'hidden');
     const payouts = Store.db.payouts.filter((p) => p.status === 'requested');
     const platform = accBalance('platform_revenue');
-    const breaks = [
-      { provider: 'VNPay', date: '2026-11-19', kind: 'amount_mismatch', expected: 1250000, actual: 1246500, ref: 'VNP-88123' },
-      { provider: 'MoMo', date: '2026-11-19', kind: 'missing_in_db', expected: 300000, actual: 300000, ref: 'MMO-4471' }
-    ];
+    const breaks = [];
 
     const reportRows = Store.db.reports.map((r) => {
       const story = Store.story(r.storyId);
@@ -71,10 +68,11 @@
       '</section>' +
 
       '<section class="wrap" style="padding:20px 0 0;display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start">' +
-        '<div class="panel"><div class="panel__head"><h3>Đối soát với cổng thanh toán</h3><span class="small muted">19/11/2026</span></div>' +
+        '<div class="panel"><div class="panel__head"><h3>Đối soát với cổng thanh toán</h3></div>' +
           '<div class="panel__body" style="padding-top:0"><table class="table"><thead><tr><th>Cổng</th><th>Loại lệch</th><th class="num">Chênh lệch</th><th>Tham chiếu</th></tr></thead><tbody>' +
-          breaks.map((b) => '<tr><td>' + b.provider + '</td><td>' + (b.kind === 'amount_mismatch' ? 'Sai số tiền' : 'Có ở cổng, thiếu trong DB') + '</td>' +
+          (breaks.length ? breaks.map((b) => '<tr><td>' + b.provider + '</td><td>' + (b.kind === 'amount_mismatch' ? 'Sai số tiền' : 'Có ở cổng, thiếu trong DB') + '</td>' +
             '<td class="num" style="color:var(--accent-dark)">' + UI.money(b.actual - b.expected) + '</td><td class="small muted">' + b.ref + '</td></tr>').join('') +
+            : '<tr><td colspan="4" class="empty">Chưa có bản ghi đối soát.</td></tr>') +
           '</tbody></table><p class="small muted" style="margin:12px 0 0">Không tự sửa số dư. Mỗi lệch tạo một bản ghi để người vận hành xử lý và ghi audit.</p></div></div>' +
         '<div class="panel"><div class="panel__head"><h3>Duyệt lệnh rút</h3></div><div class="panel__body">' + payoutRows + '</div></div>' +
       '</section>' +
@@ -129,7 +127,7 @@
         '<p class="muted small" style="max-width:70ch;margin:0">Mỗi giao dịch là một bộ bút toán ghi nợ và ghi có có tổng bằng 0. Không có cột số dư nào được cập nhật trực tiếp — số dư luôn là tổng của các bút toán.</p>' +
       '</div>' +
       '<section class="wrap" style="padding:20px 0 0"><div class="kpi-row">' +
-        '<div class="kpi"><div class="kpi__label">Tiền nạp vào</div><div class="kpi__value mono">' + UI.money(-cashIn) + '</div><div class="kpi__foot">Qua cổng thanh toán (mô phỏng)</div></div>' +
+        '<div class="kpi"><div class="kpi__label">Tiền nạp vào</div><div class="kpi__value mono">' + UI.money(-cashIn) + '</div><div class="kpi__foot">Qua cổng thanh toán</div></div>' +
         '<div class="kpi"><div class="kpi__label">Đang giữ của tác giả</div><div class="kpi__value mono">' + UI.money(pending) + '</div><div class="kpi__foot">Chưa rút được</div></div>' +
         '<div class="kpi"><div class="kpi__label">Khả dụng của tác giả</div><div class="kpi__value mono">' + UI.money(available) + '</div><div class="kpi__foot">Có thể tạo lệnh rút</div></div>' +
         '<div class="kpi kpi--accent"><div class="kpi__label">Doanh thu nền tảng</div><div class="kpi__value mono">' + UI.money(revenue) + '</div><div class="kpi__foot">' + txs.length + ' transaction</div></div>' +

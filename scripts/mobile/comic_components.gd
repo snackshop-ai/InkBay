@@ -30,7 +30,7 @@ static func chapter_label(story: Dictionary, index: int) -> String:
 
 
 static func economy_strip(app: Control, state: ComicState) -> Control:
-	var card := UiKit.panel(UiKit.PINE, 14, Color("#536b5c"), 1, Vector4(12, 9, 12, 9))
+	var card := UiKit.panel(UiKit.PINE, 14, UiKit.PINE_LINE, 1, Vector4(12, 9, 12, 9))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	card.add_child(row)

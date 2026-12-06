@@ -9,26 +9,30 @@ const CANVAS := Color("#f5efe3")
 const SURFACE := Color("#fffcf5")
 const SURFACE_ALT := Color("#fbf7ee")
 const SURFACE_SUNK := Color("#ece2d1")
-const SURFACE_DARK := Color("#1d2a24")
-const SURFACE_DARK_2 := Color("#263830")
-const SURFACE_DARK_LINE := Color("#3b4c43")
+const SURFACE_DARK := Color("#241f1a")
+const SURFACE_DARK_2 := Color("#352e27")
+const SURFACE_DARK_LINE := Color("#5c5144")
 
 # --- Đường viền & chữ
-const LINE := Color("#e7ddcb")
-const LINE_STRONG := Color("#d6c8b2")
+const LINE := Color("#cdbfa8")
+const LINE_STRONG := Color("#75614a")
 const TEXT := Color("#1d1915")
 const TEXT_2 := Color("#4d453c")
-const TEXT_MUTED := Color("#8a7f71")
+const TEXT_MUTED := Color("#756a5b")
 const TEXT_ON_DARK := Color("#f8f1e4")
 const TEXT_ON_DARK_2 := Color("#d9d0c1")
+const TEXT_ON_BRAND := Color("#fff8f2")
 
 # --- Thương hiệu
 const BRAND := Color("#a6382a")
 const BRAND_DARK := Color("#86291e")
 const BRAND_SOFT := Color("#f3e0d9")
+const BRAND_LIGHT := Color("#9e3527")
+const BRAND_LINE := Color("#e6c4b9")
 const GOLD := Color("#9a6c24")
 const GOLD_BRIGHT := Color("#e7c184")
 const GOLD_SOFT := Color("#f6ecd5")
+const GOLD_LINE := Color("#e9d9b6")
 
 # --- Trạng thái ngữ nghĩa
 const POSITIVE := Color("#2c6a52")
@@ -56,10 +60,10 @@ const S_XL := 20
 const S_XXL := 26
 
 # --- Bán kính
-const R_SM := 10
-const R_MD := 14
-const R_LG := 18
-const R_XL := 22
+const R_SM := 4
+const R_MD := 6
+const R_LG := 8
+const R_XL := 10
 const R_PILL := 999
 
 # --- Cỡ chữ
@@ -84,9 +88,9 @@ static func tone(name: String) -> Dictionary:
 		"info":
 			return {"fg": INFO, "bg": INFO_SOFT, "line": INFO_LINE}
 		"brand":
-			return {"fg": BRAND, "bg": BRAND_SOFT, "line": Color("#e6c4b9")}
+			return {"fg": BRAND, "bg": BRAND_SOFT, "line": BRAND_LINE}
 		"gold":
-			return {"fg": GOLD, "bg": GOLD_SOFT, "line": Color("#e9d9b6")}
+			return {"fg": GOLD, "bg": GOLD_SOFT, "line": GOLD_LINE}
 		_:
 			return {"fg": TEXT_2, "bg": SURFACE_ALT, "line": LINE}
 

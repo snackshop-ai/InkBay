@@ -59,7 +59,7 @@ func _build_pi_testnet_wallet() -> void:
 
 func _pi_testnet_wallet_card() -> Control:
 	var gateway: PiGatewayState = app.get("pi")
-	var card := UiKit.panel(UiKit.PINE, 18, Color("#475a4f"), 1, Vector4(16, 15, 16, 15))
+	var card := UiKit.panel(UiKit.PINE, 18, UiKit.PINE_LINE, 1, Vector4(16, 15, 16, 15))
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 10)
 	card.add_child(col)

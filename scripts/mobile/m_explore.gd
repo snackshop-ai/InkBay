@@ -83,7 +83,7 @@ func _header() -> Control:
 	brand.add_child(brand_kicker)
 	row.add_child(brand)
 
-	var wallet := UiKit.panel(UiKit.PINE, 12, Color("#526658"), 1, Vector4(9, 5, 9, 5))
+	var wallet := UiKit.panel(UiKit.PINE, 12, UiKit.PINE_LINE, 1, Vector4(9, 5, 9, 5))
 	wallet.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	wallet.tooltip_text = "Mở Ví InkBay"
 	var wallet_col := VBoxContainer.new()

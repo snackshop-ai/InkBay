@@ -1,0 +1,738 @@
+{
+    "version":  1,
+    "image_spec":  {
+                       "min_width":  800,
+                       "target_width":  1080,
+                       "min_height":  1000,
+                       "max_kb":  4096,
+                       "formats":  [
+                                       "JPG",
+                                       "PNG",
+                                       "WEBP"
+                                   ],
+                       "ratio_min":  0.4,
+                       "ratio_max":  1.6
+                   },
+    "upload_demo":  [
+                        {
+                            "id":  "up-01",
+                            "label":  "Trang bìa",
+                            "width":  1080,
+                            "height":  1620,
+                            "size_kb":  1820,
+                            "format":  "PNG",
+                            "tone":  "#8a5a3c"
+                        },
+                        {
+                            "id":  "up-02",
+                            "label":  "Trang 2",
+                            "width":  1080,
+                            "height":  1620,
+                            "size_kb":  2010,
+                            "format":  "JPG",
+                            "tone":  "#a9713f"
+                        },
+                        {
+                            "id":  "up-03",
+                            "label":  "Trang 3 · bản quét cũ",
+                            "width":  720,
+                            "height":  1280,
+                            "size_kb":  260,
+                            "format":  "JPG",
+                            "tone":  "#7d6448"
+                        },
+                        {
+                            "id":  "up-04",
+                            "label":  "Trang 4 · bản thô",
+                            "width":  1080,
+                            "height":  1620,
+                            "size_kb":  5120,
+                            "format":  "PNG",
+                            "tone":  "#b98a55"
+                        },
+                        {
+                            "id":  "up-05",
+                            "label":  "Trang 5 · sân chợ",
+                            "width":  1080,
+                            "height":  1620,
+                            "size_kb":  1900,
+                            "format":  "JPG",
+                            "tone":  "#6b3a2c"
+                        },
+                        {
+                            "id":  "up-06",
+                            "label":  "Trang 6 · bếp mì",
+                            "width":  1080,
+                            "height":  1620,
+                            "size_kb":  2030,
+                            "format":  "JPG",
+                            "tone":  "#3f4a52"
+                        },
+                        {
+                            "id":  "up-07",
+                            "label":  "Trang 7 · khách quen",
+                            "width":  1080,
+                            "height":  1620,
+                            "size_kb":  2160,
+                            "format":  "JPG",
+                            "tone":  "#5a4a36"
+                        },
+                        {
+                            "id":  "up-08",
+                            "label":  "Trang 8 · mưa đêm",
+                            "width":  1080,
+                            "height":  1620,
+                            "size_kb":  2290,
+                            "format":  "JPG",
+                            "tone":  "#6d3b3b"
+                        },
+                        {
+                            "id":  "up-09",
+                            "label":  "Trang 9 · bàn số bảy",
+                            "width":  1080,
+                            "height":  1620,
+                            "size_kb":  2420,
+                            "format":  "JPG",
+                            "tone":  "#33463f"
+                        },
+                        {
+                            "id":  "up-10",
+                            "label":  "Trang 10 · tô cuối",
+                            "width":  1080,
+                            "height":  1620,
+                            "size_kb":  2550,
+                            "format":  "JPG",
+                            "tone":  "#4b3b4a"
+                        },
+                        {
+                            "id":  "up-11",
+                            "label":  "Trang 11 · đèn đường",
+                            "width":  1080,
+                            "height":  1620,
+                            "size_kb":  2680,
+                            "format":  "JPG",
+                            "tone":  "#7a4a2e"
+                        },
+                        {
+                            "id":  "up-12",
+                            "label":  "Trang 12 · lời hẹn",
+                            "width":  1080,
+                            "height":  1620,
+                            "size_kb":  2810,
+                            "format":  "JPG",
+                            "tone":  "#2f3d4a"
+                        }
+                    ],
+    "comics":  [
+                   {
+                       "id":  "c1",
+                       "slug":  "suong-mu-tren-mai-ngoi",
+                       "title":  "Sương Mù Trên Mái Ngói",
+                       "author":  "Trần Mộc",
+                       "author_id":  "author_tranmoc",
+                       "translation_target":  "en",
+                       "translation_name":  "English",
+                       "format":  "COMIC",
+                       "origin":  "WEB2_SOURCE",
+                       "genre":  "Huyền bí",
+                       "status":  "Đang ra",
+                       "rating":  4.7,
+                       "reads":  48250,
+                       "price":  8,
+                       "free_count":  1,
+                       "default_chapter_price_leaf":  8,
+                       "art":  "#5d6a70",
+                       "synopsis":  "Mỗi đêm sương phủ kín những mái ngói cổ, một người đưa thư lặng lẽ gõ cửa từng nhà để trả lại những lá thư chưa từng được gửi. Khi một lá thư mang tên chính mình xuất hiện, cô phải chọn giữa sự thật và bình yên của cả thị trấn.",
+                       "web2_source":  {
+                                           "platform":  "TruyenTranhWeb2",
+                                           "url":  "https://truyentranh.vn/suong-mu-tren-mai-ngoi",
+                                           "original_author":  "Mộc Tử",
+                                           "rights_status":  "Tác giả tự đăng lại từ kênh Web2 của mình",
+"transparency_note":  "Bản gốc dừng ở chương 12; chương 13 là bản vẽ mới tác giả gửi riêng cho InkBay."
+                                       },
+                       "chapters":  [
+                                        {
+                                            "index":  1,
+                                            "title":  "Chương 1 · Tiếng chuông lúc ba giờ",
+                                            "price":  0,
+                                            "images":  [
+                                                           {
+                                                               "id":  "c1-ch1-p01",
+                                                               "label":  "Trang 0",
+                                                               "width":  1080,
+                                                               "height":  1620,
+                                                               "size_kb":  1623,
+                                                               "format":  "JPG",
+                                                               "tone":  "#3f4b52"
+                                                           },
+                                                           {
+                                                               "id":  "c1-ch1-p02",
+                                                               "label":  "Trang 1",
+                                                               "width":  1080,
+                                                               "height":  1620,
+                                                               "size_kb":  1796,
+                                                               "format":  "PNG",
+                                                               "tone":  "#6d7a80"
+                                                           },
+                                                           {
+                                                               "id":  "c1-ch1-p03",
+                                                               "label":  "Trang 2",
+                                                               "width":  1080,
+                                                               "height":  1620,
+                                                               "size_kb":  1969,
+                                                               "format":  "WEBP",
+                                                               "tone":  "#b8c2c6"
+                                                           },
+                                                           {
+                                                               "id":  "c1-ch1-p04",
+                                                               "label":  "Trang 3",
+                                                               "width":  1080,
+                                                               "height":  1620,
+                                                               "size_kb":  2142,
+                                                               "format":  "JPG",
+                                                               "tone":  "#d9b98a"
+                                                           },
+                                                           {
+                                                               "id":  "c1-ch1-p05",
+                                                               "label":  "Trang 4",
+                                                               "width":  1080,
+                                                               "height":  1620,
+                                                               "size_kb":  2315,
+                                                               "format":  "PNG",
+                                                               "tone":  "#3f4b52"
+                                                           },
+                                                           {
+                                                               "id":  "c1-ch1-p06",
+                                                               "label":  "Trang 5",
+                                                               "width":  1080,
+                                                               "height":  1620,
+                                                               "size_kb":  1588,
+                                                               "format":  "WEBP",
+                                                               "tone":  "#6d7a80"
+                                                           },
+                                                           {
+                                                               "id":  "c1-ch1-p07",
+                                                               "label":  "Trang 6",
+                                                               "width":  1080,
+                                                               "height":  1620,
+                                                               "size_kb":  1761,
+                                                               "format":  "JPG",
+                                                               "tone":  "#b8c2c6"
+                                                           },
+                                                           {
+                                                               "id":  "c1-ch1-p08",
+                                                               "label":  "Trang 7",
+                                                               "width":  1080,
+                                                               "height":  1620,
+                                                               "size_kb":  1934,
+                                                               "format":  "PNG",
+                                                               "tone":  "#d9b98a"
+                                                           },
+                                                           {
+                                                               "id":  "c1-ch1-p09",
+                                                               "label":  "Trang 8",
+                                                               "width":  1080,
+                                                               "height":  1620,
+                                                               "size_kb":  2107,
+                                                               "format":  "WEBP",
+                                                               "tone":  "#3f4b52"
+                                                           },
+                                                           {
+                                                               "id":  "c1-ch1-p10",
+                                                               "label":  "Trang 9",
+                                                               "width":  1080,
+                                                               "height":  1620,
+                                                               "size_kb":  2280,
+                                                               "format":  "JPG",
+                                                               "tone":  "#6d7a80"
+                                                           },
+                                                           {
+                                                               "id":  "c1-ch1-p11",
+                                                               "label":  "Trang 10",
+                                                               "width":  1080,
+                                                               "height":  1620,
+                                                               "size_kb":  1553,
+                                                               "format":  "PNG",
+                                                               "tone":  "#b8c2c6"
+                                                           },
+                                                           {
+                                                               "id":  "c1-ch1-p12",
+                                                               "label":  "Trang 11",
+                                                               "width":  1080,
+                                                               "height":  1620,
+                                                               "size_kb":  1726,
+                                                               "format":  "WEBP",
+                                                               "tone":  "#d9b98a"
+                                                           }
+                                                       ]
+                                        },
+                                        {
+                                            "index":  2,
+                                            "title":  "Chương 2 · Lá thư không tên",
+                                            "price":  24,
+                                            "images":  [
+                                                           {
+                                                               "id":  "c1-ch2-p01",
+                                                               "label":  "Trang 12",
+                                                               "width":  1080,
+                                                               "height":  1620,
+                                                               "size_kb":  1623,
+                                                               "format":  "JPG",
+                                                               "tone":  "#3f4b52"
+                                                           },
+                                                           {
+                                                               "id":  "c1-ch2-p02",
+                                                               "label":  "Trang 13",
+                                                               "width":  1080,
+                                                               "height":  1620,
+                                                               "size_kb":  1796,
+                                                               "format":  "PNG",
+                                                               "tone":  "#6d7a80"
+                                                           },
+                                                           {
+                                                               "id":  "c1-ch2-p03",
+                                                               "label":  "Trang 14",
+                                                               "width":  1080,
+                                                               "height":  1620,
+                                                               "size_kb":  1969,
+                                                               "format":  "WEBP",
+                                                               "tone":  "#b8c2c6"
+                                                           },
+                                                           {
+                                                               "id":  "c1-ch2-p04",
+                                                               "label":  "Trang 15",
+                                                               "width":  1080,
+                                                               "height":  1620,
+                                                               "size_kb":  2142,
+                                                               "format":  "JPG",
+                                                               "tone":  "#d9b98a"
+                                                           },
+                                                           {
+                                                               "id":  "c1-ch2-p05",
+                                                               "label":  "Trang 16",
+                                                               "width":  1080,
+                                                               "height":  1620,
+                                                               "size_kb":  2315,
+                                                               "format":  "PNG",
+                                                               "tone":  "#3f4b52"
+                                                           },
+                                                           {
+                                                               "id":  "c1-ch2-p06",
+                                                               "label":  "Trang 17",
+                                                               "width":  1080,
+                                                               "height":  1620,
+                                                               "size_kb":  1588,
+                                                               "format":  "WEBP",
+                                                               "tone":  "#6d7a80"
+                                                           },
+                                                           {
+                                                               "id":  "c1-ch2-p07",
+                                                               "label":  "Trang 18",
+                                                               "width":  1080,
+                                                               "height":  1620,
+                                                               "size_kb":  1761,
+                                                               "format":  "JPG",
+                                                               "tone":  "#b8c2c6"
+                                                           },
+                                                           {
+                                                               "id":  "c1-ch2-p08",
+                                                               "label":  "Trang 19",
+                                                               "width":  1080,
+                                                               "height":  1620,
+                                                               "size_kb":  1934,
+                                                               "format":  "PNG",
+                                                               "tone":  "#d9b98a"
+                                                           },
+                                                           {
+                                                               "id":  "c1-ch2-p09",
+                                                               "label":  "Trang 20",
+                                                               "width":  1080,
+                                                               "height":  1620,
+                                                               "size_kb":  2107,
+                                                               "format":  "WEBP",
+                                                               "tone":  "#3f4b52"
+                                                           },
+                                                           {
+                                                               "id":  "c1-ch2-p10",
+                                                               "label":  "Trang 21",
+                                                               "width":  1080,
+                                                               "height":  1620,
+                                                               "size_kb":  2280,
+                                                               "format":  "JPG",
+                                                               "tone":  "#6d7a80"
+                                                           }
+                                                       ]
+                                        }
+                                    ]
+                   },
+                   {
+                       "id":  "c2",
+                       "slug":  "cho-dem-via-he",
+                       "title":  "Chợ Đêm Vỉa Hè",
+                       "author":  "Hạ Vũ",
+                       "author_id":  "author_havu",
+                       "translation_target":  "en",
+                       "translation_name":  "English",
+                       "format":  "COMIC",
+                       "origin":  "ORIGINAL_CREATION",
+                       "genre":  "Đời thường",
+                       "status":  "Đang ra",
+                       "rating":  4.5,
+                       "reads":  6320,
+                       "price":  6,
+                       "free_count":  2,
+                       "default_chapter_price_leaf":  6,
+                       "art":  "#a04e34",
+                       "synopsis":  "Một quán mì nhỏ ở góc chợ đêm trở thành nơi trú chân của những người lạ mặt, mỗi người mang theo một câu chuyện chưa kể. Người bán mì chỉ hỏi một câu duy nhất trước khi múc thêm một muôi nước dùng.",
+                       "chapters":  [
+                                        {
+                                            "index":  1,
+                                            "title":  "Chương 1 · Bàn số bảy",
+                                            "price":  0,
+                                            "images":  [
+                                                           {
+                                                               "id":  "c2-ch1-p01",
+                                                               "label":  "Trang 0",
+                                                               "width":  1080,
+                                                               "height":  1620,
+                                                               "size_kb":  1623,
+                                                               "format":  "JPG",
+                                                               "tone":  "#7a2f28"
+                                                           },
+                                                           {
+                                                               "id":  "c2-ch1-p02",
+                                                               "label":  "Trang 1",
+                                                               "width":  1080,
+                                                               "height":  1620,
+                                                               "size_kb":  1796,
+                                                               "format":  "PNG",
+                                                               "tone":  "#b4553f"
+                                                           },
+                                                           {
+                                                               "id":  "c2-ch1-p03",
+                                                               "label":  "Trang 2",
+                                                               "width":  1080,
+                                                               "height":  1620,
+                                                               "size_kb":  1969,
+                                                               "format":  "WEBP",
+                                                               "tone":  "#e0a15a"
+                                                           },
+                                                           {
+                                                               "id":  "c2-ch1-p04",
+                                                               "label":  "Trang 3",
+                                                               "width":  1080,
+                                                               "height":  1620,
+                                                               "size_kb":  2142,
+                                                               "format":  "JPG",
+                                                               "tone":  "#f0d9a8"
+                                                           },
+                                                           {
+                                                               "id":  "c2-ch1-p05",
+                                                               "label":  "Trang 4",
+                                                               "width":  1080,
+                                                               "height":  1620,
+                                                               "size_kb":  2315,
+                                                               "format":  "PNG",
+                                                               "tone":  "#7a2f28"
+                                                           },
+                                                           {
+                                                               "id":  "c2-ch1-p06",
+                                                               "label":  "Trang 5",
+                                                               "width":  1080,
+                                                               "height":  1620,
+                                                               "size_kb":  1588,
+                                                               "format":  "WEBP",
+                                                               "tone":  "#b4553f"
+                                                           },
+                                                           {
+                                                               "id":  "c2-ch1-p07",
+                                                               "label":  "Trang 7 · bản quét cũ",
+                                                               "width":  720,
+                                                               "height":  1280,
+                                                               "size_kb":  1761,
+                                                               "format":  "JPG",
+                                                               "tone":  "#e0a15a"
+                                                           },
+                                                           {
+                                                               "id":  "c2-ch1-p08",
+                                                               "label":  "Trang 7",
+                                                               "width":  1080,
+                                                               "height":  1620,
+                                                               "size_kb":  1934,
+                                                               "format":  "PNG",
+                                                               "tone":  "#f0d9a8"
+                                                           },
+                                                           {
+                                                               "id":  "c2-ch1-p09",
+                                                               "label":  "Trang 8",
+                                                               "width":  1080,
+                                                               "height":  1620,
+                                                               "size_kb":  2107,
+                                                               "format":  "WEBP",
+                                                               "tone":  "#7a2f28"
+                                                           },
+                                                           {
+                                                               "id":  "c2-ch1-p10",
+                                                               "label":  "Trang 9",
+                                                               "width":  1080,
+                                                               "height":  1620,
+                                                               "size_kb":  2280,
+                                                               "format":  "JPG",
+                                                               "tone":  "#b4553f"
+                                                           },
+                                                           {
+                                                               "id":  "c2-ch1-p11",
+                                                               "label":  "Trang 10",
+                                                               "width":  1080,
+                                                               "height":  1620,
+                                                               "size_kb":  2140,
+                                                               "format":  "JPG",
+                                                               "tone":  "#8a5a3a"
+                                                           }
+                                                       ]
+                                        },
+                                        {
+                                            "index":  2,
+                                            "title":  "Chương 2 · Tô mì cuối ngày",
+                                            "price":  18,
+                                            "images":  [
+                                                           {
+                                                               "id":  "c2-ch2-p01",
+                                                               "label":  "Trang 10",
+                                                               "width":  1080,
+                                                               "height":  1620,
+                                                               "size_kb":  1623,
+                                                               "format":  "JPG",
+                                                               "tone":  "#7a2f28"
+                                                           },
+                                                           {
+                                                               "id":  "c2-ch2-p02",
+                                                               "label":  "Trang 11",
+                                                               "width":  1080,
+                                                               "height":  1620,
+                                                               "size_kb":  1796,
+                                                               "format":  "PNG",
+                                                               "tone":  "#b4553f"
+                                                           },
+                                                           {
+                                                               "id":  "c2-ch2-p03",
+                                                               "label":  "Trang 12",
+                                                               "width":  1080,
+                                                               "height":  1620,
+                                                               "size_kb":  5120,
+                                                               "format":  "WEBP",
+                                                               "tone":  "#e0a15a"
+                                                           },
+                                                           {
+                                                               "id":  "c2-ch2-p04",
+                                                               "label":  "Trang 13",
+                                                               "width":  1080,
+                                                               "height":  1620,
+                                                               "size_kb":  2142,
+                                                               "format":  "JPG",
+                                                               "tone":  "#f0d9a8"
+                                                           },
+                                                           {
+                                                               "id":  "c2-ch2-p05",
+                                                               "label":  "Trang 14",
+                                                               "width":  1080,
+                                                               "height":  1620,
+                                                               "size_kb":  2315,
+                                                               "format":  "PNG",
+                                                               "tone":  "#7a2f28"
+                                                           },
+                                                           {
+                                                               "id":  "c2-ch2-p06",
+                                                               "label":  "Trang 15",
+                                                               "width":  1080,
+                                                               "height":  1620,
+                                                               "size_kb":  1588,
+                                                               "format":  "WEBP",
+                                                               "tone":  "#b4553f"
+                                                           }
+                                                       ]
+                                        }
+                                    ]
+                   },
+                   {
+                       "id":  "c3",
+                       "slug":  "ky-uc-cua-hang-sach",
+                       "title":  "Ký Ức Cửa Hàng Sách",
+                       "author":  "Linh San",
+                       "author_id":  "author_linhsan",
+                       "translation_target":  "ja",
+                       "translation_name":  "日本語",
+                       "format":  "COMIC",
+                       "origin":  "ORIGINAL_CREATION",
+                       "genre":  "Lãng mạn",
+                       "status":  "Đang ra",
+                       "rating":  4.8,
+                       "reads":  27190,
+                       "price":  7,
+                       "free_count":  1,
+                       "default_chapter_price_leaf":  7,
+                       "art":  "#4f6272",
+                       "synopsis":  "Một hiệu sách cũ chỉ mở cửa vào những ngày mưa. Người chủ trẻ nhận ra mỗi cuốn sách bán đi đều quay lại với một trang mới, viết bằng nét chữ của người mua trước.",
+                       "chapters":  [
+                                        {
+                                            "index":  1,
+                                            "title":  "Chương 1 · Ngày mưa đầu tiên",
+                                            "price":  0,
+                                            "images":  [
+                                                           {
+                                                               "id":  "c3-ch1-p01",
+                                                               "label":  "Trang 0",
+                                                               "width":  1080,
+                                                               "height":  1620,
+                                                               "size_kb":  1623,
+                                                               "format":  "JPG",
+                                                               "tone":  "#2f3d4a"
+                                                           },
+                                                           {
+                                                               "id":  "c3-ch1-p02",
+                                                               "label":  "Trang 1",
+                                                               "width":  1080,
+                                                               "height":  1620,
+                                                               "size_kb":  1796,
+                                                               "format":  "PNG",
+                                                               "tone":  "#5b6d7a"
+                                                           },
+                                                           {
+                                                               "id":  "c3-ch1-p03",
+                                                               "label":  "Trang 2",
+                                                               "width":  1080,
+                                                               "height":  1620,
+                                                               "size_kb":  1969,
+                                                               "format":  "WEBP",
+                                                               "tone":  "#a8b6bd"
+                                                           },
+                                                           {
+                                                               "id":  "c3-ch1-p04",
+                                                               "label":  "Trang 3",
+                                                               "width":  1080,
+                                                               "height":  1620,
+                                                               "size_kb":  2142,
+                                                               "format":  "JPG",
+                                                               "tone":  "#d6c7a8"
+                                                           },
+                                                           {
+                                                               "id":  "c3-ch1-p05",
+                                                               "label":  "Trang 4",
+                                                               "width":  1080,
+                                                               "height":  1620,
+                                                               "size_kb":  2315,
+                                                               "format":  "PNG",
+                                                               "tone":  "#2f3d4a"
+                                                           },
+                                                           {
+                                                               "id":  "c3-ch1-p06",
+                                                               "label":  "Trang 5",
+                                                               "width":  1080,
+                                                               "height":  1620,
+                                                               "size_kb":  1588,
+                                                               "format":  "WEBP",
+                                                               "tone":  "#5b6d7a"
+                                                           },
+                                                           {
+                                                               "id":  "c3-ch1-p07",
+                                                               "label":  "Trang 6",
+                                                               "width":  1080,
+                                                               "height":  1620,
+                                                               "size_kb":  1761,
+                                                               "format":  "JPG",
+                                                               "tone":  "#a8b6bd"
+                                                           },
+                                                           {
+                                                               "id":  "c3-ch1-p08",
+                                                               "label":  "Trang 7",
+                                                               "width":  1080,
+                                                               "height":  1620,
+                                                               "size_kb":  1934,
+                                                               "format":  "PNG",
+                                                               "tone":  "#d6c7a8"
+                                                           },
+                                                           {
+                                                               "id":  "c3-ch1-p09",
+                                                               "label":  "Trang 8",
+                                                               "width":  1080,
+                                                               "height":  1620,
+                                                               "size_kb":  2107,
+                                                               "format":  "WEBP",
+                                                               "tone":  "#2f3d4a"
+                                                           },
+                                                           {
+                                                               "id":  "c3-ch1-p10",
+                                                               "label":  "Trang 9",
+                                                               "width":  1080,
+                                                               "height":  1620,
+                                                               "size_kb":  2280,
+                                                               "format":  "JPG",
+                                                               "tone":  "#5b6d7a"
+                                                           }
+                                                       ]
+                                        },
+                                        {
+                                            "index":  2,
+                                            "title":  "Chương 2 · Trang giấy quay về",
+                                            "price":  21,
+                                            "images":  [
+                                                           {
+                                                               "id":  "c3-ch2-p01",
+                                                               "label":  "Trang 10",
+                                                               "width":  1080,
+                                                               "height":  1620,
+                                                               "size_kb":  1623,
+                                                               "format":  "JPG",
+                                                               "tone":  "#2f3d4a"
+                                                           },
+                                                           {
+                                                               "id":  "c3-ch2-p02",
+                                                               "label":  "Trang 11",
+                                                               "width":  1080,
+                                                               "height":  1620,
+                                                               "size_kb":  1796,
+                                                               "format":  "PNG",
+                                                               "tone":  "#5b6d7a"
+                                                           },
+                                                           {
+                                                               "id":  "c3-ch2-p03",
+                                                               "label":  "Trang 12",
+                                                               "width":  1080,
+                                                               "height":  1620,
+                                                               "size_kb":  1969,
+                                                               "format":  "WEBP",
+                                                               "tone":  "#a8b6bd"
+                                                           },
+                                                           {
+                                                               "id":  "c3-ch2-p04",
+                                                               "label":  "Trang 13",
+                                                               "width":  1080,
+                                                               "height":  1620,
+                                                               "size_kb":  2142,
+                                                               "format":  "JPG",
+                                                               "tone":  "#d6c7a8"
+                                                           },
+                                                           {
+                                                               "id":  "c3-ch2-p05",
+                                                               "label":  "Trang 14",
+                                                               "width":  1080,
+                                                               "height":  1620,
+                                                               "size_kb":  2315,
+                                                               "format":  "PNG",
+                                                               "tone":  "#2f3d4a"
+                                                           },
+                                                           {
+                                                               "id":  "c3-ch2-p06",
+                                                               "label":  "Trang 15",
+                                                               "width":  1080,
+                                                               "height":  1620,
+                                                               "size_kb":  1588,
+                                                               "format":  "WEBP",
+                                                               "tone":  "#5b6d7a"
+                                                           }
+                                                       ]
+                                        }
+                                    ]
+                   }
+               ]
+}

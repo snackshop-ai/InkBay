@@ -81,8 +81,8 @@ func _build_header(story: Dictionary) -> Control:
 	var dot := PanelContainer.new()
 	dot.custom_minimum_size = Vector2(26, 26)
 	dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	dot.add_theme_stylebox_override("panel", UiKit.box(Color.from_string(str(profile.get("color", "#4b5d50")), UiKit.LINE_STRONG), 13, UiKit.LINE_STRONG, 1, Vector4(0, 0, 0, 0)))
-	var initial := UiKit.label(str(story.get("author", "?")).substr(0, 1), 11, Color("#f5efe4"))
+	dot.add_theme_stylebox_override("panel", UiKit.box(Color.from_string(str(profile.get("color", "#" + UITokens.SURFACE_DARK.to_html(false))), UITokens.SURFACE_DARK), 13, UiKit.LINE_STRONG, 1, Vector4(0, 0, 0, 0)))
+	var initial := UiKit.label(str(story.get("author", "?")).substr(0, 1), 11, UITokens.TEXT_ON_DARK)
 	initial.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	initial.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	dot.add_child(initial)

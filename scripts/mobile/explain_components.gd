@@ -66,7 +66,7 @@ static func _head(title: String) -> Control:
 	# huy hiệu "KHÉP KÍN" không bị đẩy ra ngoài khung sheet.
 	kicker.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	row.add_child(kicker)
-	row.add_child(UiKit.badge("KHÉP KÍN", UiKit.CREAM, Color("#2f6b4f")))
+	row.add_child(UiKit.badge("KHÉP KÍN", UiKit.CREAM, UiKit.OK))
 	col.add_child(row)
 	var title_label := UiKit.label(title, 20, UiKit.CREAM, true)
 	title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

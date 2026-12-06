@@ -2,13 +2,16 @@ extends RefCounted
 
 ## Kiểm thử thuần cho tab Tác phẩm (Sáng tác) của InkBay.
 ## - Engine: lọc/tổng hợp/xem trước xóa, hoàn toàn chỉ đọc.
-## - State: xóa thật trên NetStore/Ví trong bộ nhớ, kiểm tra hoàn 100% cọc tố cáo,
-##   hoàn cọc khiếu nại và ký quỹ 1.000 INK vẫn khóa đủ 90 ngày, không in INK ảo.
+## - State: xóa thật trên NetStore/Ví trong bộ nhớ. Vụ chưa chốt: hoàn đủ cọc tố cáo
+##   + cọc khiếu nại, ký quỹ 1.000 INK vẫn khóa đủ 90 ngày. Vụ đã chốt VI PHẠM
+##   (đang khiếu nại): tịch thu 1.100 INK vào quỹ phạt, cấm đăng mới 10 ngày.
+##   Không in INK ảo trong mọi nhánh.
 
 const ENGINE := preload("res://scripts/creator_works_engine.gd")
 const STATE := preload("res://scripts/creator_works_state.gd")
 const REPORT_TYPES := preload("res://scripts/report_center_types.gd")
 const PUBLISH_TYPES := preload("res://scripts/author_publish_types.gd")
+const PENALTY := preload("res://scripts/violation_penalty_engine.gd")
 const TYPES := preload("res://scripts/explore_types.gd")
 
 const AUTHOR := "Hạ Vũ"
@@ -16,8 +19,8 @@ const DAY := 86400
 
 
 class InMemoryStore extends NetStore:
-	func _save() -> void:
-		pass
+	func _save() -> bool:
+		return true
 
 	func _load_save() -> void:
 		pass
@@ -135,6 +138,7 @@ func run() -> Dictionary:
 	_check_warnings(out, now)
 	_check_state_delete(out, now)
 	_check_reporter_wallet_refund(out, now)
+	_check_plain_delete(out, now)
 	out["smoke_total"] = _bool_count(out)
 	out["smoke_failed_count"] = _failed_count(out)
 	out["smoke_passed"] = _failed_count(out) == 0
@@ -179,6 +183,7 @@ func _case(story_id: String, with_appeal: bool = true) -> Dictionary:
 		"story_id": story_id,
 		"story_title": "Kẻ Săn Ký Ức",
 		"stage": REPORT_TYPES.STAGE_APPEAL,
+		"status": REPORT_TYPES.STATUS_L1_APPROVED,
 		"status_label": "Tác giả khiếu nại",
 		"author": AUTHOR,
 		"author_user_id": "author_havu",
@@ -190,6 +195,7 @@ func _case(story_id: String, with_appeal: bool = true) -> Dictionary:
 			"deposit_paid": true,
 			"deposit_ink": 100.0,
 			"payer_user_id": "author_havu",
+			"wallet_locked": true,
 			"settled": false
 		}
 	return case_data
@@ -298,11 +304,12 @@ func _check_filters(out: Dictionary, now: int) -> void:
 func _check_summary(out: Dictionary, now: int) -> void:
 	var summary := ENGINE.summary(_rows(now))
 	_check(out, "summary_story_count", int(summary.get("story_count", 0)) == 4, summary.get("story_count", 0))
-	_check(out, "summary_chapter_count", int(summary.get("chapter_count", 0)) == 10, summary.get("chapter_count", 0))
-	_check(out, "summary_stake", is_equal_approx(float(summary.get("total_stake_ink", 0.0)), 3650.0), summary.get("total_stake_ink", 0.0))
-	_check(out, "summary_stake_pi", is_equal_approx(float(summary.get("total_stake_pi", 0.0)), 36.5), summary.get("total_stake_pi", 0.0))
+	_check(out, "summary_draft_count", int(summary.get("draft_count", 0)) == 1, summary.get("draft_count", 0))
 	_check(out, "summary_reads", int(summary.get("total_reads", 0)) == 223420, summary.get("total_reads", 0))
-	_check(out, "summary_reported", int(summary.get("reported_count", 0)) == 1, summary.get("reported_count", 0))
+	var unlocks := ENGINE.unlock_ink_total(2722222.22)
+	_check(out, "summary_unlock_gross_ink", is_equal_approx(float(unlocks.get("gross_ink", 0.0)), 2722222.22), unlocks.get("gross_ink", 0.0))
+	_check(out, "summary_unlock_gross_pi", is_equal_approx(float(unlocks.get("gross_pi", 0.0)), 27222.22), unlocks.get("gross_pi", 0.0))
+	_check(out, "summary_unlock_zero_floor", is_equal_approx(float(ENGINE.unlock_ink_total(-500.0).get("gross_ink", -1.0)), 0.0))
 
 
 # ---------------------------------------------------------------- xem trước xóa
@@ -399,7 +406,7 @@ func _build_state(now: int, user_id: String = "author_havu", report_lock: float 
 
 
 func _ink_total(wallet: WalletState) -> float:
-	return snappedf(wallet.available_leaf + wallet.report_deposit_locked_leaf + wallet.appeal_deposit_locked_leaf + wallet.story_escrow_locked_leaf, 0.01)
+	return snappedf(wallet.available_leaf + wallet.report_deposit_locked_leaf + wallet.appeal_deposit_locked_leaf + wallet.story_escrow_locked_leaf + wallet.penalty_fund_leaf, 0.01)
 
 
 func _check_state_delete(out: Dictionary, now: int) -> void:
@@ -411,51 +418,59 @@ func _check_state_delete(out: Dictionary, now: int) -> void:
 	var before_total := _ink_total(wallet)
 	var result: Dictionary = STATE.delete_story(app, "s_del", now)
 	_check(out, "state_delete_ok", bool(result.get("ok", false)), result.get("message", ""))
-	_check(out, "state_message_full_refund", str(result.get("message", "")).contains("hoàn đủ") and str(result.get("message", "")).contains("40 INK"), result.get("message", ""))
+	_check(out, "state_violation_settled", bool(result.get("violation_settled", false)) and int(result.get("violation_case_count", 0)) == 1, result)
+	_check(out, "state_message_violation", str(result.get("message", "")).contains("VI PHẠM") and str(result.get("message", "")).contains("1.100 INK"), result.get("message", ""))
 	_check(out, "state_reporter_count", int(result.get("reporter_count", 0)) == 2, result.get("reporter_count", 0))
 	_check(out, "state_refund_ink", is_equal_approx(float(result.get("refund_ink", 0.0)), 40.0), result.get("refund_ink", 0.0))
 	_check(out, "state_credited_own_zero_for_author", is_equal_approx(float(result.get("credited_ink", -1.0)), 0.0), result.get("credited_ink", -1.0))
-	_check(out, "state_appeal_refund", is_equal_approx(float(result.get("appeal_refund_ink", 0.0)), 100.0), result.get("appeal_refund_ink", 0.0))
-	_check(out, "state_available_after", is_equal_approx(wallet.available_leaf, 5100.0), wallet.available_leaf)
+	_check(out, "state_no_appeal_refund", is_equal_approx(float(result.get("appeal_refund_ink", -1.0)), 0.0), result.get("appeal_refund_ink", 0.0))
+	_check(out, "state_forfeit_fund_1100", is_equal_approx(float(result.get("forfeit_fund_ink", 0.0)), 1100.0), result.get("forfeit_fund_ink", 0.0))
+	_check(out, "state_available_after", is_equal_approx(wallet.available_leaf, 5000.0), wallet.available_leaf)
 	_check(out, "state_report_lock_zero", is_equal_approx(wallet.report_deposit_locked_leaf, 0.0), wallet.report_deposit_locked_leaf)
-	_check(out, "state_appeal_lock_zero", is_equal_approx(wallet.appeal_deposit_locked_leaf, 0.0), wallet.appeal_deposit_locked_leaf)
-	_check(out, "state_escrow_still_locked", is_equal_approx(wallet.story_escrow_locked_leaf, 1000.0), wallet.story_escrow_locked_leaf)
+	_check(out, "state_appeal_forfeited", is_equal_approx(wallet.appeal_deposit_locked_leaf, 0.0), wallet.appeal_deposit_locked_leaf)
+	_check(out, "state_escrow_lock_zero", is_equal_approx(wallet.story_escrow_locked_leaf, 0.0), wallet.story_escrow_locked_leaf)
+	_check(out, "state_penalty_fund_1100", is_equal_approx(wallet.penalty_fund_leaf, 1100.0), wallet.penalty_fund_leaf)
 	_check(out, "state_ink_conserved", is_equal_approx(_ink_total(wallet), before_total), "%s -> %s" % [before_total, _ink_total(wallet)])
-	_check(out, "state_escrow_active_flag", bool(result.get("escrow_active", false)) and int(result.get("escrow_days_left", 0)) == 80, result.get("escrow_days_left", 0))
+	_check(out, "state_escrow_inactive_flag", not bool(result.get("escrow_active", false)), result.get("escrow_active", true))
 	var escrow: Dictionary = ctx["publish"].escrow_for("s_del")
-	_check(out, "state_escrow_story_deleted", bool(escrow.get("story_deleted", false)) and str(escrow.get("status", "")) == PUBLISH_TYPES.STATUS_SAFE, escrow)
+	_check(out, "state_escrow_record_forfeited", str(escrow.get("status", "")) == PUBLISH_TYPES.STATUS_FORFEITED and bool(escrow.get("violation_deleted", false)) and bool(escrow.get("story_deleted", false)), escrow)
+	_check(out, "state_publish_banned", not bool(PENALTY.can_publish_new(ctx["publish"].escrows(), now).get("ok", true)), PENALTY.can_publish_new(ctx["publish"].escrows(), now))
 	_check(out, "state_story_removed", store.story_by_id("s_del").is_empty())
 	_check(out, "state_chapters_removed", store.chapters_of("s_del").is_empty() and int(result.get("chapters_removed", 0)) == 2, result.get("chapters_removed", 0))
 	_check(out, "state_other_chapter_kept", store.chapters.size() == 1 and str(store.chapters[0].get("id", "")) == "ch_keep_1", store.chapters)
 	_check(out, "state_side_data_cleared", not store.comments.has("ch_del_1") and not store.unlocks.has("ch_del_1") and not store.progress.has("s_del") and not store.saved.has("s_del") and not store.read_stats_data.has("s_del"))
 	var case_data: Dictionary = report_center.cases[0] if not report_center.cases.is_empty() else {}
 	_check(out, "state_case_closed", str(case_data.get("stage", "")) == REPORT_TYPES.STAGE_DONE and bool(case_data.get("story_deleted_by_author", false)), case_data.get("stage", ""))
-	_check(out, "state_case_status", str(case_data.get("status", "")).contains("đã xóa"), case_data.get("status", ""))
+	_check(out, "state_case_verdict_violation", str(case_data.get("final", {}).get("verdict", "")) == REPORT_TYPES.VERDICT_VIOLATION, case_data.get("final", {}))
+	_check(out, "state_case_status", str(case_data.get("status", "")) == REPORT_TYPES.STATUS_VIOLATION, case_data.get("status", ""))
 	var reporters: Array = case_data.get("reporters", [])
-	var all_refunded := reporters.size() == 3
+	var all_settled := reporters.size() == 3
 	for raw in reporters:
-		if typeof(raw) == TYPE_DICTIONARY and not (bool(raw.get("settled", false)) and bool(raw.get("refunded", false))):
-			all_refunded = false
-	_check(out, "state_reporters_refunded", all_refunded, reporters)
+		if typeof(raw) == TYPE_DICTIONARY and not bool((raw as Dictionary).get("settled", false)):
+			all_settled = false
+	_check(out, "state_reporters_settled", all_settled, reporters)
 	var appeal: Dictionary = case_data.get("appeal", {})
-	_check(out, "state_appeal_settled", bool(appeal.get("settled", false)) and str(appeal.get("state", "")) == REPORT_TYPES.APPEAL_NOT_FILED, appeal)
+	_check(out, "state_appeal_settled_forfeit", bool(appeal.get("settled", false)) and not bool(appeal.get("refunded", false)) and str(appeal.get("state", "")) == REPORT_TYPES.APPEAL_NOT_FILED, appeal)
 	var ledger_types: Array = []
 	for entry in report_center.ledger:
 		if typeof(entry) == TYPE_DICTIONARY:
 			ledger_types.append(str(entry.get("kind", "")))
-	_check(out, "state_ledger_refund", ledger_types.has("report_refund") and ledger_types.has("appeal_refund") and ledger_types.has("story_deleted"), ledger_types)
+	_check(out, "state_ledger_forfeit", ledger_types.has("story_escrow_forfeit") and ledger_types.has("appeal_forfeit") and ledger_types.has("story_deleted"), ledger_types)
 	var again: Dictionary = STATE.delete_story(app, "s_del", now)
 	_check(out, "state_second_delete_fails", not bool(again.get("ok", true)), again.get("message", ""))
 	_check(out, "state_ink_still_conserved", is_equal_approx(_ink_total(wallet), before_total))
 
 
-## Ví của chính người tố cáo: cọc 20 INK được hoàn về INK khả dụng, không in thêm.
+## Ví của chính người tố cáo: vụ đã chốt VI PHẠM vẫn hoàn cọc 20 INK về INK
+## khả dụng (tiền đã khóa thật), không in thêm; phần tịch thu thiếu hụt thành
+## nợ đối soát vì ví tác giả không truy cập được từ phiên này.
 func _check_reporter_wallet_refund(out: Dictionary, now: int) -> void:
 	var ctx := _build_state(now, "reader_demo", 20.0, 0.0, false)
 	var wallet: InMemoryWallet = ctx["wallet"]
 	var before_total := _ink_total(wallet)
 	var result: Dictionary = STATE.delete_story(ctx["app"], "s_del", now)
 	_check(out, "reporter_delete_ok", bool(result.get("ok", false)), result.get("message", ""))
+	_check(out, "reporter_violation_settled", bool(result.get("violation_settled", false)), result)
 	_check(out, "reporter_credited_20", is_equal_approx(float(result.get("credited_ink", 0.0)), 20.0), result.get("credited_ink", 0.0))
 	_check(out, "reporter_refund_total_40", is_equal_approx(float(result.get("refund_ink", 0.0)), 40.0), result.get("refund_ink", 0.0))
 	_check(out, "reporter_available_5020", is_equal_approx(wallet.available_leaf, 5020.0), wallet.available_leaf)
@@ -464,3 +479,34 @@ func _check_reporter_wallet_refund(out: Dictionary, now: int) -> void:
 	_check(out, "reporter_ink_conserved", is_equal_approx(_ink_total(wallet), before_total), "%s -> %s" % [before_total, _ink_total(wallet)])
 	var message := str(result.get("message", ""))
 	_check(out, "reporter_message_no_escrow", not message.contains("Ký quỹ"), message)
+
+
+## Vụ CÒN gom tố cáo (chưa chốt vi phạm): xóa phải hoàn 100% cọc tố cáo + cọc
+## khiếu nại về chính ví tác giả, ký quỹ 1.000 INK vẫn khóa đủ 90 ngày, không tịch thu.
+func _check_plain_delete(out: Dictionary, now: int) -> void:
+	var ctx := _build_state(now)
+	var store: InMemoryStore = ctx["store"]
+	var wallet: InMemoryWallet = ctx["wallet"]
+	var report_center: ReportCenterState = ctx["report_center"]
+	var app: StubApp = ctx["app"]
+	# Hạ vụ về cửa thu thập, chưa có kết luận vi phạm, nhưng đã khóa cọc khiếu nại.
+	var case_data: Dictionary = report_center.cases[0]
+	case_data["stage"] = REPORT_TYPES.STAGE_COLLECT
+	case_data["status"] = REPORT_TYPES.STATUS_COLLECTING
+	report_center.cases = [case_data]
+	var before_total := _ink_total(wallet)
+	var result: Dictionary = STATE.delete_story(app, "s_del", now)
+	_check(out, "plain_delete_ok", bool(result.get("ok", false)), result.get("message", ""))
+	_check(out, "plain_no_violation", not bool(result.get("violation_settled", false)), result)
+	_check(out, "plain_no_forfeit", is_equal_approx(float(result.get("forfeit_fund_ink", -1.0)), 0.0), result.get("forfeit_fund_ink", 0.0))
+	_check(out, "plain_appeal_refunded", is_equal_approx(float(result.get("appeal_refund_ink", 0.0)), 100.0) and is_equal_approx(wallet.available_leaf, 5100.0), [result.get("appeal_refund_ink", 0.0), wallet.available_leaf])
+	_check(out, "plain_escrow_still_locked", is_equal_approx(wallet.story_escrow_locked_leaf, 1000.0), wallet.story_escrow_locked_leaf)
+	_check(out, "plain_no_penalty", is_equal_approx(wallet.penalty_fund_leaf, 0.0), wallet.penalty_fund_leaf)
+	_check(out, "plain_escrow_active_flag", bool(result.get("escrow_active", false)) and int(result.get("escrow_days_left", 0)) == 80, result)
+	_check(out, "plain_ink_conserved", is_equal_approx(_ink_total(wallet), before_total), "%s -> %s" % [before_total, _ink_total(wallet)])
+	_check(out, "plain_story_removed", store.story_by_id("s_del").is_empty())
+	var escrow: Dictionary = ctx["publish"].escrow_for("s_del")
+	_check(out, "plain_escrow_safe_deleted", str(escrow.get("status", "")) == PUBLISH_TYPES.STATUS_SAFE and bool(escrow.get("story_deleted", false)), escrow)
+	var case_after: Dictionary = report_center.cases[0]
+	_check(out, "plain_case_no_verdict", str(case_after.get("final", {}).get("verdict", "")) == "", case_after.get("final", {}))
+	_check(out, "plain_case_status_cleared", str(case_after.get("status", "")).contains("đã xóa"), case_after.get("status", ""))

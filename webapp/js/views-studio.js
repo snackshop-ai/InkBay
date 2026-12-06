@@ -3,8 +3,8 @@
 
   function authorContext() {
     const me = Store.currentUser();
-    const authorId = me.role === 'author' ? me.id : 'a-havu';
-    return { me, authorId, profile: Store.author(authorId) };
+    const authorId = me && me.role === 'author' ? me.id : '';
+    return { me, authorId, profile: Store.author(authorId) || {} };
   }
 
   function storyRevenue(storyId) {
@@ -12,7 +12,7 @@
       if (t.kind !== 'chapter_unlock') return sum;
       const ch = Store.chapter(t.ref);
       if (!ch || ch.storyId !== storyId) return sum;
-      return sum + (-t.entries[0].amount);
+      return sum + ((t.entries && t.entries[0]) ? -t.entries[0].amount : 0);
     }, 0);
   }
 
@@ -88,7 +88,7 @@
               '<button class="btn btn--primary btn--wide" type="submit"' + (canPayout ? '' : ' disabled') + '>Tạo lệnh rút</button>' +
               (canPayout ? '' : '<div class="hint" style="margin-top:8px;text-align:center">Cần đạt mức tối thiểu ' + UI.money(Store.db.config.minPayout) + ' và KYC đã xác minh để tạo lệnh.</div>') +
             '</form>' +
-            '<button class="btn btn--ghost btn--sm btn--wide" data-action="release" style="margin-top:8px">Mô phỏng job giải phóng tiền sau ' + Store.db.config.holdingDays + ' ngày</button>' +
+            '<div class="hint" style="margin-top:8px;text-align:center">Đối soát doanh thu sẽ khả dụng khi dịch vụ vận hành thực tế được kết nối.</div>' +
             '<div class="hr"></div><div class="eyebrow" style="margin-bottom:6px">Lịch sử</div>' + payoutRows +
           '</div></div>' +
       '</section>' +

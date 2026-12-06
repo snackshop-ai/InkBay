@@ -5,7 +5,7 @@ extends RefCounted
 ## Quy ước: màn hình không tự dựng lại thẻ/tiêu đề/nhãn trạng thái/số dư nữa.
 
 
-static func card(pad: Vector4 = Vector4(16, 14, 16, 14), bg: Color = UITokens.SURFACE, radius: int = UITokens.R_MD, border: Color = UITokens.LINE) -> PanelContainer:
+static func card(pad: Vector4 = Vector4(16, 14, 16, 14), bg: Color = UITokens.SURFACE, radius: int = UITokens.R_LG, border: Color = UITokens.LINE) -> PanelContainer:
 	return UiKit.panel(bg, radius, border, 1, pad)
 
 
@@ -241,7 +241,7 @@ static func sim_button(text: String, callback: Callable) -> Button:
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	button.add_theme_stylebox_override("normal", UiKit.box(UITokens.SURFACE_ALT, UITokens.R_SM, UITokens.LINE, 1, Vector4(10, 7, 10, 7)))
-	button.add_theme_stylebox_override("hover", UiKit.box(Color("#f6f0e4"), UITokens.R_SM, UITokens.LINE_STRONG, 1, Vector4(10, 7, 10, 7)))
+	button.add_theme_stylebox_override("hover", UiKit.box(UITokens.SURFACE_ALT, UITokens.R_SM, UITokens.LINE_STRONG, 1, Vector4(10, 7, 10, 7)))
 	button.pressed.connect(callback)
 	return button
 

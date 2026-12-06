@@ -5,6 +5,8 @@ extends RefCounted
 
 const ENGINE := preload("res://scripts/creator_overview_engine.gd")
 const REPORT_TYPES := preload("res://scripts/report_center_types.gd")
+const REPORT_CENTER := preload("res://scripts/report_center_state.gd")
+const WALLET := preload("res://scripts/wallet_state.gd")
 const PUBLISH_TYPES := preload("res://scripts/author_publish_types.gd")
 const TYPES := preload("res://scripts/explore_types.gd")
 
@@ -153,6 +155,7 @@ func run() -> Dictionary:
 	_check_wallet(out)
 	_check_badges(out)
 	_check_stories(out, now)
+	_check_escrow_detail(out, now)
 	_check_terms(out)
 	_check_appeal_rules(out, now)
 	_check_report_list(out, now)
@@ -243,6 +246,69 @@ func _check_stories(out: Dictionary, now: int) -> void:
 	out["stats_locked_90"] = is_equal_approx(float(summary.get("locked_90_ink", 0.0)), 2400.0)
 
 
+func _check_escrow_detail(out: Dictionary, now: int) -> void:
+	var store := StubStore.new()
+	var escrows: Array = [
+		{
+			"story_id": "s1", "title": "Người Giữ Đèn Biển", "status": PUBLISH_TYPES.STATUS_SAFE,
+			"started_at": now - 10 * 86400, "refund_due_at": now + 80 * 86400, "deposit_ink": 1000.0
+		},
+		{
+			"story_id": "c2", "title": "Chợ Đêm Vỉa Hè", "status": PUBLISH_TYPES.STATUS_SAFE,
+			"started_at": now - 30 * 86400, "refund_due_at": now + 60 * 86400, "deposit_ink": 1000.0,
+			"story_deleted": true, "story_deleted_at": now - 86400
+		},
+		{
+			"story_id": "c9", "title": "Chợ Đêm Vỉa Hè · Tập mới", "status": PUBLISH_TYPES.STATUS_REFUNDED,
+			"started_at": now - 100 * 86400, "refund_due_at": now - 10 * 86400, "deposit_ink": 1000.0,
+			"refunded_at": now - 86400,
+			"story_meta": {
+				"title": "Chợ Đêm Vỉa Hè · Tập mới", "format": "COMIC", "genre": "Hài hước",
+				"origin": PUBLISH_TYPES.ORIGINAL_CREATION, "source_language": "vi", "is_comic": true
+			}
+		},
+		{
+			"story_id": "s5", "title": "Kẻ Săn Ký Ức", "status": PUBLISH_TYPES.STATUS_FORFEITED,
+			"started_at": now - 120 * 86400, "refund_due_at": now - 30 * 86400, "deposit_ink": 0.0,
+			"resolved_at": now - 3 * 86400,
+			"settlement": {"story_deposit_ink": 1000.0}
+		}
+	]
+	var rows: Array = ENGINE.escrow_detail_rows(store, escrows, "Hạ Vũ", now)
+	out["escrow_detail_all_states"] = rows.size() == 4
+	var by_id := {}
+	for row in rows:
+		by_id[str(row.get("story_id", ""))] = row
+	out["escrow_detail_order_locked_first"] = str(rows[0].get("story_id", "")) == "s1"
+	out["escrow_detail_order_deleted_second"] = str(rows[1].get("status_kind", "")) == "deleted"
+	out["escrow_detail_order_refunded_third"] = str(rows[2].get("status_kind", "")) == "refunded"
+	out["escrow_detail_order_forfeited_last"] = str(rows[3].get("status_kind", "")) == "forfeited"
+	var locked: Dictionary = by_id.get("s1", {})
+	out["escrow_detail_locked_label"] = str(locked.get("status_label", "")) == "Đang khóa ký quỹ — còn 80 ngày"
+	out["escrow_detail_locked_format"] = str(locked.get("format_label", "")) == "NOVEL"
+	out["escrow_detail_locked_genre"] = str(locked.get("genre_text", "")).contains("Trinh Thám / Kinh Dị")
+	out["escrow_detail_locked_origin"] = str(locked.get("origin_label", "")) == "Tự sáng tác"
+	out["escrow_detail_locked_language"] = str(locked.get("original_language_label", "")) == "Tiếng Việt"
+	out["escrow_detail_deposit_1000"] = str(locked.get("deposit_label", "")) == "1.000 INK"
+	out["escrow_detail_no_pi_suffix"] = not str(locked.get("deposit_label", "")).contains("Pi")
+	out["escrow_detail_locked_milestone"] = str(locked.get("milestone", "")).contains("Ngày 10/90") and str(locked.get("milestone", "")).contains("còn 80 ngày")
+	var deleted: Dictionary = by_id.get("c2", {})
+	out["escrow_detail_deleted_label"] = str(deleted.get("status_label", "")) == "Đã xóa truyện — chờ đủ 90 ngày hoàn ký quỹ"
+	out["escrow_detail_deleted_format"] = str(deleted.get("format_label", "")) == "COMIC"
+	var refunded: Dictionary = by_id.get("c9", {})
+	out["escrow_detail_refunded_label"] = str(refunded.get("status_label", "")) == "Đã hoàn cọc"
+	out["escrow_detail_refunded_snapshot_format"] = str(refunded.get("format_label", "")) == "COMIC"
+	out["escrow_detail_refunded_snapshot_genre"] = str(refunded.get("genre_text", "")) == "Hài Hước / Đời Vui"
+	out["escrow_detail_refunded_origin"] = str(refunded.get("origin_label", "")) == "Tự sáng tác"
+	var forfeited: Dictionary = by_id.get("s5", {})
+	out["escrow_detail_forfeited_label"] = str(forfeited.get("status_label", "")) == "Thu hồi quỹ (truyện bị tố cáo thành công)"
+	out["escrow_detail_forfeited_milestone"] = str(forfeited.get("milestone", "")).contains("Kết luận vi phạm")
+	out["escrow_detail_forfeited_deposit"] = str(forfeited.get("deposit_label", "")) == "1.000 INK"
+	out["escrow_detail_web2_origin"] = str(forfeited.get("origin_label", "")) == "Nguồn Web2"
+	out["escrow_detail_web2_language"] = str(forfeited.get("original_language_label", "")) == "Tiếng Trung"
+	out["escrow_detail_empty"] = ENGINE.escrow_detail_rows(store, [], "Hạ Vũ", now).is_empty()
+
+
 func _check_terms(out: Dictionary) -> void:
 	var terms: Dictionary = ENGINE.appeal_terms({})
 	out["terms_deposit_100"] = is_equal_approx(float(terms.get("deposit_ink", 0.0)), 100.0)
@@ -254,7 +320,7 @@ func _check_terms(out: Dictionary) -> void:
 	out["terms_route_tier23"] = str(terms.get("route", "")).contains("Cấp 2")
 	out["terms_refund_option_a"] = str(terms.get("refund_option", "")).contains("Phương án A")
 	var half: Dictionary = ENGINE.appeal_terms({"appeal": {"route": REPORT_TYPES.ROUTE_TIER1_HALF}})
-	out["terms_route_tier1_half"] = str(half.get("route", "")).contains("50%")
+	out["terms_route_tier1_half"] = str(half.get("route", "")).contains("Cấp 1")
 
 
 func _check_appeal_rules(out: Dictionary, now: int) -> void:
@@ -293,17 +359,23 @@ func _check_report_list(out: Dictionary, now: int) -> void:
 	report.cases = [
 		{
 			"id": "case_open", "story_id": "s1", "story_title": "Người Giữ Đèn Biển",
-			"stage": REPORT_TYPES.STAGE_APPEAL, "author_user_id": "u_havu",
+			"stage": REPORT_TYPES.STAGE_APPEAL, "status": REPORT_TYPES.STATUS_L1_APPROVED, "author_user_id": "u_havu",
 			"reason": "Vi phạm bản quyền", "chapters": "Chương 9–12", "reporter_count": 4,
 			"countdown": "Còn 5 ngày để khiếu nại", "status_label": "Cấp 1 chấp thuận · chờ tác giả",
 			"appeal": {"state": REPORT_TYPES.APPEAL_OPEN, "deadline": now + 5 * 86400, "route": REPORT_TYPES.ROUTE_TIER23}
 		},
 		{
 			"id": "case_review", "story_id": "s5", "story_title": "Kẻ Săn Ký Ức",
-			"stage": REPORT_TYPES.STAGE_REVIEW, "author_user_id": "u_havu",
+			"stage": REPORT_TYPES.STAGE_REVIEW, "status": REPORT_TYPES.STATUS_APPEAL_REVIEW, "author_user_id": "u_havu",
 			"reason": "Đạo nhái", "chapters": "Chương 2–3", "reporter_count": 6,
 			"countdown": "Đang xét lại", "status_label": "Đang xét lại khiếu nại",
 			"appeal": {"state": REPORT_TYPES.APPEAL_REVIEWING, "deadline": now - 100}
+		},
+		{
+			"id": "case_collecting", "story_id": "s1", "story_title": "Người Giữ Đèn Biển",
+			"stage": REPORT_TYPES.STAGE_COLLECT, "status": REPORT_TYPES.STATUS_COLLECTING, "author_user_id": "u_havu",
+			"reason": "Nội dung cấm", "chapters": "Chương 1", "reporter_count": 2,
+			"appeal": {"state": REPORT_TYPES.APPEAL_NOT_FILED, "deadline": now + 86400}
 		},
 		{
 			"id": "case_done", "story_id": "s5", "story_title": "Kẻ Săn Ký Ức",
@@ -327,6 +399,7 @@ func _check_report_list(out: Dictionary, now: int) -> void:
 	var rows: Array = ENGINE.reported_stories(StubStore.new(), report, "Hạ Vũ", 900.0)
 	out["reports_own_open_cases_only"] = rows.size() == 2
 	out["reports_skips_done"] = not _has_id(rows, "case_done")
+	out["reports_skips_unconfirmed"] = not _has_id(rows, "case_collecting")
 	out["reports_skips_other_author"] = not _has_id(rows, "case_other")
 	out["reports_skips_foreign_story"] = not _has_id(rows, "case_foreign_story")
 	var open_row := _row_by_id(rows, "case_open")
@@ -344,31 +417,17 @@ func _check_report_list(out: Dictionary, now: int) -> void:
 
 func _check_quality(out: Dictionary, now: int) -> void:
 	var store := StubStore.new()
-	var flow := {
-		"quality_cases": {
-			"q_pending": {
-				"id": "q_pending", "contract_id": "c_demo", "story_id": "s1",
-				"story_title": "Người Giữ Đèn Biển", "author": "Hạ Vũ",
-				"translator": "Mộc Lam", "language": "en", "chapter_index": 3,
-				"note": "Nhiều câu dịch máy và lệch nghĩa.", "reporter": "Ngọc Hà",
-				"reported_at": now - 3600, "status": "PENDING_AUTHOR_REVIEW"
-			},
-			"q_done": {
-				"id": "q_done", "contract_id": "c_done", "story_id": "s1",
-				"story_title": "Người Giữ Đèn Biển", "author": "Hạ Vũ",
-				"translator": "Mộc Lam", "language": "ja", "chapter_index": 1,
-				"status": "TERMINATED_QUALITY_BREACH", "reported_at": now - 86400
-			},
-			"q_other": {
-				"id": "q_other", "contract_id": "c_other", "story_id": "s1",
-				"story_title": "Người Giữ Đèn Biển", "author": "Trần Mộc",
-				"translator": "Lan", "language": "en", "chapter_index": 2,
-				"status": "PENDING_AUTHOR_REVIEW", "reported_at": now - 7200
-			}
-		}
-	}
-	store.translator = {"recruitment_flow": flow}
-	var rows: Array = ENGINE.quality_reports(store, "Hạ Vũ")
+	store.translator = {"translator_contracts": [], "hiring_applications": [], "author_translation_hubs": {}}
+	var wallet: Variant = WALLET.new()
+	wallet.persist_enabled = false
+	var center: Variant = REPORT_CENTER.new()
+	center.new_for_test(store, wallet, "reader_demo")
+	center.cases = [
+		_quality_case("q_pending", "Hạ Vũ", "en", "Tiếng Anh", "Mộc Lam", 3, now - 3600),
+		_quality_case("q_done", "Hạ Vũ", "ja", "Tiếng Nhật", "Mộc Lam", 1, now - 86400, "remind"),
+		_quality_case("q_other", "Trần Mộc", "en", "Tiếng Anh", "Lan", 2, now - 7200)
+	]
+	var rows: Array = ENGINE.quality_reports(store, "Hạ Vũ", center)
 	out["quality_pending_only"] = rows.size() == 1
 	var row: Dictionary = rows[0] if not rows.is_empty() else {}
 	out["quality_skips_decided"] = not _has_id(rows, "q_done")
@@ -379,8 +438,46 @@ func _check_quality(out: Dictionary, now: int) -> void:
 	out["quality_no_refund_flag"] = bool(row.get("no_refund", false))
 	out["quality_refund_zero"] = is_equal_approx(float(row.get("chapter_refund_ink", -1.0)), 0.0)
 	out["quality_reported_label"] = not str(row.get("reported_label", "")).is_empty()
+	var buttons: Array = row.get("author_buttons", [])
+	out["quality_both_buttons"] = buttons.has("remind") and buttons.has("terminate")
+	out["quality_history_after_decision"] = center.translation_quality_rows("Hạ Vũ").size() == 2
 	var empty_store := StubStore.new()
 	out["quality_no_dictionary_empty"] = ENGINE.quality_reports(empty_store, "Hạ Vũ").is_empty()
+
+
+## Vụ việc mẫu đã về tác giả: có cờ chuyển tuyến, đủ 2 nút, không hoàn tiền mở chương.
+func _quality_case(case_id: String, author: String, language: String, language_name: String, translator: String, chapter: int, reported_at: int, decision: String = "") -> Dictionary:
+	var routed := reported_at + 3600
+	var decided := not decision.is_empty()
+	return {
+		"id": case_id, "target": REPORT_TYPES.TARGET_TRANSLATION, "origin": "translation",
+		"story_id": "s1", "story_title": "Người Giữ Đèn Biển", "work_format": "NOVEL",
+		"author": author, "author_user_id": "u_havu", "translator": translator,
+		"translator_user_id": "translator_" + translator.to_lower(),
+		"contract_id": "c_" + case_id, "application_id": "a_" + case_id,
+		"content_language": language, "language": language, "language_name": language_name,
+		"chapter_index": chapter, "note": "Nhiều câu dịch máy và lệch nghĩa.",
+		"reporters": [{"user_id": "reader_1", "name": "Ngọc Hà", "valid": true, "deposit_ink": 20.0, "settled": true}],
+		"window_started_at": reported_at, "window_deadline": reported_at + 30 * 86400,
+		"stage": REPORT_TYPES.STAGE_DONE if decided else REPORT_TYPES.STAGE_AUTHOR_REVIEW,
+		"status": REPORT_TYPES.STATUS_TRANSLATION_REMINDED if decided else REPORT_TYPES.STATUS_TRANSLATION_ROUTED,
+		"author_routed_at": routed, "author_buttons": ["remind", "terminate"],
+		"author_review": {
+			"routed_at": routed, "reason": "Dịch giả chấp nhận tố cáo",
+			"buttons": ["remind", "terminate"], "decision": decision,
+			"decided_at": routed + 60 if decided else 0, "note": "Nhắc nhở ẩn danh." if decided else ""
+		},
+		"author_decision": decision, "decision_note": "" if not decided else "Nhắc nhở ẩn danh.",
+		"decided_at": routed + 60 if decided else 0,
+		"quality_breach_status": "WARNED" if decided else "CONFIRMED",
+		"quality_deposit_required_ink": 100.0, "quality_deposit_held_ink": 100.0,
+		"quality_deposit_locked": true, "quality_deposit_external": true, "quality_deposit_settled": false,
+		"deposit_split": {}, "chapter_refund_ink": 0.0, "reader_refunded": false,
+		"timeline": [
+			{"at": reported_at, "kind": "violation_confirmed", "text": "Hội đồng kết luận ĐÚNG VI PHẠM."},
+			{"at": routed, "kind": "routed_to_author", "text": "Chuyển vụ việc về mục Dịch thuật / Sáng tác của tác giả."}
+		]
+	}
 
 
 func _check_action_count(out: Dictionary, now: int) -> void:

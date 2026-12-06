@@ -77,6 +77,11 @@ func _check_mobile(app: Control, viewport: Vector2) -> void:
 	app.call("go_tab", "explore")
 	await process_frame
 	_expect((nav.size - before).length() < 0.1, "empty Explore state does not resize the dock")
+	var sheet: Dictionary = app.call("open_sheet", "Layout probe", 260.0)
+	var sheet_panel := sheet["panel"] as Control
+	await process_frame
+	_expect(is_equal_approx(sheet_panel.size.x, nav.size.x), "mobile sheets match the five-tab display width")
+	app.call("_close_sheets")
 
 
 func _check_desktop(app: Control) -> void:
@@ -104,6 +109,15 @@ func _check_desktop(app: Control) -> void:
 	for key in TAB_KEYS:
 		var item := (entries[key] as Dictionary)["item"] as Control
 		_expect(item.custom_minimum_size.y >= 60.0, "%s has an enlarged desktop target" % key)
+	var sheet: Dictionary = app.call("open_sheet", "Layout probe", 260.0)
+	var sheet_panel := sheet["panel"] as Control
+	await process_frame
+	_expect(is_equal_approx(sheet_panel.size.x, nav.size.x), "desktop sheets match the five-tab display width")
+	app.size = Vector2(700.0, 800.0)
+	app.call("_layout")
+	await process_frame
+	_expect(is_equal_approx(sheet_panel.size.x, nav.size.x), "open desktop sheets stay bounded after resizing")
+	app.call("_close_sheets")
 
 
 func _check_wide_touch_mobile(app: Control) -> void:
@@ -124,6 +138,12 @@ func _check_wide_touch_mobile(app: Control) -> void:
 	for key in TAB_KEYS:
 		var item := (entries[key] as Dictionary)["item"] as Control
 		_expect(item.custom_minimum_size.y * (app.get("phone") as Control).scale.y >= 48.0, "%s keeps a touch target on wide Mobile" % key)
+	var sheet: Dictionary = app.call("open_sheet", "Layout probe", 260.0)
+	var sheet_panel := sheet["panel"] as Control
+	await process_frame
+	_expect(is_equal_approx(sheet_panel.size.x, nav.size.x), "wide-touch mobile sheets match the dock width")
+	_expect(sheet_panel.position.y + sheet_panel.size.y <= float(app.get("shell_h")) + 1.0, "wide-touch mobile sheets stay inside the logical screen")
+	app.call("_close_sheets")
 
 
 func _expect(condition: bool, message: String) -> void:

@@ -24,6 +24,10 @@ jobs:
         with:
           node-version: 22
 
+      - name: Verify InkBay loading progress
+        shell: pwsh
+        run: node --test tests/inkbay_loader.test.mjs
+
       - name: Install Godot 4.7.2 non-Mono
         shell: pwsh
         run: |

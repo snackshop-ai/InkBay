@@ -2,7 +2,7 @@ class_name NavIcon
 extends Control
 
 var kind := "home"
-var color := Color("#7b6f62")
+var color := UITokens.TEXT_MUTED
 var draw_scale := 1.0
 
 

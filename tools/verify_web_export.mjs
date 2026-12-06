@@ -55,7 +55,22 @@ if (missing.length > 0) {
 }
 
 const html = fs.readFileSync(htmlPath, 'utf8');
-for (const requiredHtml of ['pi_config.js', 'pi_shell.js']) {
+for (const requiredFile of ['inkbay_loader.css', 'inkbay_loader.js', 'inkbay_loading.png']) {
+  if (!findFile(requiredFile)) {
+    throw new Error(`Web export is missing ${requiredFile}`);
+  }
+}
+
+for (const requiredHtml of [
+  'pi_config.js',
+  'pi_shell.js',
+  'inkbay_loader.css',
+  'inkbay_loader.js',
+  'inkbay_loading.png',
+  'id="inkbay-loader"',
+  'window.InkBayLoader.updateProgress(current, total);',
+  'window.InkBayLoader.complete();'
+]) {
   if (!html.includes(requiredHtml)) {
     throw new Error(`Patched HTML is missing ${requiredHtml}`);
   }
