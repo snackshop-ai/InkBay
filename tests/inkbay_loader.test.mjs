@@ -94,7 +94,6 @@ test('the web patcher injects the loading screen once and copies the original im
 <script>
 engine.startGame({
 	'onProgress': function (current, total) {
-		setStatusMode('progress');
 		if (current > 0 && total > 0) {
 			statusProgress.value = current;
 			statusProgress.max = total;
