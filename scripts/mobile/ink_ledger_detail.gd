@@ -136,7 +136,7 @@ static func status_badge(entry: Dictionary) -> Control:
 	var badge := UiKit.badge(AppLanguage.t(InkLedgerEngine.status_label(entry)), fg, bg)
 	var inner := badge.get_child(0)
 	if inner is Label:
-		(inner as Label).add_theme_font_size_override("font_size", 10)
+		(inner as Label).add_theme_font_size_override("font_size", UiKit.readable_font_size(10))
 	return badge
 
 

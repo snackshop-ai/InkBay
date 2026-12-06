@@ -107,7 +107,7 @@ static func line_edit(value: String, placeholder: String, callback: Callable) ->
 	input.placeholder_text = placeholder
 	input.custom_minimum_size = Vector2(0, 34)
 	input.add_theme_font_override("font", UiKit.ui_font())
-	input.add_theme_font_size_override("font_size", 9)
+	input.add_theme_font_size_override("font_size", UiKit.readable_font_size(9))
 	input.add_theme_color_override("font_color", UiKit.INK)
 	input.add_theme_color_override("font_placeholder_color", UiKit.MUTED)
 	input.add_theme_stylebox_override("normal", UiKit.box(UiKit.PAPER_2, 9, UiKit.LINE, 1, Vector4(9, 6, 9, 6)))
@@ -123,7 +123,7 @@ static func text_edit(value: String, placeholder: String, height: int, callback:
 	input.custom_minimum_size = Vector2(0, height)
 	input.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	input.add_theme_font_override("font", UiKit.ui_font())
-	input.add_theme_font_size_override("font_size", 9)
+	input.add_theme_font_size_override("font_size", UiKit.readable_font_size(9))
 	input.add_theme_color_override("font_color", UiKit.INK_2)
 	input.add_theme_color_override("font_placeholder_color", UiKit.MUTED)
 	input.add_theme_stylebox_override("normal", UiKit.box(UiKit.PAPER_2, 9, UiKit.LINE, 1, Vector4(9, 7, 9, 7)))
@@ -139,7 +139,7 @@ static func option_button(options: Array, selected: String, callback: Callable) 
 	control.add_theme_stylebox_override("hover", UiKit.box(UiKit.PAPER, 9, UiKit.ACCENT, 1, Vector4(9, 6, 9, 6)))
 	control.add_theme_color_override("font_color", UiKit.INK)
 	control.add_theme_font_override("font", UiKit.ui_font())
-	control.add_theme_font_size_override("font_size", 9)
+	control.add_theme_font_size_override("font_size", UiKit.readable_font_size(9))
 	var active := 0
 	for index in range(options.size()):
 		control.add_item(str(options[index]))
@@ -224,7 +224,7 @@ static func upload_panel(app: Control, state: ComicState, screen: Control) -> Co
 	rights.text = AppLanguage.t("Tôi xác nhận quyền đăng và khai báo nguồn gốc đúng sự thật.")
 	rights.button_pressed = state.rights_confirmed
 	rights.add_theme_font_override("font", UiKit.ui_font())
-	rights.add_theme_font_size_override("font_size", 9)
+	rights.add_theme_font_size_override("font_size", UiKit.readable_font_size(9))
 	rights.add_theme_color_override("font_color", UiKit.INK_2)
 	rights.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if rights.has_method("set_autowrap_mode"):

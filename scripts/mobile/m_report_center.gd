@@ -479,7 +479,7 @@ func _line_edit(value: String) -> LineEdit:
 	input.text = value
 	input.custom_minimum_size = Vector2(0, 38)
 	input.add_theme_font_override("font", UiKit.ui_font())
-	input.add_theme_font_size_override("font_size", 11)
+	input.add_theme_font_size_override("font_size", UiKit.readable_font_size(11))
 	input.add_theme_color_override("font_color", UiKit.INK)
 	input.add_theme_color_override("font_placeholder_color", UiKit.MUTED)
 	input.add_theme_color_override("caret_color", UiKit.ACCENT)
@@ -494,7 +494,7 @@ func _text_area(placeholder: String, height: float) -> TextEdit:
 	area.custom_minimum_size = Vector2(0, height)
 	area.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	area.add_theme_font_override("font", UiKit.serif_font())
-	area.add_theme_font_size_override("font_size", 12)
+	area.add_theme_font_size_override("font_size", UiKit.readable_font_size(12))
 	area.add_theme_color_override("font_color", UiKit.INK)
 	area.add_theme_color_override("font_placeholder_color", UiKit.MUTED)
 	area.add_theme_color_override("caret_color", UiKit.ACCENT)

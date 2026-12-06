@@ -79,7 +79,7 @@ func _search_row() -> Control:
 	query_input.text = search_query
 	query_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	query_input.add_theme_font_override("font", UiKit.ui_font())
-	query_input.add_theme_font_size_override("font_size", 11)
+	query_input.add_theme_font_size_override("font_size", UiKit.readable_font_size(11))
 	query_input.add_theme_color_override("font_color", UiKit.INK)
 	query_input.add_theme_color_override("font_placeholder_color", UiKit.MUTED)
 	query_input.add_theme_color_override("caret_color", UiKit.ACCENT)
@@ -284,7 +284,7 @@ func _filter_bar() -> Control:
 	# tiếng Tây Ban Nha từng đẩy cả cột vượt khung điện thoại.
 	language.fit_to_longest_item = false
 	language.clip_text = true
-	language.add_theme_font_size_override("font_size", 8)
+	language.add_theme_font_size_override("font_size", UiKit.readable_font_size(8))
 	language.add_theme_color_override("font_color", UiKit.INK)
 	language.add_theme_stylebox_override("normal", UiKit.box(UiKit.SURFACE, 9, UiKit.LINE, 1, Vector4(8, 5, 8, 5)))
 	var language_options: Array = [["Tất cả ngôn ngữ", "all"]]
@@ -303,7 +303,7 @@ func _filter_bar() -> Control:
 	mode.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mode.fit_to_longest_item = false
 	mode.clip_text = true
-	mode.add_theme_font_size_override("font_size", 8)
+	mode.add_theme_font_size_override("font_size", UiKit.readable_font_size(8))
 	mode.add_theme_color_override("font_color", UiKit.INK)
 	mode.add_theme_stylebox_override("normal", UiKit.box(UiKit.SURFACE, 9, UiKit.LINE, 1, Vector4(8, 5, 8, 5)))
 	var mode_options := [["Đọc gần đây", ENGINE.SORT_RECENT], ["Có chương mới", ENGINE.SORT_NEW_CHAPTERS], ["Đã lưu", ENGINE.SORT_SAVED], ["Stake cao nhất", ENGINE.SORT_HIGHEST_STAKE]]
@@ -797,7 +797,7 @@ func _library_line_edit(value: String) -> LineEdit:
 	input.text = value
 	input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	input.add_theme_font_override("font", UiKit.ui_font())
-	input.add_theme_font_size_override("font_size", 11)
+	input.add_theme_font_size_override("font_size", UiKit.readable_font_size(11))
 	input.add_theme_color_override("font_color", UiKit.INK)
 	input.add_theme_stylebox_override("normal", UiKit.box(UiKit.SURFACE, 9, UiKit.LINE, 1, Vector4(10, 7, 10, 7)))
 	return input

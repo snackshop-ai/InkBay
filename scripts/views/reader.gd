@@ -359,7 +359,7 @@ func _build_comments() -> Control:
 	input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	input.custom_minimum_size = Vector2(0, 40)
 	input.add_theme_font_override("font", UiKit.ui_font())
-	input.add_theme_font_size_override("font_size", 13)
+	input.add_theme_font_size_override("font_size", UiKit.readable_font_size(13))
 	input.add_theme_color_override("font_color", Color.from_string(str(palette["ink"]), UiKit.INK))
 	input.add_theme_color_override("font_placeholder_color", Color.from_string(str(palette["muted"]), UiKit.MUTED))
 	input.add_theme_stylebox_override("normal", UiKit.box(Color.from_string(str(palette["surface"]), UiKit.SURFACE), 10, Color.from_string(str(palette["line"]), UiKit.LINE), 1, Vector4(14, 8, 14, 8)))
@@ -773,7 +773,7 @@ func _open_translation_report(code: String) -> void:
 	body_text.context_menu_enabled = true
 	body_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body_text.add_theme_font_override("normal_font", UiKit.serif_font())
-	body_text.add_theme_font_size_override("normal_font_size", 11)
+	body_text.add_theme_font_size_override("normal_font_size", UiKit.readable_font_size(11))
 	body_text.add_theme_color_override("default_color", UiKit.INK_2)
 	var chapter_body: Array = chapter.get("body", [])
 	var chapter_text := "\n\n".join(chapter_body) if not chapter_body.is_empty() else "Chương này chưa có nội dung bản dịch."
@@ -788,7 +788,7 @@ func _open_translation_report(code: String) -> void:
 	quote.custom_minimum_size = Vector2(0, 38)
 	quote.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	quote.add_theme_font_override("font", UiKit.ui_font())
-	quote.add_theme_font_size_override("font_size", 10)
+	quote.add_theme_font_size_override("font_size", UiKit.readable_font_size(10))
 	quote.add_theme_stylebox_override("normal", UiKit.box(UiKit.SURFACE, 9, UiKit.LINE, 1, Vector4(9, 6, 9, 6)))
 	quote.add_theme_stylebox_override("focus", UiKit.box(UiKit.SURFACE, 9, UiKit.ACCENT, 1, Vector4(9, 6, 9, 6)))
 	quote_row.add_child(quote)
@@ -809,7 +809,7 @@ func _open_translation_report(code: String) -> void:
 	note.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	note.placeholder_text = "Sai nghĩa, sai xưng hô, lỗi chính tả, không đúng glossary…"
 	note.add_theme_font_override("font", UiKit.ui_font())
-	note.add_theme_font_size_override("font_size", 10)
+	note.add_theme_font_size_override("font_size", UiKit.readable_font_size(10))
 	note.add_theme_stylebox_override("normal", UiKit.box(UiKit.SURFACE, 9, UiKit.LINE, 1, Vector4(9, 6, 9, 6)))
 	note.add_theme_stylebox_override("focus", UiKit.box(UiKit.SURFACE, 9, UiKit.ACCENT, 1, Vector4(9, 6, 9, 6)))
 	box.add_child(note)
@@ -1233,7 +1233,7 @@ func _open_report_sheet() -> void:
 	evidence.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	evidence.placeholder_text = "Dán link nguồn, mô tả đoạn trùng lặp, thời điểm đăng…"
 	evidence.add_theme_font_override("font", UiKit.ui_font())
-	evidence.add_theme_font_size_override("font_size", 10)
+	evidence.add_theme_font_size_override("font_size", UiKit.readable_font_size(10))
 	evidence.add_theme_color_override("font_color", UiKit.INK)
 	evidence.add_theme_color_override("font_placeholder_color", UiKit.MUTED)
 	evidence.add_theme_stylebox_override("normal", UiKit.box(UiKit.SURFACE, 9, UiKit.LINE, 1, Vector4(10, 8, 10, 8)))
@@ -1347,7 +1347,7 @@ func _build_reader_translation_report_tab(panel: VBoxContainer) -> void:
 	note.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	note.placeholder_text = "Nêu câu gốc, câu dịch và vì sao chưa đạt…"
 	note.add_theme_font_override("font", UiKit.ui_font())
-	note.add_theme_font_size_override("font_size", 10)
+	note.add_theme_font_size_override("font_size", UiKit.readable_font_size(10))
 	note.add_theme_stylebox_override("normal", UiKit.box(UiKit.SURFACE, 9, UiKit.LINE, 1, Vector4(10, 8, 10, 8)))
 	panel.add_child(note)
 	panel.add_child(UiKit.label("Tối thiểu 12 ký tự. Tiền mở chương các chương trước được giữ nguyên.", 8, UiKit.MUTED))
@@ -1376,7 +1376,7 @@ func _sheet_line_edit(value: String) -> LineEdit:
 	input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	input.custom_minimum_size = Vector2(0, 36)
 	input.add_theme_font_override("font", UiKit.ui_font())
-	input.add_theme_font_size_override("font_size", 10)
+	input.add_theme_font_size_override("font_size", UiKit.readable_font_size(10))
 	input.add_theme_color_override("font_color", UiKit.INK)
 	input.add_theme_color_override("font_uneditable_color", UiKit.MUTED)
 	input.add_theme_stylebox_override("normal", UiKit.box(UiKit.SURFACE, 9, UiKit.LINE, 1, Vector4(10, 7, 10, 7)))

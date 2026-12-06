@@ -75,12 +75,12 @@ static func section_bbcode(section: Dictionary) -> String:
 			i += 1
 			continue
 		if line.begins_with("#### "):
-			out.append("[font_size=13][b]%s[/b][/font_size]" % _inline(line.substr(5)))
+			out.append("[font_size=%d][b]%s[/b][/font_size]" % [UiKit.readable_font_size(13), _inline(line.substr(5))])
 			i += 1
 			continue
 		if line.begins_with("### "):
 			out.append("")
-			out.append("[font_size=16][b]%s[/b][/font_size]" % _inline(line.substr(4)))
+			out.append("[font_size=%d][b]%s[/b][/font_size]" % [UiKit.readable_font_size(16), _inline(line.substr(4))])
 			i += 1
 			continue
 		if line.begins_with("- "):
@@ -129,7 +129,7 @@ static func _table_lines(rows: PackedStringArray) -> PackedStringArray:
 			for c in range(1, cells.size()):
 				line += "  ·  " + _inline(str(cells[c]))
 		if header:
-			line = "[font_size=10][b]%s[/b][/font_size]" % line
+			line = "[font_size=%d][b]%s[/b][/font_size]" % [UiKit.readable_font_size(10), line]
 		out.append(line)
 	return out
 

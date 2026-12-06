@@ -107,7 +107,7 @@ func _tabs() -> Control:
 		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		chip.custom_minimum_size = Vector2(0, 34)
 		chip.add_theme_font_override("font", UiKit.ui_font())
-		chip.add_theme_font_size_override("font_size", 9)
+		chip.add_theme_font_size_override("font_size", UiKit.readable_font_size(9))
 		chip.add_theme_stylebox_override("normal", UiKit.box(UiKit.ACCENT if active else Color(0, 0, 0, 0), 11, Color(0, 0, 0, 0), 0, Vector4(4, 4, 4, 4)))
 		chip.add_theme_stylebox_override("hover", UiKit.box(UiKit.ACCENT_DARK if active else UiKit.PAPER_DEEP, 11, Color(0, 0, 0, 0), 0, Vector4(4, 4, 4, 4)))
 		chip.add_theme_stylebox_override("pressed", UiKit.box(UiKit.ACCENT_DARK, 11, Color(0, 0, 0, 0), 0, Vector4(4, 4, 4, 4)))
@@ -690,7 +690,7 @@ func _works_filter_panel() -> Control:
 	search.placeholder_text = "Tìm theo tên truyện"
 	search.custom_minimum_size = Vector2(0, 38)
 	search.add_theme_font_override("font", UiKit.ui_font())
-	search.add_theme_font_size_override("font_size", 12)
+	search.add_theme_font_size_override("font_size", UiKit.readable_font_size(12))
 	search.add_theme_stylebox_override("normal", UiKit.box(UiKit.PAPER_2, 11, UiKit.LINE, 1, Vector4(11, 7, 11, 7)))
 	search.add_theme_stylebox_override("focus", UiKit.box(UiKit.SURFACE, 11, UiKit.ACCENT, 1, Vector4(11, 7, 11, 7)))
 	search.add_theme_color_override("font_color", UiKit.INK)
@@ -933,7 +933,7 @@ func _confirm_delete_story(story_id: String) -> void:
 	else:
 		confirm.text = "Tôi hiểu ký quỹ 1.000 INK vẫn khóa đủ 365 ngày và tác phẩm không thể khôi phục."
 	confirm.add_theme_font_override("font", UiKit.ui_font())
-	confirm.add_theme_font_size_override("font_size", 8)
+	confirm.add_theme_font_size_override("font_size", UiKit.readable_font_size(8))
 	confirm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if confirm.has_method("set_autowrap_mode"):
 		confirm.call("set_autowrap_mode", TextServer.AUTOWRAP_WORD_SMART)
@@ -1266,7 +1266,7 @@ func _confirm_story_status_toggle(story: Dictionary) -> void:
 	rights.text = "Tôi sở hữu hoặc có quyền sử dụng nội dung này."
 	rights.button_pressed = bool(story.get("rights_confirmed", false))
 	rights.add_theme_font_override("font", UiKit.ui_font())
-	rights.add_theme_font_size_override("font_size", 10)
+	rights.add_theme_font_size_override("font_size", UiKit.readable_font_size(10))
 	rights.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if rights.has_method("set_autowrap_mode"):
 		rights.call("set_autowrap_mode", TextServer.AUTOWRAP_WORD_SMART)
@@ -1302,7 +1302,7 @@ func _ok_button(text: String, font_size: int = 10) -> Button:
 	button.text = text
 	button.focus_mode = Control.FOCUS_NONE
 	button.add_theme_font_override("font", UiKit.ui_font())
-	button.add_theme_font_size_override("font_size", font_size)
+	button.add_theme_font_size_override("font_size", UiKit.readable_font_size(font_size))
 	button.add_theme_stylebox_override("normal", UiKit.box(UiKit.OK, 9, UiKit.OK, 1, Vector4(12, 8, 12, 8)))
 	button.add_theme_stylebox_override("hover", UiKit.box(UiKit.OK.lightened(0.08), 9, UiKit.OK, 1, Vector4(12, 8, 12, 8)))
 	button.add_theme_stylebox_override("pressed", UiKit.box(UiKit.OK.darkened(0.1), 9, UiKit.OK, 1, Vector4(12, 8, 12, 8)))
@@ -1996,7 +1996,7 @@ func _style_option(option: OptionButton) -> void:
 		option.tooltip_text = option.get_item_text(index)
 	)
 	option.add_theme_font_override("font", UiKit.ui_font())
-	option.add_theme_font_size_override("font_size", 9)
+	option.add_theme_font_size_override("font_size", UiKit.readable_font_size(9))
 	option.add_theme_color_override("font_color", UiKit.INK)
 	option.add_theme_stylebox_override("normal", UiKit.box(UiKit.PAPER_2, 9, UiKit.LINE, 1, Vector4(9, 6, 9, 6)))
 	option.add_theme_stylebox_override("hover", UiKit.box(UiKit.PAPER, 9, UiKit.LINE_STRONG, 1, Vector4(9, 6, 9, 6)))
@@ -2054,7 +2054,7 @@ func _line_edit(text: String) -> LineEdit:
 	input.text = text
 	input.custom_minimum_size = Vector2(0, 40)
 	input.add_theme_font_override("font", UiKit.ui_font())
-	input.add_theme_font_size_override("font_size", 12)
+	input.add_theme_font_size_override("font_size", UiKit.readable_font_size(12))
 	input.add_theme_color_override("font_color", UiKit.INK)
 	input.add_theme_color_override("font_placeholder_color", UiKit.MUTED)
 	input.add_theme_color_override("caret_color", UiKit.ACCENT)
@@ -2070,7 +2070,7 @@ func _text_area(text: String, height: float, placeholder: String) -> TextEdit:
 	area.custom_minimum_size = Vector2(0, height)
 	area.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	area.add_theme_font_override("font", UiKit.serif_font())
-	area.add_theme_font_size_override("font_size", 13)
+	area.add_theme_font_size_override("font_size", UiKit.readable_font_size(13))
 	area.add_theme_color_override("font_color", UiKit.INK)
 	area.add_theme_color_override("font_placeholder_color", UiKit.MUTED)
 	area.add_theme_color_override("caret_color", UiKit.ACCENT)

@@ -86,7 +86,7 @@ static func source_card(story: Dictionary, compact: bool = false, theme: Diction
 			link.uri = value_text
 			link.underline = LinkButton.UNDERLINE_MODE_ON_HOVER
 			link.add_theme_font_override("font", UiKit.ui_font())
-			link.add_theme_font_size_override("font_size", 8)
+			link.add_theme_font_size_override("font_size", UiKit.readable_font_size(8))
 			link.add_theme_color_override("font_color", accent)
 			link.add_theme_color_override("font_hover_color", ink)
 			link.size_flags_horizontal = Control.SIZE_EXPAND_FILL

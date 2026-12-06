@@ -385,7 +385,7 @@ func _apply_step_sample(sheet: Dictionary, story: Dictionary, form: Dictionary) 
 	source_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	source_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	source_text.add_theme_font_override("normal_font", UiKit.serif_font())
-	source_text.add_theme_font_size_override("normal_font_size", 10)
+	source_text.add_theme_font_size_override("normal_font_size", UiKit.readable_font_size(10))
 	source_text.add_theme_color_override("default_color", UiKit.INK_2)
 	var source_lines: Variant = story.get("body", [])
 	var source_sample := ""
@@ -403,7 +403,7 @@ func _apply_step_sample(sheet: Dictionary, story: Dictionary, form: Dictionary) 
 	draft.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	draft.placeholder_text = "Bắt đầu dịch tại đây. Không dán toàn bộ văn bản."
 	draft.add_theme_font_override("font", UiKit.serif_font())
-	draft.add_theme_font_size_override("font_size", 11)
+	draft.add_theme_font_size_override("font_size", UiKit.readable_font_size(11))
 	draft.add_theme_stylebox_override("normal", UiKit.box(UiKit.SURFACE, 10, UiKit.LINE, 1, Vector4(9, 7, 9, 7)))
 	draft.add_theme_stylebox_override("focus", UiKit.box(UiKit.SURFACE, 10, UiKit.ACCENT, 1, Vector4(9, 7, 9, 7)))
 	box.add_child(draft)
@@ -639,7 +639,7 @@ func _open_report(story: Dictionary) -> void:
 	custom_input.placeholder_text = "Nêu rõ hành vi vi phạm mà các nhóm lỗi trên chưa bao quát…"
 	custom_input.custom_minimum_size = Vector2(0, 36)
 	custom_input.add_theme_font_override("font", UiKit.ui_font())
-	custom_input.add_theme_font_size_override("font_size", 10)
+	custom_input.add_theme_font_size_override("font_size", UiKit.readable_font_size(10))
 	custom_holder.add_child(UiKit.label("Lý do khác · tối thiểu 8 ký tự", 9, UiKit.MUTED))
 	custom_holder.add_child(custom_input)
 	custom_holder.visible = str((picker["state"] as Dictionary).get("reason", "")) == StoryOriginEngine.REASON_OTHER
@@ -649,7 +649,7 @@ func _open_report(story: Dictionary) -> void:
 	evidence.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	evidence.placeholder_text = "Dán link nguồn, mô tả đoạn trùng lặp, thời điểm đăng…"
 	evidence.add_theme_font_override("font", UiKit.ui_font())
-	evidence.add_theme_font_size_override("font_size", 10)
+	evidence.add_theme_font_size_override("font_size", UiKit.readable_font_size(10))
 	evidence.add_theme_stylebox_override("normal", UiKit.box(UiKit.SURFACE, 9, UiKit.LINE, 1, Vector4(10, 8, 10, 8)))
 	col.add_child(evidence)
 	col.add_child(UiKit.wrap("Gom trọn 30 ngày; hết hạn nếu có từ 5 độc giả khác nhau trở lên mới mở phễu 48h. Tố cáo đúng hoàn 20 INK và chia 20% từ 1.100 INK; tố cáo sai mất cọc.", 9, UiKit.MUTED))

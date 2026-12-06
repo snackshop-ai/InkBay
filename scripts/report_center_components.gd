@@ -35,7 +35,7 @@ func tab_bar(current: String, on_pick: Callable, entries: Array = []) -> Control
 		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		chip.custom_minimum_size = Vector2(0, 34)
 		chip.add_theme_font_override("font", UiKit.ui_font())
-		chip.add_theme_font_size_override("font_size", 9)
+		chip.add_theme_font_size_override("font_size", UiKit.readable_font_size(9))
 		chip.add_theme_stylebox_override("normal", UiKit.box(UiKit.ACCENT if active else Color(0, 0, 0, 0), 11, Color(0, 0, 0, 0), 0, Vector4(4, 4, 4, 4)))
 		chip.add_theme_stylebox_override("hover", UiKit.box(UiKit.ACCENT_DARK if active else UiKit.PAPER_DEEP, 11, Color(0, 0, 0, 0), 0, Vector4(4, 4, 4, 4)))
 		chip.add_theme_stylebox_override("pressed", UiKit.box(UiKit.ACCENT_DARK, 11, Color(0, 0, 0, 0), 0, Vector4(4, 4, 4, 4)))

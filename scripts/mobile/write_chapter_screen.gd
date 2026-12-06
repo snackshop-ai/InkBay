@@ -219,7 +219,7 @@ func _chip(text: String, active := false, on_press: Callable = Callable(), size:
 	button.focus_mode = Control.FOCUS_NONE
 	button.custom_minimum_size = Vector2(0, 28)
 	button.add_theme_font_override("font", UiKit.ui_font())
-	button.add_theme_font_size_override("font_size", size)
+	button.add_theme_font_size_override("font_size", UiKit.readable_font_size(size))
 	button.add_theme_color_override("font_color", ON_ACCENT if active else TEXT_2)
 	button.add_theme_color_override("font_hover_color", ON_ACCENT if active else TEXT)
 	button.add_theme_color_override("font_pressed_color", ON_ACCENT)
@@ -261,7 +261,7 @@ func _field(text: String, placeholder: String, height: float = 40.0) -> LineEdit
 	input.placeholder_text = placeholder
 	input.custom_minimum_size = Vector2(0, height)
 	input.add_theme_font_override("font", UiKit.ui_font())
-	input.add_theme_font_size_override("font_size", 12)
+	input.add_theme_font_size_override("font_size", UiKit.readable_font_size(12))
 	input.add_theme_color_override("font_color", TEXT)
 	input.add_theme_color_override("font_placeholder_color", MUTED)
 	input.add_theme_color_override("caret_color", ACCENT)
@@ -501,7 +501,7 @@ func _novel_card() -> Control:
 	_body_area.custom_minimum_size = Vector2(0, 330)
 	_body_area.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	_body_area.add_theme_font_override("font", UiKit.serif_font())
-	_body_area.add_theme_font_size_override("font_size", 14)
+	_body_area.add_theme_font_size_override("font_size", UiKit.readable_font_size(14))
 	_body_area.add_theme_constant_override("line_spacing", 6)
 	_body_area.add_theme_color_override("font_color", TEXT)
 	_body_area.add_theme_color_override("font_placeholder_color", MUTED)

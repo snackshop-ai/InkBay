@@ -291,7 +291,7 @@ func _segments() -> Control:
 		chip.focus_mode = Control.FOCUS_NONE
 		chip.custom_minimum_size = Vector2(0, 32)
 		chip.add_theme_font_override("font", UiKit.ui_font())
-		chip.add_theme_font_size_override("font_size", 9)
+		chip.add_theme_font_size_override("font_size", UiKit.readable_font_size(9))
 		_style_seg(chip, key == section)
 		var target := key
 		chip.pressed.connect(func() -> void: _select(target))
@@ -623,7 +623,7 @@ func _portal_tabs() -> Control:
 		chip.custom_minimum_size = Vector2(0, 34)
 		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		chip.add_theme_font_override("font", UiKit.ui_font())
-		chip.add_theme_font_size_override("font_size", 9)
+		chip.add_theme_font_size_override("font_size", UiKit.readable_font_size(9))
 		_style_portal_chip(chip, key == section)
 		var target := key
 		chip.pressed.connect(func() -> void: _select(target))
@@ -821,7 +821,7 @@ func _recruit_filters() -> Control:
 		chip.focus_mode = Control.FOCUS_NONE
 		chip.custom_minimum_size = Vector2(0, 30)
 		chip.add_theme_font_override("font", UiKit.ui_font())
-		chip.add_theme_font_size_override("font_size", 9)
+		chip.add_theme_font_size_override("font_size", UiKit.readable_font_size(9))
 		chip.set_meta("cert", str(entry[0]))
 		_style_portal_pill(chip, portal_cert_filter == str(entry[0]))
 		chip.pressed.connect(func() -> void:
@@ -839,7 +839,7 @@ func _recruit_filters() -> Control:
 	search.text = portal_query
 	search.custom_minimum_size = Vector2(0, 34)
 	search.add_theme_font_override("font", UiKit.ui_font())
-	search.add_theme_font_size_override("font_size", 10)
+	search.add_theme_font_size_override("font_size", UiKit.readable_font_size(10))
 	search.add_theme_color_override("font_color", PortalTypes.TEXT)
 	search.add_theme_color_override("font_placeholder_color", PortalTypes.MUTED)
 	search.add_theme_color_override("caret_color", PortalTypes.ACCENT)
@@ -862,7 +862,7 @@ func _recruit_filters() -> Control:
 		chip.custom_minimum_size = Vector2(0, 30)
 		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		chip.add_theme_font_override("font", UiKit.ui_font())
-		chip.add_theme_font_size_override("font_size", 9)
+		chip.add_theme_font_size_override("font_size", UiKit.readable_font_size(9))
 		chip.set_meta("fmt", key)
 		_style_portal_pill(chip, portal_format == key)
 		chip.pressed.connect(func() -> void:
@@ -1398,7 +1398,7 @@ func _novel_editor_body(col: VBoxContainer, project: Dictionary, story_id: Strin
 		body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		body.add_theme_font_override("normal_font", UiKit.serif_font())
-		body.add_theme_font_size_override("normal_font_size", 9)
+		body.add_theme_font_size_override("normal_font_size", UiKit.readable_font_size(9))
 		body.add_theme_color_override("default_color", PortalTypes.MUTED_STRONG)
 		body.text = source_text
 		scroll.add_child(body)
@@ -1416,7 +1416,7 @@ func _novel_editor_body(col: VBoxContainer, project: Dictionary, story_id: Strin
 	draft.placeholder_text = _pt("Nội dung chương dịch…")
 	draft.text = str(project.get("draft", ""))
 	draft.add_theme_font_override("font", UiKit.ui_font())
-	draft.add_theme_font_size_override("font_size", 11)
+	draft.add_theme_font_size_override("font_size", UiKit.readable_font_size(11))
 	draft.add_theme_color_override("font_color", PortalTypes.TEXT)
 	draft.add_theme_color_override("font_placeholder_color", PortalTypes.MUTED)
 	draft.add_theme_color_override("caret_color", PortalTypes.ACCENT)
@@ -1507,7 +1507,7 @@ func _comic_page_toggle(row: Dictionary, index: int) -> Control:
 	chip.focus_mode = Control.FOCUS_NONE
 	chip.custom_minimum_size = Vector2(92, 54)
 	chip.add_theme_font_override("font", UiKit.ui_font())
-	chip.add_theme_font_size_override("font_size", 8)
+	chip.add_theme_font_size_override("font_size", UiKit.readable_font_size(8))
 	if not ok:
 		chip.disabled = true
 		chip.add_theme_stylebox_override("disabled", UiKit.box(PortalTypes.FIELD_BG, 9, PortalTypes.DANGER, 1, Vector4(6, 5, 6, 5)))
@@ -1720,7 +1720,7 @@ func _portal_filters() -> Control:
 	search.add_theme_stylebox_override("normal", UiKit.box(UiKit.PAPER_2, 9, UiKit.LINE, 1, Vector4(10, 7, 10, 7)))
 	search.add_theme_stylebox_override("focus", UiKit.box(UiKit.SURFACE, 9, UiKit.ACCENT, 1, Vector4(10, 7, 10, 7)))
 	search.add_theme_font_override("font", UiKit.ui_font())
-	search.add_theme_font_size_override("font_size", 10)
+	search.add_theme_font_size_override("font_size", UiKit.readable_font_size(10))
 	search.add_theme_color_override("font_color", UiKit.INK)
 	search.add_theme_color_override("font_placeholder_color", UiKit.MUTED)
 	search.text_changed.connect(func(text: String) -> void:
@@ -1740,7 +1740,7 @@ func _portal_filters() -> Control:
 		cert_chip.focus_mode = Control.FOCUS_NONE
 		cert_chip.custom_minimum_size = Vector2(0, 32)
 		cert_chip.add_theme_font_override("font", UiKit.ui_font())
-		cert_chip.add_theme_font_size_override("font_size", 9)
+		cert_chip.add_theme_font_size_override("font_size", UiKit.readable_font_size(9))
 		cert_chip.set_meta("cert", cert_key)
 		_style_format_chip(cert_chip, portal_cert_filter == cert_key)
 		cert_chip.pressed.connect(func() -> void:
@@ -1762,7 +1762,7 @@ func _portal_filters() -> Control:
 	var lang := OptionButton.new()
 	lang.custom_minimum_size = Vector2(168, 32)
 	lang.add_theme_font_override("font", UiKit.ui_font())
-	lang.add_theme_font_size_override("font_size", 9)
+	lang.add_theme_font_size_override("font_size", UiKit.readable_font_size(9))
 	var selected_index := 0
 	for index in range(languages.size()):
 		lang.add_item(str(languages[index][1]))
@@ -1782,7 +1782,7 @@ func _portal_filters() -> Control:
 		chip.focus_mode = Control.FOCUS_NONE
 		chip.custom_minimum_size = Vector2(0, 32)
 		chip.add_theme_font_override("font", UiKit.ui_font())
-		chip.add_theme_font_size_override("font_size", 9)
+		chip.add_theme_font_size_override("font_size", UiKit.readable_font_size(9))
 		chip.set_meta("fmt", key)
 		_style_format_chip(chip, portal_format == key)
 		chip.pressed.connect(func() -> void:
@@ -2062,7 +2062,7 @@ func _open_comic_application(row: Dictionary) -> void:
 	note.placeholder_text = "Ghi chú bài test (tối thiểu 12 ký tự): cách xử lý thoại, thuật ngữ, xưng hô…"
 	note.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	note.add_theme_font_override("font", UiKit.ui_font())
-	note.add_theme_font_size_override("font_size", 10)
+	note.add_theme_font_size_override("font_size", UiKit.readable_font_size(10))
 	box.add_child(note)
 	var error := UiKit.label("", 8, UiKit.WARN_INK)
 	error.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -2321,7 +2321,7 @@ func _application_line_edit(key: String, placeholder: String, max_length: int = 
 	input.custom_minimum_size = Vector2(0, 36)
 	input.max_length = max_length
 	input.add_theme_font_override("font", UiKit.ui_font())
-	input.add_theme_font_size_override("font_size", 9)
+	input.add_theme_font_size_override("font_size", UiKit.readable_font_size(9))
 	input.add_theme_color_override("font_color", UiKit.INK)
 	input.add_theme_color_override("font_placeholder_color", UiKit.MUTED)
 	input.add_theme_stylebox_override("normal", UiKit.box(UiKit.PAPER_2, 9, UiKit.LINE, 1, Vector4(9, 6, 9, 6)))
@@ -2340,7 +2340,7 @@ func _application_text_edit(key: String, placeholder: String, min_height: int = 
 	input.custom_minimum_size = Vector2(0, min_height)
 	input.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	input.add_theme_font_override("font", UiKit.ui_font())
-	input.add_theme_font_size_override("font_size", 9)
+	input.add_theme_font_size_override("font_size", UiKit.readable_font_size(9))
 	input.add_theme_color_override("font_color", UiKit.INK_2)
 	input.add_theme_color_override("font_placeholder_color", UiKit.MUTED)
 	input.add_theme_stylebox_override("normal", UiKit.box(UiKit.PAPER_2, 9, UiKit.LINE, 1, Vector4(9, 7, 9, 7)))
@@ -2359,7 +2359,7 @@ func _application_option(options: Array[String], selected: String, callback: Cal
 	control.add_theme_stylebox_override("hover", UiKit.box(UiKit.PAPER, 9, UiKit.ACCENT, 1, Vector4(9, 6, 9, 6)))
 	control.add_theme_color_override("font_color", UiKit.INK)
 	control.add_theme_font_override("font", UiKit.ui_font())
-	control.add_theme_font_size_override("font_size", 9)
+	control.add_theme_font_size_override("font_size", UiKit.readable_font_size(9))
 	var active := 0
 	for index in range(options.size()):
 		control.add_item(options[index])
@@ -3764,7 +3764,7 @@ func _native_reviewer_gate() -> Control:
 	country_select.add_theme_stylebox_override("normal", UiKit.box(Color(1, 1, 1, 0.1), 8, Color(1, 1, 1, 0.18), 1, Vector4(7, 4, 7, 4)))
 	country_select.add_theme_color_override("font_color", UiKit.CREAM)
 	country_select.add_theme_font_override("font", UiKit.ui_font())
-	country_select.add_theme_font_size_override("font_size", 8)
+	country_select.add_theme_font_size_override("font_size", UiKit.readable_font_size(8))
 	var country_options: Array = store.translator_native_countries(native_language)
 	var selected_index := 0
 	for i in country_options.size():
@@ -4184,7 +4184,7 @@ func _native_review_detail() -> Control:
 	review_comment.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	review_comment.placeholder_text = "Nêu một điểm mạnh và một câu cần sửa…"
 	review_comment.add_theme_font_override("font", UiKit.ui_font())
-	review_comment.add_theme_font_size_override("font_size", 10)
+	review_comment.add_theme_font_size_override("font_size", UiKit.readable_font_size(10))
 	review_comment.add_theme_stylebox_override("normal", UiKit.box(UiKit.SURFACE, 10, UiKit.LINE, 1, Vector4(10, 8, 10, 8)))
 	review_comment.add_theme_stylebox_override("focus", UiKit.box(UiKit.SURFACE, 10, UiKit.ACCENT, 1, Vector4(10, 8, 10, 8)))
 	review_comment.text_changed.connect(_on_comment_changed)
@@ -4298,7 +4298,7 @@ func _review_detail() -> Control:
 	review_comment.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	review_comment.placeholder_text = "Nêu một điểm mạnh và một câu cần sửa…"
 	review_comment.add_theme_font_override("font", UiKit.ui_font())
-	review_comment.add_theme_font_size_override("font_size", 10)
+	review_comment.add_theme_font_size_override("font_size", UiKit.readable_font_size(10))
 	review_comment.add_theme_stylebox_override("normal", UiKit.box(UiKit.SURFACE, 10, UiKit.LINE, 1, Vector4(10, 8, 10, 8)))
 	review_comment.add_theme_stylebox_override("focus", UiKit.box(UiKit.SURFACE, 10, UiKit.ACCENT, 1, Vector4(10, 8, 10, 8)))
 	review_comment.text_changed.connect(_on_comment_changed)
@@ -4338,7 +4338,7 @@ func _text_panel(title_text: String, body: String, bg: Color) -> Control:
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	text.add_theme_font_override("normal_font", UiKit.serif_font())
-	text.add_theme_font_size_override("normal_font_size", 9)
+	text.add_theme_font_size_override("normal_font_size", UiKit.readable_font_size(9))
 	text.add_theme_color_override("default_color", UiKit.INK_2)
 	text.text = body
 	scroll.add_child(text)
@@ -4394,7 +4394,7 @@ func _score_row(key: String, title_text: String, desc: String) -> Control:
 		star.focus_mode = Control.FOCUS_NONE
 		star.custom_minimum_size = Vector2(26, 24)
 		star.add_theme_font_override("font", UiKit.serif_font())
-		star.add_theme_font_size_override("font_size", 19)
+		star.add_theme_font_size_override("font_size", UiKit.readable_font_size(19))
 		star.add_theme_color_override("font_color", UiKit.GOLD if i < int(review_scores.get(key, 4)) else UiKit.LINE_STRONG)
 		star.add_theme_color_override("font_hover_color", UiKit.GOLD)
 		star.add_theme_color_override("font_pressed_color", UiKit.ACCENT)
@@ -4855,7 +4855,7 @@ func _split_row(project: Dictionary) -> Control:
 	source.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	source.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	source.add_theme_font_override("normal_font", UiKit.serif_font())
-	source.add_theme_font_size_override("normal_font_size", 9)
+	source.add_theme_font_size_override("normal_font_size", UiKit.readable_font_size(9))
 	source.add_theme_color_override("default_color", UiKit.INK_2)
 	var project_source := _portal_source_text(str(project.get("story_id", "")), int(project.get("chapters_done", 0)) + 1)
 	source.text = project_source if not project_source.strip_edges().is_empty() else "Bản gốc của chương này chưa có nội dung."
@@ -4919,7 +4919,7 @@ func _make_editor(height: float, expand: bool) -> TextEdit:
 		edit.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	edit.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	edit.add_theme_font_override("font", UiKit.serif_font())
-	edit.add_theme_font_size_override("font_size", 10)
+	edit.add_theme_font_size_override("font_size", UiKit.readable_font_size(10))
 	edit.add_theme_stylebox_override("normal", UiKit.box(UiKit.SURFACE, 8, UiKit.LINE, 1, Vector4(7, 6, 7, 6)))
 	edit.add_theme_stylebox_override("focus", UiKit.box(UiKit.SURFACE, 8, UiKit.ACCENT, 1, Vector4(7, 6, 7, 6)))
 	edit.add_theme_color_override("font_color", UiKit.INK)

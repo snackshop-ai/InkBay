@@ -30,7 +30,7 @@ static func open(app: Control, current: String, ui: String, on_pick: Callable, m
 	search.add_theme_stylebox_override("focus", UiKit.box(UiKit.SURFACE, 10, UiKit.ACCENT, 1, Vector4(12, 8, 12, 8)))
 	search.add_theme_color_override("font_color", UiKit.INK)
 	search.add_theme_color_override("font_placeholder_color", UiKit.MUTED)
-	search.add_theme_font_size_override("font_size", 13)
+	search.add_theme_font_size_override("font_size", UiKit.readable_font_size(13))
 	box.add_child(search)
 	var notice := UiKit.wrap("", 9, UiKit.WARN_INK)
 	notice.visible = false

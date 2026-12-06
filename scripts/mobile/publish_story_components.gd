@@ -24,7 +24,7 @@ static func line_edit(text: String, placeholder: String, on_change: Callable) ->
 	input.placeholder_text = placeholder
 	input.custom_minimum_size = Vector2(0, 40)
 	input.add_theme_font_override("font", UiKit.ui_font())
-	input.add_theme_font_size_override("font_size", 12)
+	input.add_theme_font_size_override("font_size", UiKit.readable_font_size(12))
 	input.add_theme_color_override("font_color", UiKit.INK)
 	input.add_theme_color_override("font_placeholder_color", UiKit.MUTED)
 	input.add_theme_color_override("caret_color", UiKit.ACCENT)
@@ -42,7 +42,7 @@ static func text_area(text: String, height: float, placeholder: String, on_chang
 	area.custom_minimum_size = Vector2(0, height)
 	area.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	area.add_theme_font_override("font", UiKit.serif_font())
-	area.add_theme_font_size_override("font_size", 13)
+	area.add_theme_font_size_override("font_size", UiKit.readable_font_size(13))
 	area.add_theme_color_override("font_color", UiKit.INK)
 	area.add_theme_color_override("font_placeholder_color", UiKit.MUTED)
 	area.add_theme_color_override("caret_color", UiKit.ACCENT)
@@ -670,7 +670,7 @@ static func escrow_panel(app: Control, screen: Control, draft: Dictionary) -> Co
 	confirm.text = "Tôi xác nhận quyền đăng, nguồn gốc đã khai báo và quy tắc ký quỹ 365 ngày."
 	confirm.button_pressed = bool(draft.get("rights_confirmed", false))
 	confirm.add_theme_font_override("font", UiKit.ui_font())
-	confirm.add_theme_font_size_override("font_size", 9)
+	confirm.add_theme_font_size_override("font_size", UiKit.readable_font_size(9))
 	confirm.add_theme_color_override("font_color", UiKit.INK_2)
 	confirm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if confirm.has_method("set_autowrap_mode"):

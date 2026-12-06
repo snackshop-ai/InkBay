@@ -514,7 +514,7 @@ func _line(parent: VBoxContainer, caption: String, hint: String) -> LineEdit:
 	field.custom_minimum_size = Vector2(0, 38)
 	field.placeholder_text = AppLanguage.t(hint)
 	field.add_theme_font_override("font", UiKit.ui_font())
-	field.add_theme_font_size_override("font_size", 11)
+	field.add_theme_font_size_override("font_size", UiKit.readable_font_size(11))
 	parent.add_child(field)
 	return field
 
@@ -527,7 +527,7 @@ func _textarea(parent: VBoxContainer, caption: String, hint: String, height: flo
 	field.placeholder_text = AppLanguage.t(hint)
 	field.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	field.add_theme_font_override("font", UiKit.ui_font())
-	field.add_theme_font_size_override("font_size", 10)
+	field.add_theme_font_size_override("font_size", UiKit.readable_font_size(10))
 	parent.add_child(field)
 	return field
 

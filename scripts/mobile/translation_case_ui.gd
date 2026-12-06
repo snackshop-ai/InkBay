@@ -95,7 +95,7 @@ static func note_field(height: int, placeholder: String) -> TextEdit:
 	note.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	note.placeholder_text = t(placeholder)
 	note.add_theme_font_override("font", UiKit.ui_font())
-	note.add_theme_font_size_override("font_size", 10)
+	note.add_theme_font_size_override("font_size", UiKit.readable_font_size(10))
 	note.add_theme_color_override("font_color", UiKit.INK)
 	note.add_theme_color_override("font_placeholder_color", UiKit.MUTED)
 	note.add_theme_stylebox_override("normal", UiKit.box(UiKit.PAPER_2, 9, UiKit.LINE, 1, Vector4(10, 8, 10, 8)))

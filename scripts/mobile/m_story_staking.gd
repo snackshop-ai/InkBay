@@ -325,7 +325,7 @@ func _line_edit(text: String) -> LineEdit:
 	var input := LineEdit.new()
 	input.text = text
 	input.custom_minimum_size = Vector2(0, 38)
-	input.add_theme_font_size_override("font_size", 11)
+	input.add_theme_font_size_override("font_size", UiKit.readable_font_size(11))
 	input.add_theme_color_override("font_color", UiKit.INK)
 	input.add_theme_color_override("font_placeholder_color", UiKit.MUTED)
 	input.add_theme_stylebox_override("normal", UiKit.box(UiKit.PAPER, 10, UiKit.LINE, 1, Vector4(10, 7, 10, 7)))

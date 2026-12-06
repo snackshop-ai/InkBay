@@ -1041,7 +1041,7 @@ func _build_sandbox_bar() -> void:
 	sandbox_account_picker = OptionButton.new()
 	sandbox_account_picker.custom_minimum_size = Vector2(0, 30)
 	sandbox_account_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sandbox_account_picker.add_theme_font_size_override("font_size", 9)
+	sandbox_account_picker.add_theme_font_size_override("font_size", UiKit.readable_font_size(9))
 	sandbox_account_picker.tooltip_text = AppLanguage.t("Account / Perspective Switcher · dữ liệu chỉ trong Sandbox")
 	for account_id in simulation_lab.account_order:
 		if not simulation_lab.accounts.has(account_id):
@@ -1152,7 +1152,7 @@ func _set_tab_active(key: String) -> void:
 		icon.custom_minimum_size = Vector2(22, 22) if wide else Vector2(26, 26)
 		item.custom_minimum_size.y = 44.0 if wide else 60.0
 		entry["label"].add_theme_color_override("font_color", UiKit.ACCENT if is_active else UiKit.MUTED)
-		entry["label"].add_theme_font_size_override("font_size", 15 if wide else 14)
+		entry["label"].add_theme_font_size_override("font_size", 18 if wide else 17)
 		var holder: PanelContainer = entry["holder"]
 		if is_active:
 			if wide:

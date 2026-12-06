@@ -120,7 +120,7 @@ func _tabs() -> Control:
 		chip.custom_minimum_size = Vector2(0, 34)
 		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		chip.add_theme_font_override("font", UiKit.ui_font())
-		chip.add_theme_font_size_override("font_size", 9)
+		chip.add_theme_font_size_override("font_size", UiKit.readable_font_size(9))
 		_style_tab(chip, key == section)
 		var target := key
 		chip.pressed.connect(func() -> void: select_section(target))
@@ -1404,7 +1404,7 @@ func _text_area(value: String, height: float, placeholder: String) -> TextEdit:
 	area.custom_minimum_size = Vector2(0, height)
 	area.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	area.add_theme_font_override("font", UiKit.serif_font())
-	area.add_theme_font_size_override("font_size", 10)
+	area.add_theme_font_size_override("font_size", UiKit.readable_font_size(10))
 	area.add_theme_color_override("font_color", CT.TEXT)
 	area.add_theme_color_override("font_placeholder_color", CT.MUTED)
 	area.add_theme_stylebox_override("normal", UiKit.box(CT.FIELD_BG, 9, CT.LINE_STRONG, 1, Vector4(8, 7, 8, 7)))
@@ -1417,7 +1417,7 @@ func _line(value: String) -> LineEdit:
 	input.text = value
 	input.custom_minimum_size = Vector2(0, 34)
 	input.add_theme_font_override("font", UiKit.ui_font())
-	input.add_theme_font_size_override("font_size", 9)
+	input.add_theme_font_size_override("font_size", UiKit.readable_font_size(9))
 	input.add_theme_color_override("font_color", CT.TEXT)
 	input.add_theme_stylebox_override("normal", UiKit.box(CT.FIELD_BG, 8, CT.LINE, 1, Vector4(8, 6, 8, 6)))
 	input.add_theme_stylebox_override("focus", UiKit.box(CT.FIELD_BG, 8, CT.ACCENT, 1, Vector4(8, 6, 8, 6)))
@@ -1432,7 +1432,7 @@ func _spin(value: float, minimum: float, maximum: float) -> SpinBox:
 	spin.step = 1
 	spin.custom_minimum_size = Vector2(68, 30)
 	spin.add_theme_font_override("font", UiKit.ui_font())
-	spin.add_theme_font_size_override("font_size", 8)
+	spin.add_theme_font_size_override("font_size", UiKit.readable_font_size(8))
 	return spin
 
 
@@ -1448,7 +1448,7 @@ func _style_option(option: OptionButton) -> void:
 	option.add_theme_stylebox_override("normal", UiKit.box(CT.FIELD_BG, 8, CT.LINE, 1, Vector4(8, 5, 8, 5)))
 	option.add_theme_color_override("font_color", CT.TEXT)
 	option.add_theme_font_override("font", UiKit.ui_font())
-	option.add_theme_font_size_override("font_size", 8)
+	option.add_theme_font_size_override("font_size", UiKit.readable_font_size(8))
 
 
 ## Ô chọn trong form đăng tin: cùng cỡ chữ, cùng khung với dòng "Ngôn ngữ gốc".
@@ -1456,18 +1456,18 @@ func _style_option_field(option: OptionButton) -> void:
 	_style_option(option)
 	option.custom_minimum_size = Vector2(0, 34)
 	option.add_theme_font_override("font", UiKit.serif_font(500))
-	option.add_theme_font_size_override("font_size", 10)
+	option.add_theme_font_size_override("font_size", UiKit.readable_font_size(10))
 	option.add_theme_stylebox_override("normal", UiKit.box(CT.FIELD_BG, 10, CT.LINE, 1, Vector4(11, 8, 11, 8)))
 	option.add_theme_stylebox_override("hover", UiKit.box(CT.FIELD_BG, 10, CT.ACCENT, 1, Vector4(11, 8, 11, 8)))
 	option.add_theme_stylebox_override("pressed", UiKit.box(CT.FIELD_BG, 10, CT.LINE, 1, Vector4(11, 8, 11, 8)))
 	var popup := option.get_popup()
 	popup.add_theme_font_override("font", UiKit.serif_font(500))
-	popup.add_theme_font_size_override("font_size", 10)
+	popup.add_theme_font_size_override("font_size", UiKit.readable_font_size(10))
 
 
 func _style_check(check: CheckBox) -> void:
 	check.add_theme_font_override("font", UiKit.ui_font())
-	check.add_theme_font_size_override("font_size", 9)
+	check.add_theme_font_size_override("font_size", UiKit.readable_font_size(9))
 	check.add_theme_color_override("font_color", CT.MUTED_STRONG)
 	check.add_theme_color_override("font_pressed_color", CT.TEXT)
 	check.add_theme_color_override("font_hover_color", CT.TEXT)

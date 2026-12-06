@@ -580,7 +580,7 @@ func _reader_controls_card() -> Control:
 	))
 	var watermark := CheckButton.new()
 	watermark.text = _t("Ghi chú chống sao chép & watermark")
-	watermark.add_theme_font_size_override("font_size", 11)
+	watermark.add_theme_font_size_override("font_size", UiKit.readable_font_size(11))
 	watermark.add_theme_color_override("font_color", UiKit.INK)
 	watermark.add_theme_color_override("font_hover_color", UiKit.INK)
 	watermark.add_theme_color_override("font_pressed_color", UiKit.INK)
@@ -607,7 +607,7 @@ func _notification_settings_card() -> Control:
 	# Một công tắc duy nhất cho toàn bộ thông báo; mặc định luôn bật.
 	var toggle := CheckButton.new()
 	toggle.text = _t("Bật thông báo")
-	toggle.add_theme_font_size_override("font_size", 10)
+	toggle.add_theme_font_size_override("font_size", UiKit.readable_font_size(10))
 	toggle.add_theme_color_override("font_color", UiKit.INK)
 	toggle.add_theme_color_override("font_hover_color", UiKit.INK)
 	toggle.add_theme_color_override("font_pressed_color", UiKit.INK)
@@ -647,7 +647,7 @@ func _open_profile_edit() -> void:
 	bio.custom_minimum_size = Vector2(0, 96)
 	bio.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	bio.add_theme_font_override("font", UiKit.ui_font())
-	bio.add_theme_font_size_override("font_size", 11)
+	bio.add_theme_font_size_override("font_size", UiKit.readable_font_size(11))
 	bio.add_theme_color_override("font_color", UiKit.INK)
 	bio.add_theme_stylebox_override("normal", UiKit.box(UiKit.PAPER, 11, UiKit.LINE_STRONG, 1, Vector4(12, 8, 12, 8)))
 	box.add_child(bio)
@@ -713,7 +713,7 @@ func _line_edit(text: String) -> LineEdit:
 	input.text = text
 	input.custom_minimum_size = Vector2(0, 40)
 	input.add_theme_font_override("font", UiKit.ui_font())
-	input.add_theme_font_size_override("font_size", 12)
+	input.add_theme_font_size_override("font_size", UiKit.readable_font_size(12))
 	input.add_theme_color_override("font_color", UiKit.INK)
 	input.add_theme_color_override("font_placeholder_color", UiKit.MUTED)
 	input.add_theme_color_override("caret_color", UiKit.ACCENT)

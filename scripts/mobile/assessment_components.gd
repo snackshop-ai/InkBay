@@ -349,7 +349,7 @@ static func _essay_block(_app: Control, view: Control, question: Dictionary) -> 
 	edit.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	edit.placeholder_text = "Nhập đoạn dịch 80–120 từ…"
 	edit.add_theme_font_override("font", UiKit.ui_font())
-	edit.add_theme_font_size_override("font_size", 10)
+	edit.add_theme_font_size_override("font_size", UiKit.readable_font_size(10))
 	edit.add_theme_color_override("font_color", UiKit.INK)
 	edit.add_theme_color_override("font_placeholder_color", UiKit.MUTED)
 	edit.add_theme_color_override("caret_color", UiKit.ACCENT)

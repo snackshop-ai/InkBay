@@ -35,7 +35,7 @@ func build(p_app: Control) -> void:
 
 	var back := UiKit.ghost_button("<  Quay lại", 12)
 	back.text = "‹  Quay lại"
-	back.add_theme_font_size_override("font_size", 11)
+	back.add_theme_font_size_override("font_size", UiKit.readable_font_size(11))
 	back.custom_minimum_size = Vector2(0, 36)
 	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	back.pressed.connect(func() -> void: app.go_back())

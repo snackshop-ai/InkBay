@@ -112,7 +112,7 @@ static func pinet_link_block(app: Control, box: VBoxContainer) -> void:
 	field.name = "PinetInviteLink"
 	field.select_all_on_focus = true
 	field.custom_minimum_size = Vector2(0, 38)
-	field.add_theme_font_size_override("font_size", 9)
+	field.add_theme_font_size_override("font_size", UiKit.readable_font_size(9))
 	field.add_theme_stylebox_override("normal", UiKit.box(UiKit.PAPER_DEEP, 10, UiKit.LINE, 1, Vector4(11, 8, 11, 8)))
 	field.add_theme_color_override("font_color", UiKit.INK_2)
 	field.add_theme_color_override("font_uneditable_color", UiKit.INK_2)
@@ -344,7 +344,7 @@ static func _metric(title: String, value: String, color: Color) -> Control:
 	var caption := UiKit.tracked(title, 6, UiKit.MUTED, 1)
 	# Nhãn dài xuống hai dòng ở cột hẹp; giữ chiều cao bằng nhau để ba số liệu
 	# thẳng hàng trên cùng một đường cơ sở.
-	caption.add_theme_font_size_override("font_size", 9)
+	caption.add_theme_font_size_override("font_size", UiKit.readable_font_size(9))
 	caption.custom_minimum_size = Vector2(0, 24)
 	caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(caption)

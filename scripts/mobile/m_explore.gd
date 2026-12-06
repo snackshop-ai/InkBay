@@ -305,7 +305,7 @@ func _search_row() -> Control:
 	search_input.placeholder_text = "Tìm tên truyện hoặc tác giả…"
 	search_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	search_input.add_theme_font_override("font", UiKit.ui_font())
-	search_input.add_theme_font_size_override("font_size", 12)
+	search_input.add_theme_font_size_override("font_size", UiKit.readable_font_size(12))
 	search_input.add_theme_color_override("font_color", UiKit.INK)
 	search_input.add_theme_color_override("font_placeholder_color", UiKit.MUTED)
 	search_input.add_theme_color_override("caret_color", UiKit.ACCENT)

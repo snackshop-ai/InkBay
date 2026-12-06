@@ -41,7 +41,7 @@ static func open(app: Control, ui: String, on_standard: Callable, on_ai: Callabl
 	search.add_theme_stylebox_override("focus", UiKit.box(UiKit.SURFACE, 10, UiKit.ACCENT, 1, Vector4(12, 8, 12, 8)))
 	search.add_theme_color_override("font_color", UiKit.INK)
 	search.add_theme_color_override("font_placeholder_color", UiKit.MUTED)
-	search.add_theme_font_size_override("font_size", 13)
+	search.add_theme_font_size_override("font_size", UiKit.readable_font_size(13))
 	box.add_child(search)
 
 	var count := UiKit.tracked(AppLanguage.t("%d ngôn ngữ trên thế giới") % WorldUi.world_count(), 7, UiKit.MUTED, 2)

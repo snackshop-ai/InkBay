@@ -90,8 +90,8 @@ static func serif_font(weight: int = 0) -> Font:
 	_serif_cache[weight] = variation
 	return variation
 
-static func readable_font_size(size: int, minimum: int = 11) -> int:
-	return maxi(size, minimum)
+static func readable_font_size(size: int, minimum: int = 14) -> int:
+	return maxi(ceili(float(size) * 1.2), minimum)
 
 static func label(text: String, size: int = 15, color: Color = INK, is_serif: bool = false) -> Label:
 	var l := Label.new()
@@ -145,7 +145,7 @@ static func button(text: String, primary: bool = false, font_size: int = 14) -> 
 	b.text = AppLanguage.t(text)
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_override("font", ui_font())
-	b.add_theme_font_size_override("font_size", readable_font_size(font_size, 13))
+	b.add_theme_font_size_override("font_size", readable_font_size(font_size, 16))
 	b.add_theme_constant_override("outline_size", 0)
 	if primary:
 		b.add_theme_stylebox_override("normal", box(ACCENT, 10, ACCENT, 1, Vector4(18, 10, 18, 10)))
@@ -172,7 +172,7 @@ static func ghost_button(text: String, font_size: int = 14) -> Button:
 	b.text = AppLanguage.t(text)
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_override("font", ui_font())
-	b.add_theme_font_size_override("font_size", readable_font_size(font_size, 13))
+	b.add_theme_font_size_override("font_size", readable_font_size(font_size, 16))
 	b.add_theme_stylebox_override("normal", box(Color(0, 0, 0, 0), 8))
 	b.add_theme_stylebox_override("hover", box(Color(1, 1, 1, 0.07), 8))
 	b.add_theme_stylebox_override("pressed", box(Color(1, 1, 1, 0.12), 8))
@@ -201,7 +201,7 @@ static func cream_button(text: String, font_size: int = 13) -> Button:
 	b.text = AppLanguage.t(text)
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_override("font", ui_font())
-	b.add_theme_font_size_override("font_size", readable_font_size(font_size, 13))
+	b.add_theme_font_size_override("font_size", readable_font_size(font_size, 16))
 	b.add_theme_stylebox_override("normal", box(CREAM, 10, Color(0, 0, 0, 0), 0, Vector4(16, 9, 16, 9)))
 	b.add_theme_stylebox_override("hover", box(Color("#ffffff"), 10, Color(0, 0, 0, 0), 0, Vector4(16, 9, 16, 9)))
 	b.add_theme_stylebox_override("pressed", box(Color("#eee3d0"), 10, Color(0, 0, 0, 0), 0, Vector4(16, 9, 16, 9)))
@@ -217,7 +217,7 @@ static func white_button(text: String, font_size: int = 13) -> Button:
 	b.text = AppLanguage.t(text)
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_override("font", ui_font())
-	b.add_theme_font_size_override("font_size", readable_font_size(font_size, 13))
+	b.add_theme_font_size_override("font_size", readable_font_size(font_size, 16))
 	b.add_theme_stylebox_override("normal", box(Color("#ffffff"), 10, Color(0, 0, 0, 0), 0, Vector4(16, 9, 16, 9)))
 	b.add_theme_stylebox_override("hover", box(Color("#f2ece1"), 10, Color(0, 0, 0, 0), 0, Vector4(16, 9, 16, 9)))
 	b.add_theme_stylebox_override("pressed", box(Color("#e8dfd0"), 10, Color(0, 0, 0, 0), 0, Vector4(16, 9, 16, 9)))
@@ -235,7 +235,7 @@ static func ghost_light(text: String, font_size: int = 12) -> Button:
 	b.text = AppLanguage.t(text)
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_override("font", ui_font())
-	b.add_theme_font_size_override("font_size", readable_font_size(font_size, 13))
+	b.add_theme_font_size_override("font_size", readable_font_size(font_size, 16))
 	b.add_theme_stylebox_override("normal", box(Color(1, 1, 1, 0.04), 10, Color(1, 1, 1, 0.22), 1, Vector4(14, 8, 14, 8)))
 	b.add_theme_stylebox_override("hover", box(Color(1, 1, 1, 0.1), 10, Color(1, 1, 1, 0.35), 1, Vector4(14, 8, 14, 8)))
 	b.add_theme_stylebox_override("pressed", box(Color(1, 1, 1, 0.16), 10, Color(1, 1, 1, 0.35), 1, Vector4(14, 8, 14, 8)))
@@ -356,7 +356,7 @@ static func chip(text: String, active: bool = false, font_size: int = 12) -> But
 	b.text = AppLanguage.t(text)
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_override("font", ui_font())
-	b.add_theme_font_size_override("font_size", readable_font_size(font_size, 12))
+	b.add_theme_font_size_override("font_size", readable_font_size(font_size, 15))
 	set_chip_state(b, active)
 	return b
 

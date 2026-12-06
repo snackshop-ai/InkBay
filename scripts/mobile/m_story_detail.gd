@@ -533,7 +533,7 @@ func _open_community_chat() -> void:
 	chat_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	chat_input.custom_minimum_size = Vector2(0, 38)
 	chat_input.add_theme_font_override("font", UiKit.ui_font())
-	chat_input.add_theme_font_size_override("font_size", 10)
+	chat_input.add_theme_font_size_override("font_size", UiKit.readable_font_size(10))
 	chat_input.add_theme_color_override("font_color", UiKit.INK)
 	chat_input.add_theme_color_override("font_placeholder_color", UiKit.MUTED)
 	chat_input.add_theme_stylebox_override("normal", UiKit.box(UiKit.SURFACE, 9, UiKit.LINE, 1, Vector4(9, 6, 9, 6)))
@@ -891,7 +891,7 @@ func _line_edit(value: String) -> LineEdit:
 	input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	input.custom_minimum_size = Vector2(0, 36)
 	input.add_theme_font_override("font", UiKit.ui_font())
-	input.add_theme_font_size_override("font_size", 10)
+	input.add_theme_font_size_override("font_size", UiKit.readable_font_size(10))
 	input.add_theme_color_override("font_color", UiKit.INK)
 	input.add_theme_stylebox_override("normal", UiKit.box(UiKit.SURFACE, 9, UiKit.LINE, 1, Vector4(9, 6, 9, 6)))
 	return input
