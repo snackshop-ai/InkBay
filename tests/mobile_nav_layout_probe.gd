@@ -49,8 +49,8 @@ func _check_mobile(app: Control, viewport: Vector2) -> void:
 	var row := nav.get_child(0) as HBoxContainer
 	var entries: Dictionary = app.get("tab_items")
 
-	_expect(nav.size.x * scale_factor >= viewport.x - 52.0, "mobile dock matches the CiDi phone width")
-	_expect(nav.size.x * scale_factor <= viewport.x - 32.0, "mobile dock keeps a visible side inset")
+	_expect(nav.size.x * scale_factor >= viewport.x - 30.0, "mobile dock matches the near-full CiDi phone width")
+	_expect(nav.size.x * scale_factor <= viewport.x - 18.0, "mobile dock keeps a visible side inset")
 	_expect(nav.size.y * scale_factor >= 92.0 and nav.size.y * scale_factor <= 100.0, "mobile dock matches the CiDi phone height")
 	_expect(row.get_child_count() == TAB_KEYS.size(), "all five tab items are present")
 	var active_item := entries["explore"]["item"] as PanelContainer

@@ -21,7 +21,7 @@ The first mobile dock enlargement still looked too small beside the CiDi Games r
 ## Design
 
 - Use the device profile to select the Mobile presentation for narrow or touch-enabled viewports.
-- On mobile, use a rounded dock with 24 design pixels of side inset, a 96 design pixel height, a 720 design pixel maximum width, and five equal-width tab targets.
+- On mobile, use a rounded dock with 12 design pixels of side inset, a 96 design pixel height, a 720 design pixel maximum width, and five equal-width tab targets.
 - On mobile, use a 42 design pixel icon slot with visibly scaled line art and a 21 design pixel label. Keep labels visible for all five tabs.
 - Highlight the entire active tab with a soft accent background and give its icon a filled accent medallion.
 - Use a coordinated icon set: compass, open book, pen, wallet, and profile, drawn with consistent line weight.

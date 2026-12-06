@@ -2,7 +2,7 @@ extends RefCounted
 
 const HEIGHT := 96.0
 const BOTTOM := 12.0
-const SIDE := 24.0
+const SIDE := 12.0
 const MAX_WIDTH := 720.0
 const CONTENT_MAX_WIDTH := 720.0
 
@@ -11,8 +11,8 @@ static func build_nav(tab_item_factory: Callable, tabs: Array) -> Panel:
 	var nav := Panel.new()
 	var row := HBoxContainer.new()
 	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	row.offset_left = 8
-	row.offset_right = -8
+	row.offset_left = 4
+	row.offset_right = -4
 	row.add_theme_constant_override("separation", 0)
 	for value in tabs:
 		var tab: Dictionary = value
