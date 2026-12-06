@@ -131,4 +131,4 @@ func _expect(condition: bool, message: String) -> void:
 
 func _finish() -> void:
 	print("MOBILE_NAV_PROBE failures=%d" % failures)
-	quit(1 if failures > 0 else 0)
+	call_deferred("quit", 1 if failures > 0 else 0)
