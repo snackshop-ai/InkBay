@@ -1109,7 +1109,8 @@ func _tab_item(key: String, label_text: String, icon_kind: String) -> Control:
 	var item := VBoxContainer.new()
 	item.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	item.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	item.custom_minimum_size.y = 44.0 if PresentationRouterScript.is_desktop(presentation_profile) else 60.0
+	var wide := PresentationRouterScript.is_desktop(presentation_profile)
+	item.custom_minimum_size.y = 60.0 if wide else 68.0
 	item.alignment = BoxContainer.ALIGNMENT_CENTER
 	item.add_theme_constant_override("separation", 1)
 	item.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -1120,12 +1121,12 @@ func _tab_item(key: String, label_text: String, icon_kind: String) -> Control:
 	)
 
 	var holder := PanelContainer.new()
-	holder.custom_minimum_size = Vector2(52, 42)
+	holder.custom_minimum_size = Vector2(56, 36) if wide else Vector2(58, 44)
 	holder.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	holder.add_theme_stylebox_override("panel", UiKit.box(Color(0, 0, 0, 0), 13, Color(0, 0, 0, 0), 0, Vector4(0, 0, 0, 0)))
 	var icon := NavIcon.new().setup(icon_kind, UiKit.MUTED)
-	icon.custom_minimum_size = Vector2(26, 26)
+	icon.custom_minimum_size = Vector2(28, 28) if wide else Vector2(30, 30)
 	icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	holder.add_child(icon)
@@ -1148,21 +1149,21 @@ func _set_tab_active(key: String) -> void:
 		var item: Control = entry["item"]
 		var icon: NavIcon = entry["icon"]
 		icon.set_color(UiKit.ACCENT if is_active else UiKit.MUTED)
-		icon.custom_minimum_size = Vector2(22, 22) if wide else Vector2(26, 26)
-		item.custom_minimum_size.y = 44.0 if wide else 60.0
+		icon.custom_minimum_size = Vector2(28, 28) if wide else Vector2(30, 30)
+		item.custom_minimum_size.y = 60.0 if wide else 68.0
 		entry["label"].add_theme_color_override("font_color", UiKit.ACCENT if is_active else UiKit.MUTED)
-		entry["label"].add_theme_font_size_override("font_size", 18 if wide else 17)
+		entry["label"].add_theme_font_size_override("font_size", 20 if wide else 19)
 		var holder: PanelContainer = entry["holder"]
 		if is_active:
 			if wide:
 				holder.add_theme_stylebox_override("panel", UiKit.box(UiKit.ACCENT_SOFT, 13, Color(UiKit.ACCENT.r, UiKit.ACCENT.g, UiKit.ACCENT.b, 0.12), 1, Vector4(0, 0, 0, 0)))
-				holder.custom_minimum_size = Vector2(48, 26)
+				holder.custom_minimum_size = Vector2(58, 36)
 			else:
 				holder.add_theme_stylebox_override("panel", UiKit.box(UiKit.ACCENT_SOFT, 19, Color(UiKit.ACCENT.r, UiKit.ACCENT.g, UiKit.ACCENT.b, 0.14), 1, Vector4(0, 0, 0, 0)))
-				holder.custom_minimum_size = Vector2(58, 42)
+				holder.custom_minimum_size = Vector2(64, 48)
 		else:
 			holder.add_theme_stylebox_override("panel", UiKit.box(Color(0, 0, 0, 0), 13, Color(0, 0, 0, 0), 0, Vector4(0, 0, 0, 0)))
-			holder.custom_minimum_size = Vector2(42, 26) if wide else Vector2(52, 42)
+			holder.custom_minimum_size = Vector2(54, 34) if wide else Vector2(58, 44)
 
 
 func _build_overlays() -> void:

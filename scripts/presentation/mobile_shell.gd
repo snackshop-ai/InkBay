@@ -1,6 +1,6 @@
 extends RefCounted
 
-const HEIGHT := 64.0
+const HEIGHT := 72.0
 const BOTTOM := 12.0
 const SIDE := 24.0
 const MAX_WIDTH := 720.0

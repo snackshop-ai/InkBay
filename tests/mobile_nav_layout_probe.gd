@@ -51,7 +51,7 @@ func _check_mobile(app: Control, viewport: Vector2) -> void:
 
 	_expect(nav.size.x * scale_factor >= viewport.x - 52.0, "mobile dock matches the CiDi phone width")
 	_expect(nav.size.x * scale_factor <= viewport.x - 32.0, "mobile dock keeps a visible side inset")
-	_expect(nav.size.y * scale_factor >= 58.0 and nav.size.y * scale_factor <= 68.0, "mobile dock matches the CiDi phone height")
+	_expect(nav.size.y * scale_factor >= 66.0 and nav.size.y * scale_factor <= 76.0, "mobile dock matches the enlarged CiDi phone height")
 	_expect(row.get_child_count() == TAB_KEYS.size(), "all five tab items are present")
 
 	for index in range(TAB_KEYS.size()):
@@ -60,8 +60,8 @@ func _check_mobile(app: Control, viewport: Vector2) -> void:
 		var label := entry["label"] as Label
 		var icon := entry["icon"] as NavIcon
 		_expect(item.custom_minimum_size.y * scale_factor >= 48.0, "%s has a 48px touch target" % TAB_KEYS[index])
-		_expect(label.visible and label.get_theme_font_size("font_size") >= 11, "%s label is readable" % TAB_KEYS[index])
-		_expect(icon.custom_minimum_size.x >= 22.0 and icon.custom_minimum_size.y >= 22.0, "%s icon is large enough" % TAB_KEYS[index])
+		_expect(label.visible and label.get_theme_font_size("font_size") >= 19, "%s label is prominent" % TAB_KEYS[index])
+		_expect(icon.custom_minimum_size.x >= 30.0 and icon.custom_minimum_size.y >= 30.0, "%s icon is prominent" % TAB_KEYS[index])
 
 	var before := nav.size
 	app.call("go_tab", "explore")
@@ -78,10 +78,15 @@ func _check_desktop(app: Control) -> void:
 	var nav := app.get("nav") as Control
 	var entries: Dictionary = app.get("tab_items")
 	var explore_label := (entries["explore"] as Dictionary)["label"] as Label
+	var explore_icon := (entries["explore"] as Dictionary)["icon"] as NavIcon
 	_expect(is_equal_approx(nav.size.x, 720.0), "desktop dock keeps its 720px maximum width")
-	_expect(is_equal_approx(nav.size.y, 62.0), "desktop dock keeps its current height")
+	_expect(is_equal_approx(nav.size.y, 72.0), "desktop dock uses the enlarged height")
 	_expect(is_equal_approx(nav.position.x, 280.0), "desktop dock remains centered")
-	_expect(explore_label.get_theme_font_size("font_size") == 9, "desktop label size is unchanged")
+	_expect(explore_label.get_theme_font_size("font_size") >= 20, "desktop labels are prominent")
+	_expect(explore_icon.custom_minimum_size.x >= 28.0 and explore_icon.custom_minimum_size.y >= 28.0, "desktop icons are prominent")
+	for key in TAB_KEYS:
+		var item := (entries[key] as Dictionary)["item"] as Control
+		_expect(item.custom_minimum_size.y >= 60.0, "%s has an enlarged desktop target" % key)
 
 
 func _check_wide_touch_mobile(app: Control) -> void:
