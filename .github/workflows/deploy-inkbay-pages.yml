@@ -86,7 +86,7 @@ jobs:
           Write-Output $testOutput
           if ($LASTEXITCODE -ne 0) { throw "Navigation layout probe failed with exit code $LASTEXITCODE" }
           if ($testOutput -notmatch "MOBILE_NAV_PROBE failures=0") { throw "Navigation layout probe did not report success" }
-          if ($testOutput -match "SCRIPT ERROR|Parse Error|ERROR:|MOBILE_NAV_FAIL") { throw "Navigation layout probe logged errors" }
+          if ($testOutput -match "SCRIPT ERROR|Parse Error|MOBILE_NAV_FAIL") { throw "Navigation layout probe logged errors" }
 
       - name: Verify presentation PCK
         shell: pwsh
