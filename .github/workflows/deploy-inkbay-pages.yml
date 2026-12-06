@@ -112,6 +112,25 @@ jobs:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: pages deploy build/web --project-name=inkbay --branch=preview-${{ github.run_id }}
 
+      - name: Set Cloudflare Pages production branch
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' && steps.cloudflare.outputs.enabled == 'true' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        shell: pwsh
+        run: |
+          $headers = @{
+            Authorization = "Bearer $env:CLOUDFLARE_API_TOKEN"
+            "Content-Type" = "application/json"
+          }
+          $uri = "https://api.cloudflare.com/client/v4/accounts/$env:CLOUDFLARE_ACCOUNT_ID/pages/projects/inkbay"
+          $body = @{ production_branch = "master" } | ConvertTo-Json -Compress
+          $project = Invoke-RestMethod -Method Patch -Uri $uri -Headers $headers -Body $body
+          if (-not $project.success -or $project.result.production_branch -ne "master") {
+            throw "Could not set Cloudflare Pages production branch to master: $($project.errors | ConvertTo-Json -Compress)"
+          }
+          Write-Output "Cloudflare Pages production branch is master"
+
       - name: Deploy production to Cloudflare Pages
         if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' && steps.cloudflare.outputs.enabled == 'true' }}
         uses: cloudflare/wrangler-action@v3
