@@ -2,7 +2,7 @@
 
 ## Problem
 
-The mobile screenshot does not match the mobile navigation in the CiDi Games reference. InkBay uses the same tab item metrics on mobile and desktop: `NAV_H` is 62, labels are 9, and icon holders are 42×26. Responsive differences were applied to page content, but not to the navigation bar. The result is a short, visually small tab dock on mobile, including when Explore has no stories.
+The first mobile dock enlargement was too tall compared with the CiDi Games reference at phone size. The dock should match the reference's compact, near-full-width five-tab bar while retaining readable labels and touch targets.
 
 ## Goals
 
@@ -20,23 +20,26 @@ The mobile screenshot does not match the mobile navigation in the CiDi Games ref
 
 ## Design
 
-- Use the existing mobile/desktop viewport breakpoint (`size.x < 720`) to select mobile-specific navigation geometry and typography.
-- On mobile, use a rounded dock with roughly 12–16 design pixels of side inset, a target height of about 78 design pixels, and five equal-width tab targets.
+- Use the device profile to select the Mobile presentation for narrow or touch-enabled viewports.
+- On mobile, use a rounded dock with 24 design pixels of side inset, a 64 design pixel height, a 720 design pixel maximum width, and five equal-width tab targets.
 - Use an icon around 22–24 design pixels and a label around 11–12 design pixels. Keep labels visible for all five tabs and preserve the existing active-tab treatment.
 - Make the entire tab item a touch target at least 48 design pixels high; preserve existing tab routing for pointer and touch input.
-- Keep the dock anchored to the bottom with the existing inset, respecting a browser safe-area inset if the runtime exposes one. The scrollable page content must end above the dock.
+- Keep the dock anchored to the bottom with a 12 design pixel inset. The scrollable page content must end above the dock.
 - Keep the current centered desktop dock and its sizing unchanged.
 - Navigation dimensions must not depend on whether the current page has stories or other content.
 
 ## Implementation boundaries
 
-- `scripts/app.gd`: choose the mobile-specific nav sizing in `_layout()` / `_relayout_shell()` and build tab items with mobile-appropriate icon, label, and touch-target dimensions. Preserve tab routing and current active-tab state.
+- `scripts/presentation/mobile_shell.gd`: own Mobile dock geometry and styling.
+- `scripts/presentation/desktop_shell.gd`: preserve Desktop dock geometry and styling.
+- `scripts/app.gd`: build the five tab items and preserve tab routing and current active-tab state.
 - Do not alter the page data model or add placeholder content.
 
 ## Verification
 
-- At 390×844 and 360×780 mobile viewports, verify the dock is near full width, all five labels and icons are readable, each item is tappable, and content does not scroll underneath it.
+- Compare the live dock with CiDi at a 390px phone width; the browser visual check uses 390×700.
+- Run the layout probe at 390×844 and 360×780 to check dock dimensions, tab labels and icons, and touch targets.
 - Verify the dock remains the same size with an empty Explore page.
 - Verify tab switching and Profile access still work.
 - At 1280×800, verify the existing desktop dock remains centered and unchanged.
-- Inspect a running-game screenshot at mobile and desktop sizes before considering the work complete.
+- Inspect running-game screenshots at mobile and desktop sizes before considering the work complete.
