@@ -12,7 +12,6 @@ const MobileShellScript = preload("res://scripts/presentation/mobile_shell.gd")
 
 const DESIGN := Vector2(390.0, 844.0)
 const BEZEL := 12.0
-const STATUS_H := 52.0
 
 const TAB_TITLES := {
 	"explore": "Khám phá",
@@ -999,8 +998,8 @@ func _build_shell() -> void:
 
 func _build_content() -> void:
 	content = Control.new()
-	content.position = Vector2(0, STATUS_H)
-	content.size = Vector2(DESIGN.x, shell_h - STATUS_H - (MobileShellScript.BOTTOM + MobileShellScript.HEIGHT + 8.0))
+	content.position = Vector2.ZERO
+	content.size = Vector2(DESIGN.x, shell_h - (MobileShellScript.BOTTOM + MobileShellScript.HEIGHT + 8.0))
 	content.clip_contents = true
 	content.mouse_filter = Control.MOUSE_FILTER_PASS
 	screen.add_child(content)
@@ -1021,7 +1020,7 @@ func _build_nav() -> void:
 
 func _build_sandbox_bar() -> void:
 	sandbox_bar = PanelContainer.new()
-	sandbox_bar.position = Vector2(9, STATUS_H + 2)
+	sandbox_bar.position = Vector2(9, 2)
 	sandbox_bar.size = Vector2(DESIGN.x - 18, SANDBOX_BAR_HEIGHT - 4)
 	sandbox_bar.add_theme_stylebox_override("panel", UiKit.box(UiKit.PINE, 11, Color(UiKit.GOLD_BRIGHT.r, UiKit.GOLD_BRIGHT.g, UiKit.GOLD_BRIGHT.b, 0.45), 1, Vector4(7, 3, 7, 3)))
 	sandbox_bar.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -1224,11 +1223,11 @@ func _relayout_shell() -> void:
 		PresentationRouterScript.layout_nav(presentation_profile, nav, shell_w, shell_h)
 		_set_tab_active(active_tab)
 	var content_width := shell_w if wide else minf(shell_w, MobileShellScript.CONTENT_MAX_WIDTH)
-	content.position = Vector2((shell_w - content_width) * 0.5, STATUS_H)
+	content.position = Vector2((shell_w - content_width) * 0.5, 0)
 	var content_bottom := shell_h
 	if nav and nav.visible and not detail:
 		content_bottom = nav.position.y - 8.0
-	content.size = Vector2(content_width, maxf(content_bottom - STATUS_H, 0.0))
+	content.size = Vector2(content_width, maxf(content_bottom, 0.0))
 
 
 

@@ -35,7 +35,7 @@ var discover_poster_grid := false
 
 func build(p_app: Control) -> void:
 	app = p_app
-	var page := MobileUi.page(20, 8, 30)
+	var page := MobileUi.page(20, 0, 30)
 	add_child(page["scroll"])
 	var col: VBoxContainer = page["col"]
 	col.add_theme_constant_override("separation", 18)
@@ -75,7 +75,7 @@ func _header() -> Control:
 	# thật sự cần (tiếng Nga), không bị bó thành cột chữ dựng đứng.
 	brand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	brand.add_theme_constant_override("separation", -3)
-	brand.add_child(UiKit.label("InkBay", 18, UiKit.INK, true))
+	brand.add_child(UiKit.label("InkBay", 24, UiKit.INK, true))
 	# Nhãn hiệu in hoa có khoảng chữ rộng (tiếng Nga/Đức dài hơn nhiều): cho
 	# xuống dòng để hàng header + ví + chuông không rộng quá khung màn hình.
 	var brand_kicker := UiKit.tracked("ĐỌC · VIẾT · SỞ HỮU", 6, UiKit.MUTED, 1)
