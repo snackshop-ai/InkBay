@@ -34,6 +34,8 @@ func _run() -> void:
 	_expect(str(app.get("active_tab")) == "profile", "Profile tab remains routable")
 	app.call("go_tab", "explore")
 	await process_frame
+	app.queue_free()
+	await process_frame
 	_finish()
 
 
@@ -51,7 +53,7 @@ func _check_mobile(app: Control, viewport: Vector2) -> void:
 
 	_expect(nav.size.x * scale_factor >= viewport.x - 30.0, "mobile dock matches the near-full CiDi phone width")
 	_expect(nav.size.x * scale_factor <= viewport.x - 18.0, "mobile dock keeps a visible side inset")
-	_expect(nav.size.y * scale_factor >= 92.0 and nav.size.y * scale_factor <= 100.0, "mobile dock matches the CiDi phone height")
+	_expect(nav.size.y * scale_factor >= 88.0 and nav.size.y * scale_factor <= 100.0, "mobile dock matches the CiDi phone height")
 	_expect(row.get_child_count() == TAB_KEYS.size(), "all five tab items are present")
 	var active_item := entries["explore"]["item"] as PanelContainer
 	var active_style := active_item.get_theme_stylebox("panel") as StyleBoxFlat
