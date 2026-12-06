@@ -1152,7 +1152,7 @@ func _set_tab_active(key: String) -> void:
 		icon.custom_minimum_size = Vector2(22, 22) if wide else Vector2(26, 26)
 		item.custom_minimum_size.y = 44.0 if wide else 60.0
 		entry["label"].add_theme_color_override("font_color", UiKit.ACCENT if is_active else UiKit.MUTED)
-		entry["label"].add_theme_font_size_override("font_size", 9 if wide else 12)
+		entry["label"].add_theme_font_size_override("font_size", 15 if wide else 14)
 		var holder: PanelContainer = entry["holder"]
 		if is_active:
 			if wide:

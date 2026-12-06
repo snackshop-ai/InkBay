@@ -63,12 +63,12 @@ const R_XL := 22
 const R_PILL := 999
 
 # --- Cỡ chữ
-const T_DISPLAY := 30
-const T_TITLE := 22
-const T_SECTION := 15
-const T_BODY := 12
-const T_META := 9
-const T_MICRO := 7
+const T_DISPLAY := 34
+const T_TITLE := 26
+const T_SECTION := 18
+const T_BODY := 15
+const T_META := 11
+const T_MICRO := 9
 
 
 static func tone(name: String) -> Dictionary:
