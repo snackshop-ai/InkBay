@@ -103,7 +103,7 @@ if (!html.includes('src="inkbay_loader.js"')) {
 }
 
 if (!html.includes('window.InkBayLoader.updateProgress(current, total);')) {
-  const progressCallbackPattern = /'onProgress': function \(current, total\) \{\s*setStatusMode\('progress'\);\s*if \(current > 0 && total > 0\) \{\s*statusProgress\.value = current;\s*statusProgress\.max = total;\s*\/\/SUMMER END\s*\} else \{\s*statusProgress\.removeAttribute\('value'\);\s*statusProgress\.removeAttribute\('max'\);\s*\}\s*\},/;
+  const progressCallbackPattern = /'onProgress': function \(current, total\) \{\s*setStatusMode\('progress'\);\s*if \(current > 0 && total > 0\) \{\s*statusProgress\.value = current;\s*statusProgress\.max = total;\s*(?:\/\/SUMMER END\s*)?\} else \{\s*statusProgress\.removeAttribute\('value'\);\s*statusProgress\.removeAttribute\('max'\);\s*\}\s*\},/;
   if (!progressCallbackPattern.test(html)) {
     throw new Error('Could not locate the Godot onProgress callback for the InkBay loader.');
   }

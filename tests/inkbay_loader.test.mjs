@@ -98,7 +98,6 @@ engine.startGame({
 		if (current > 0 && total > 0) {
 			statusProgress.value = current;
 			statusProgress.max = total;
-			//SUMMER END
 		} else {
 			statusProgress.removeAttribute('value');
 			statusProgress.removeAttribute('max');
