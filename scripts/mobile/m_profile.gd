@@ -20,19 +20,15 @@ func build(p_app: Control) -> void:
 	add_child(page_scroll)
 	var col: VBoxContainer = page["col"]
 	col.add_theme_constant_override("separation", 18)
-	col.add_child(_block_identity())
-	if str(app.get("presentation_profile")) == "desktop":
-		var details := MobileUi.grid(440.0, 18)
-		details.add_child(MobileUi.grid_cell(InviteComponents.profile_card(app), 440.0))
-		details.add_child(MobileUi.grid_cell(_block_certificates(), 440.0))
-		details.add_child(MobileUi.grid_cell(_block_about(), 440.0))
-		details.add_child(MobileUi.grid_cell(_block_settings(), 440.0))
-		col.add_child(details)
-	else:
-		col.add_child(InviteComponents.profile_card(app))
-		col.add_child(_block_certificates())
-		col.add_child(_block_about())
-		col.add_child(_block_settings())
+	var login_profile := _block_identity()
+	login_profile.name = "LoginProfileBlock"
+	col.add_child(login_profile)
+	var invite_code := InviteComponents.profile_card(app)
+	invite_code.name = "InviteCodeBlock"
+	col.add_child(invite_code)
+	col.add_child(_block_certificates())
+	col.add_child(_block_about())
+	col.add_child(_block_settings())
 	if restore_scroll >= 0:
 		var target := restore_scroll
 		restore_scroll = -1

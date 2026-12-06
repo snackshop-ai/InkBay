@@ -88,6 +88,15 @@ jobs:
           if ($testOutput -notmatch "MOBILE_NAV_PROBE failures=0") { throw "Navigation layout probe did not report success" }
           if ($testOutput -match "SCRIPT ERROR|Parse Error|MOBILE_NAV_FAIL") { throw "Navigation layout probe logged errors" }
 
+      - name: Verify profile section order
+        shell: pwsh
+        run: |
+          $testOutput = (& $env:GODOT_ENGINE --headless --audio-driver Dummy --path "${{ github.workspace }}" -s "res://tests/profile_layout_probe.gd" 2>&1 | Out-String)
+          Write-Output $testOutput
+          if ($LASTEXITCODE -ne 0) { throw "Profile layout probe failed with exit code $LASTEXITCODE" }
+          if ($testOutput -notmatch "PROFILE_LAYOUT_PROBE failures=0") { throw "Profile layout probe did not report success" }
+          if ($testOutput -match "SCRIPT ERROR|Parse Error|PROFILE_LAYOUT_FAIL") { throw "Profile layout probe logged errors" }
+
       - name: Verify presentation PCK
         shell: pwsh
         run: |
